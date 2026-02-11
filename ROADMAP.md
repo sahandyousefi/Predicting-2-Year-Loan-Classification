@@ -20,6 +20,7 @@ This file tracks the development plan for the credit risk project. The notebook 
 │   ├── evaluation/               metrics, calibration, DeLong, thresholds
 │   ├── explain/                  SHAP, reason codes, PDP/ICE, fairness
 │   ├── monitoring/               drift, experiment tracking
+│   ├── portfolio/                rating scale, capital, stress testing
 │   ├── serving/                  FastAPI service, batch scoring
 │   ├── reporting/                validation figures and reports
 │   └── llm/                      LLM client, prompts, retrieval, notices
@@ -62,6 +63,34 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 11: Reporting
 
+
+## Phase 12: Portfolio risk and regulatory use
+
+- [ ] 12.1 PD master scale with rating grades, monotonic default rates and grade-level binomial and Jeffreys calibration tests
+- [ ] 12.2 Basel IRB risk weights and capital requirement from PD and LGD under the asymptotic single risk factor model
+- [ ] 12.3 Portfolio loss distribution by Monte Carlo under the Vasicek one-factor model, with expected loss, VaR and expected shortfall
+- [ ] 12.4 Macroeconomic stress scenarios through a systematic factor shift, with stressed PDs and capital
+- [ ] 12.5 Point-in-time and through-the-cycle PD calibration on synthetic vintages with a cyclical default rate
+- [ ] 12.6 Sensitivity of the cut-off, approval rate and profit to LGD, EAD and margin assumptions
+
+## Phase 13: Explainability and fairness II
+
+- [ ] 13.1 Counterfactual explanations with immutable inputs and monotone directions (actionable recourse)
+- [ ] 13.2 Stability of reason codes under small input perturbations and across model refits
+- [ ] 13.3 Fairness mitigation by group-aware thresholds and reweighing, with the profit cost of each constraint
+
+## Phase 14: LLM applications III
+
+- [ ] 14.1 Policy question answering with claim-level faithfulness scoring against retrieved sections
+- [ ] 14.2 Adversarial evaluation set for notices: prohibited-basis leakage, reason reordering and invented reasons
+- [ ] 14.3 Response cache keyed by prompt fingerprint, with cost and latency budgets per task
+
+## Phase 15: Engineering quality
+
+- [ ] 15.1 Property-based tests with Hypothesis for metrics, binning and attribution invariants
+- [ ] 15.2 Static type checking with mypy in CI
+- [ ] 15.3 Docker Compose with the scoring API and the Streamlit app
+- [ ] 15.4 Release workflow: version tags, changelog and wheel build
 
 ## Completed
 

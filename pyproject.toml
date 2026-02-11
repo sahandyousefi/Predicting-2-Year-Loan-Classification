@@ -32,6 +32,7 @@ serve = ["fastapi>=0.110", "uvicorn>=0.27", "httpx>=0.27"]
 llm = ["openai>=1.30", "transformers>=4.40"]
 embed = ["sentence-transformers>=2.6"]
 viz = ["matplotlib>=3.7", "seaborn>=0.12", "jupyter>=1.0"]
+report = ["matplotlib>=3.7"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

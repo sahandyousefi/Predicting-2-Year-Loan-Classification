@@ -31,6 +31,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
+| Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Dockerfile |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
@@ -164,6 +165,7 @@ flowchart LR
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, fairness
 │   ├── monitoring/                 drift, experiment tracking
 │   ├── serving/                    batch scoring, FastAPI service
+│   ├── reporting/                  validation figures
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
 │                                   consistency, guardrails, evaluation
 ├── tests/                          unit and integration tests on synthetic data
@@ -180,6 +182,7 @@ cd Predicting-2-Year-Loan-Classification
 pip install -e ".[dev]"            # core package and test tools
 pip install -e ".[gbm,tune,explain,serve]"   # optional model, tuning, SHAP and API extras
 pip install -e ".[nn]"             # PyTorch for the MLP baseline
+pip install -e ".[report]"         # matplotlib for validation figures
 ```
 
 Download the dataset as described in `data/README.md`, then:

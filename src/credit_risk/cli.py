@@ -356,6 +356,34 @@ def _prompt_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _report(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.models.persistence import load_bundle
+    from credit_risk.reporting.html_report import build_report, write_report
+
+    cfg = load_config(args.config)
+    metrics = (
+        Path(args.metrics)
+        if args.metrics
+        else Path(args.model).with_name("metrics.json")
+    )
+    run_info = json.loads(metrics.read_text()) if metrics.exists() else None
+    text = build_report(
+        load_bundle(args.model),
+        load_dataset(args.data),
+        cfg.cost,
+        run_info=run_info,
+        n_boot=args.n_boot,
+        seed=cfg.data.random_state,
+        note=args.note,
+    )
+    path = write_report(text, args.output)
+    print(f"wrote {path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="credit-risk")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -520,6 +548,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--output", default=None)
     p.set_defaults(func=_prompt_report)
+
+    p = sub.add_parser("report", help="HTML validation report for a saved model")
+    p.add_argument("--model", default="artifacts/model.joblib")
+    p.add_argument(
+        "--data", default="artifacts/holdout.csv", help="labeled out-of-sample CSV"
+    )
+    p.add_argument(
+        "--metrics", default=None, help="metrics.json of the run; next to the model"
+    )
+    p.add_argument("--config", default=None)
+    p.add_argument("--n-boot", type=int, default=500)
+    p.add_argument("--note", default=None, help="text shown under the title")
+    p.add_argument("--output", default="artifacts/validation_report.html")
+    p.set_defaults(func=_report)
 
     p = sub.add_parser("validate", help="check a CSV against the schema")
     p.add_argument("data")

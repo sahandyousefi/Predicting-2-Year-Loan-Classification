@@ -61,7 +61,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 11: Reporting
 
-- [ ] 11.2 Static HTML validation report generated from a run
 - [ ] 11.3 Streamlit app for single-applicant scoring and explanation
 
 ## Completed
@@ -124,3 +123,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-10: 10.3 Prompt version comparison report on the evaluation sets
 - [x] 2026-02-11: 11.1a Figure module for discrimination, calibration, gain, profit and vintage plots
 - [x] 2026-02-11: 11.1b Notebooks that reproduce the key figures on synthetic data
+- [x] 2026-02-11: 11.2 Static HTML validation report generated from a run

@@ -117,6 +117,8 @@ def run(
     out = Path(output_dir or cfg.output_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "metrics.json").write_text(json.dumps(report, indent=2))
+    # Raw held-out rows let a validation report be built later from the bundle
+    df.loc[X_test.index].to_csv(out / "holdout.csv", index=False)
     bundle = ModelBundle(
         model=pipe,
         features=list(FEATURE_COLUMNS),

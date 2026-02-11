@@ -31,7 +31,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
-| Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state |
+| Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Dockerfile |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
@@ -169,7 +169,7 @@ flowchart LR
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, fairness
 │   ├── monitoring/                 drift, experiment tracking
 │   ├── serving/                    batch scoring, FastAPI service
-│   ├── reporting/                  validation figures
+│   ├── reporting/                  validation figures, HTML validation report
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
 │                                   consistency, guardrails, evaluation
 ├── tests/                          unit and integration tests on synthetic data
@@ -194,6 +194,7 @@ Download the dataset as described in `data/README.md`, then:
 ```bash
 credit-risk validate "data/Credit Risk Benchmark Dataset.csv"
 credit-risk train --config configs/default.yaml
+credit-risk report --model artifacts/model.joblib --data artifacts/holdout.csv
 credit-risk compare --models logistic scorecard hist_gbm xgboost lightgbm
 credit-risk compare --models hist_gbm xgboost lightgbm --monotone
 credit-risk compare --models logistic hist_gbm mlp stacked
@@ -251,6 +252,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Monitoring.** The Population Stability Index $\sum_i (a_i - e_i)\ln(a_i/e_i)$ is computed per input and on the score; values above 0.25 are flagged. Every training run records hashes of the configuration and data, library versions and the git commit.
 
 **Out-of-time validation.** `credit-risk oot` fits the model on application months before a cut-off, keeps a random in-time holdout, and reports AUC with DeLong confidence intervals, Gini, KS and Brier score on the holdout and on all later months, together with the default rate, mean PD and AUC per month and the PSI of the score between development and out-of-time samples. Since the benchmark has no dates, `data/vintage.py` assigns synthetic months: at random when the drift parameter is zero, which makes the out-of-time sample exchangeable with the holdout, or ordered by a noisy rank of revolving utilization when it is positive, which imitates gradual population drift.
+
+**Validation report.** `credit-risk train` saves the raw held-out rows as `holdout.csv` next to the model bundle, and `credit-risk report` turns the bundle and that sample into one HTML file with embedded figures. It covers the run fingerprint and cross-validated AUC, discrimination metrics with bootstrap intervals, calibration including a calibration-in-the-large test, outcomes at the stored cut-off against the break-even PD and the empirical profit optimum, approval rates by age band with four-fifths flags, and the PSI of every input and of the score against the training background sample. Any labeled out-of-sample file, such as a later vintage, can replace the holdout.
 
 **Champion-challenger.** A candidate model replaces the production model only after a paired comparison on the same labeled out-of-sample applicants, each model at its own cut-off. Promotion requires three conditions: the DeLong lower confidence bound of $\mathrm{AUC}_{1}-\mathrm{AUC}_{0}$ above $-\delta_{\mathrm{AUC}}$ (non-inferiority), the paired bootstrap upper bound of the Brier score difference below $\delta_{B}$, and the bootstrap lower bound of the profit difference per applicant above zero. The swap-set table reports the bad rate of applicants the challenger would newly approve (swap-in) and newly decline (swap-out), which is how a policy change is usually explained to credit committees.
 

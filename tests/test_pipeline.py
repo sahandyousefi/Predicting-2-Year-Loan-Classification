@@ -86,3 +86,10 @@ def test_make_logistic_rejects_bad_ratio():
 
     with pytest.raises(ValueError):
         make_logistic(l1_ratio=1.5)
+
+
+def test_logistic_pipeline_is_reproducible(credit_df):
+    X, y = build_xy(credit_df)
+    a = build_pipeline().fit(X, y).predict_proba(X)[:, 1]
+    b = build_pipeline().fit(X, y).predict_proba(X)[:, 1]
+    np.testing.assert_array_equal(a, b)

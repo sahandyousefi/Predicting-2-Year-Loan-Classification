@@ -27,12 +27,19 @@ from credit_risk.models.persistence import ModelBundle, save_bundle
 from credit_risk.monitoring.tracking import log_run, run_fingerprint
 
 
-def build_pipeline(C: float = 100.0, l1_ratio: float = 1.0) -> Pipeline:
-    # Scaling lives inside the pipeline so it is fit on training folds only
+def build_pipeline(
+    C: float = 100.0, l1_ratio: float = 1.0, random_state: int | None = 0
+) -> Pipeline:
+    # Scaling lives inside the pipeline so it is fit on training folds only.
+    # liblinear permutes coordinates at random, so the seed makes fits
+    # reproducible.
     return Pipeline(
         steps=[
             ("scaler", StandardScaler()),
-            ("clf", make_logistic(C=C, l1_ratio=l1_ratio)),
+            (
+                "clf",
+                make_logistic(C=C, l1_ratio=l1_ratio, random_state=random_state),
+            ),
         ]
     )
 
@@ -75,7 +82,7 @@ def run(
         random_state=seed,
     )
 
-    pipe = build_pipeline(C=cfg.model.C, l1_ratio=cfg.model.l1_ratio)
+    pipe = build_pipeline(C=cfg.model.C, l1_ratio=cfg.model.l1_ratio, random_state=seed)
     cv = StratifiedKFold(n_splits=cfg.model.cv_folds, shuffle=True, random_state=seed)
     cv_auc = cross_val_score(pipe, X_train, y_train, cv=cv, scoring="roc_auc")
 

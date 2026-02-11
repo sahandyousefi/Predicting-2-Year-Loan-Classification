@@ -9,7 +9,7 @@ This file tracks the development plan for the credit risk project. The notebook 
 ├── configs/default.yaml          model, split and cost parameters
 ├── data/README.md                dataset source and download steps
 ├── docs/                         methodology, LLM design, model card
-├── notebooks/                    exploration notebook
+├── notebooks/                    exploration and validation figure notebooks
 ├── src/credit_risk/
 │   ├── config.py                 typed configuration
 │   ├── cli.py                    command line entry points
@@ -61,7 +61,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 11: Reporting
 
-- [ ] 11.1b Notebooks that reproduce the key figures on synthetic data
 - [ ] 11.2 Static HTML validation report generated from a run
 - [ ] 11.3 Streamlit app for single-applicant scoring and explanation
 
@@ -124,3 +123,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-10: 10.2 Consistency checks between extracted fields and bureau attributes
 - [x] 2026-02-10: 10.3 Prompt version comparison report on the evaluation sets
 - [x] 2026-02-11: 11.1a Figure module for discrimination, calibration, gain, profit and vintage plots
+- [x] 2026-02-11: 11.1b Notebooks that reproduce the key figures on synthetic data

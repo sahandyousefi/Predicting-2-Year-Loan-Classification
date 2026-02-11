@@ -49,6 +49,10 @@ This project estimates the probability that a borrower becomes 90 or more days p
 
 The notebook fitted the scaler on the full dataset before splitting. The package moves scaling inside the pipeline, so these figures are a reference point rather than the final estimate.
 
+### Validation figures (synthetic data)
+
+`notebooks/02_validation_figures.ipynb` fits the logistic model, the scorecard and histogram boosting on 8,000 synthetic borrowers with a 15% default rate and draws the figures of a validation pack: ROC and cumulative gain curves, score separation, reliability before and after the prior-shift correction, bootstrap intervals, the profit curve against the break-even PD, ICE curves, approval rates by age band and performance by vintage under synthetic drift. Every figure comes from `credit_risk.reporting.figures`, so the same calls work on the benchmark data. The notebook is re-executed with `make notebooks` and its outputs describe the generator only.
+
 ### Package pipeline
 
 Results to be filled from a full run on the benchmark data with `credit-risk train` and `credit-risk compare`. The comparison table reports discrimination, calibration, DeLong p-values against the best model and realized profit at the chosen cut-off.
@@ -151,7 +155,7 @@ flowchart LR
 ├── configs/default.yaml            split, model and cost parameters
 ├── data/README.md                  dataset source, dictionary and validation rules
 ├── docs/                           methodology, LLM design, model card
-├── notebooks/                      exploration notebook
+├── notebooks/                      exploration notebook, validation figures on synthetic data
 ├── src/credit_risk/
 │   ├── cli.py                      credit-risk command
 │   ├── config.py                   typed YAML configuration

@@ -1,4 +1,4 @@
-.PHONY: install install-all lint format test train serve docker-build docker-run clean
+.PHONY: install install-all lint format test train serve notebooks docker-build docker-run clean
 
 CONFIG ?= configs/default.yaml
 
@@ -24,6 +24,9 @@ train:
 
 serve:
 	uvicorn credit_risk.serving.api:create_app --factory --reload
+
+notebooks:
+	jupyter nbconvert --to notebook --execute --inplace notebooks/02_validation_figures.ipynb
 
 docker-build:
 	docker build -t credit-risk:latest .

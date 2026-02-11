@@ -33,7 +33,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
-| Serving | Batch scoring CLI, FastAPI service with request validation, Dockerfile |
+| Serving | Batch scoring CLI, FastAPI service with request validation, Dockerfile, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
 
 ## Results
@@ -152,6 +152,7 @@ flowchart LR
 
 ```
 .
+├── app/streamlit_app.py            single-applicant scoring app
 ├── configs/default.yaml            split, model and cost parameters
 ├── data/README.md                  dataset source, dictionary and validation rules
 ├── docs/                           methodology, LLM design, model card
@@ -187,6 +188,7 @@ pip install -e ".[dev]"            # core package and test tools
 pip install -e ".[gbm,tune,explain,serve]"   # optional model, tuning, SHAP and API extras
 pip install -e ".[nn]"             # PyTorch for the MLP baseline
 pip install -e ".[report]"         # matplotlib for validation figures
+pip install -e ".[app]"            # Streamlit for the single-applicant app
 ```
 
 Download the dataset as described in `data/README.md`, then:
@@ -281,6 +283,8 @@ curl -X POST localhost:8000/score -H "Content-Type: application/json" -d '{
 ```
 
 The response contains the PD, the decision at the stored cut-off and, for declines, the reason codes. `/score/batch`, `/health` and `/version` are also available. `make docker-build docker-run` runs the same service in a container with the model mounted from `artifacts/`.
+
+`make app` starts a Streamlit app for one applicant. It shows the PD and the decision at the stored cut-off, the contribution of each borrower attribute to the log-odds of default, the principal reasons for a decline, the PD as one input varies with the others held fixed, and an adverse action notice drafted by the configured LLM provider and accepted only if it passes the grounding checks. The model is read from `CREDIT_RISK_MODEL`; without one, the app can fit a demonstration model on synthetic data. All computation sits in `serving/app_logic.py`, which is tested without Streamlit, and the page itself is tested with Streamlit's `AppTest` when the extra is installed.
 
 ## Testing and CI
 

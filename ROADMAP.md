@@ -6,6 +6,7 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ```
 .
+├── app/streamlit_app.py          single-applicant scoring app
 ├── configs/default.yaml          model, split and cost parameters
 ├── data/README.md                dataset source and download steps
 ├── docs/                         methodology, LLM design, model card
@@ -61,7 +62,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 11: Reporting
 
-- [ ] 11.3 Streamlit app for single-applicant scoring and explanation
 
 ## Completed
 
@@ -124,3 +124,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-11: 11.1a Figure module for discrimination, calibration, gain, profit and vintage plots
 - [x] 2026-02-11: 11.1b Notebooks that reproduce the key figures on synthetic data
 - [x] 2026-02-11: 11.2 Static HTML validation report generated from a run
+- [x] 2026-02-11: 11.3 Streamlit app for single-applicant scoring and explanation

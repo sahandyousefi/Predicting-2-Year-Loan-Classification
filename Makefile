@@ -1,4 +1,4 @@
-.PHONY: install install-all lint format test train serve notebooks docker-build docker-run clean
+.PHONY: install install-all lint format test train serve app notebooks docker-build docker-run clean
 
 CONFIG ?= configs/default.yaml
 
@@ -6,7 +6,7 @@ install:
 	pip install -e ".[dev]"
 
 install-all:
-	pip install -e ".[dev,gbm,tune,explain,track,serve,viz,nn,report]"
+	pip install -e ".[dev,gbm,tune,explain,track,serve,viz,nn,report,app]"
 
 lint:
 	ruff check .
@@ -24,6 +24,9 @@ train:
 
 serve:
 	uvicorn credit_risk.serving.api:create_app --factory --reload
+
+app:
+	streamlit run app/streamlit_app.py
 
 notebooks:
 	jupyter nbconvert --to notebook --execute --inplace notebooks/02_validation_figures.ipynb

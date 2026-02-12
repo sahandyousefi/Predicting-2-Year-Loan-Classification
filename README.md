@@ -32,6 +32,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
+| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Dockerfile, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
@@ -169,6 +170,7 @@ flowchart LR
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, comparison
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, fairness
 │   ├── monitoring/                 drift, experiment tracking
+│   ├── portfolio/                  rating scale
 │   ├── serving/                    batch scoring, FastAPI service
 │   ├── reporting/                  validation figures, HTML validation report
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
@@ -259,6 +261,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 
 **Champion-challenger.** A candidate model replaces the production model only after a paired comparison on the same labeled out-of-sample applicants, each model at its own cut-off. Promotion requires three conditions: the DeLong lower confidence bound of $\mathrm{AUC}_{1}-\mathrm{AUC}_{0}$ above $-\delta_{\mathrm{AUC}}$ (non-inferiority), the paired bootstrap upper bound of the Brier score difference below $\delta_{B}$, and the bootstrap lower bound of the profit difference per applicant above zero. The swap-set table reports the bad rate of applicants the challenger would newly approve (swap-in) and newly decline (swap-out), which is how a policy change is usually explained to credit committees.
 
+**Rating scale.** `portfolio/master_scale.py` maps PDs to rating grades with band boundaries equally spaced in log PD, from the Basel floor of 0.03% upwards. For each grade with $n$ accounts, $d$ defaults and mean PD $\bar p$, two one-sided tests ask whether $\bar p$ understates risk: the exact binomial test, $\Pr(D \ge d \mid n, \bar p)$, and the Jeffreys test, $F_{\mathrm{Beta}}(\bar p;\, d + \tfrac12,\, n - d + \tfrac12)$, which is the form used in supervisory back-testing (Basel Committee on Banking Supervision, 2005; Brown et al., 2001). The report also checks that observed default rates rise from grade to grade. Both tests assume independent defaults, so a rejection in one year is a flag for review rather than proof of miscalibration.
+
 ## LLM decision support
 
 The LLM layer never makes or changes a credit decision. It writes text around a decision the model has already made, and every output is checked before use. [docs/llm_design.md](docs/llm_design.md) gives the architecture, validation rules, evaluation metrics and a failure-mode analysis.
@@ -313,7 +317,9 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *KDD*.
 - Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. *Sociological Methodology*, 13, 61-98.
 - Banasik, J., Crook, J. N., and Thomas, L. C. (1999). Not if but when will borrowers default. *Journal of the Operational Research Society*, 50(12), 1185-1190.
+- Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
+- Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *KDD*.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.

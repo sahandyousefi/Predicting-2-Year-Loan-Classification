@@ -187,14 +187,34 @@ Two binary shortcuts are common when the target is "default within 24 months". D
 
 The benchmark has no dates, so `data/survival.py` simulates monthly histories. The true hazard is $\operatorname{expit}\{\alpha + \log b(t) + \eta(x)\}$, with a hump-shaped baseline $b(t) = (t/t_p)\exp(1 - t/t_p)$ peaking at $t_p = 9$ months, a linear risk index $\eta$ of standardized attributes, and $\alpha$ solved so that the mean 24-month PD hits a target. Censoring is geometric with a constant monthly rate and administrative at 36 months. The fitted model is compared with the true cumulative PD of each account, the Kaplan-Meier estimator (Kaplan and Meier, 1958), and with Harrell's concordance index (Harrell et al., 1982), the share of comparable pairs in which the account that defaulted earlier has the higher predicted risk. The simulation assumes censoring is independent of risk. In real portfolios prepayment is more frequent among better borrowers, and a competing-risks model with separate hazards for default and prepayment would be required.
 
+## 13. Portfolio risk
+
+### 13.1 Master scale and grade calibration
+
+A master scale partitions $[0, 1]$ into grades $g = 1, \dots, G$ with upper bounds $u_1 < \dots < u_G = 1$. The inner bounds are equally spaced in $\log \mathrm{PD}$ between the Basel floor $u_1 = 0.03\%$ and a chosen $u_{G-1}$, so each grade covers about the same relative range of risk. For the accounts in grade $g$, let $n_g$ be the count, $d_g$ the defaults and $\bar p_g$ the mean model PD. Under $H_0$ the grade PD is correct and defaults are independent, $d_g \sim \mathrm{Bin}(n_g, \bar p_g)$. Against the one-sided alternative that $\bar p_g$ understates risk, the exact binomial p-value is
+
+$$
+p^{\mathrm{bin}}_g = \Pr(D \ge d_g \mid n_g, \bar p_g),
+$$
+
+and the Jeffreys p-value is the posterior probability that the default rate lies below $\bar p_g$ under the Jeffreys prior $\mathrm{Beta}(\tfrac12, \tfrac12)$,
+
+$$
+p^{\mathrm{J}}_g = F_{\mathrm{Beta}}\!\left(\bar p_g;\; d_g + \tfrac12,\; n_g - d_g + \tfrac12\right).
+$$
+
+The Jeffreys test has close to nominal size even for small $n_g \bar p_g$ (Brown et al., 2001) and is the test applied in supervisory PD back-testing (Basel Committee on Banking Supervision, 2005). A second requirement is that observed default rates do not decrease from one grade to the next among grades with enough accounts. Default correlation inflates the variance of $d_g$ well above the binomial value in a downturn, so both tests reject too often in bad years and too rarely in good ones; a single rejection is a reason to review the grade, and persistent rejections over several years are a reason to recalibrate.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
 - Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. *Sociological Methodology*, 13, 61-98.
 - Banasik, J., Crook, J. N., and Thomas, L. C. (1999). Not if but when will borrowers default. *Journal of the Operational Research Society*, 50(12), 1185-1190.
+- Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
 - Bellotti, T., and Crook, J. (2009). Credit scoring with macroeconomic variables using survival analysis. *Journal of the Operational Research Society*, 60(12), 1699-1707.
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
 - Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review*, 78(1), 1-3.
+- Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Cawley, G. C., and Talbot, N. L. C. (2010). On over-fitting in model selection and subsequent selection bias in performance evaluation. *Journal of Machine Learning Research*, 11, 2079-2107.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 785-794.
 - Crook, J., and Banasik, J. (2004). Does reject inference really improve the performance of application scoring models? *Journal of Banking and Finance*, 28(4), 857-874.

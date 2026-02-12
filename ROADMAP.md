@@ -66,7 +66,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 12: Portfolio risk and regulatory use
 
-- [ ] 12.5 Point-in-time and through-the-cycle PD calibration on synthetic vintages with a cyclical default rate
 - [ ] 12.6 Sensitivity of the cut-off, approval rate and profit to LGD, EAD and margin assumptions
 
 ## Phase 13: Explainability and fairness II
@@ -154,3 +153,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-12: 12.2 Basel IRB risk weights and capital requirement from PD and LGD under the asymptotic single risk factor model
 - [x] 2026-02-12: 12.3 Portfolio loss distribution by Monte Carlo under the Vasicek one-factor model, with expected loss, VaR and expected shortfall
 - [x] 2026-02-12: 12.4 Macroeconomic stress scenarios through a systematic factor shift, with stressed PDs and capital
+- [x] 2026-02-12: 12.5 Point-in-time and through-the-cycle PD calibration on synthetic vintages with a cyclical default rate

@@ -221,10 +221,15 @@ $$
 
 with $\mathrm{RWA} = 12.5\,K\,\mathrm{EAD}$. The asset correlation is fixed by the supervisor: for other retail exposures $R = 0.03\,w + 0.16\,(1 - w)$ with $w = (1 - e^{-35\,\mathrm{PD}})/(1 - e^{-35})$; for corporates $R = 0.12\,w + 0.24\,(1-w)$ with $w = (1 - e^{-50\,\mathrm{PD}})/(1 - e^{-50})$ and the maturity adjustment $\mathrm{MA} = \{1 + (M - 2.5)\,b\}/(1 - 1.5\,b)$, $b = (0.11852 - 0.05478 \ln \mathrm{PD})^2$; $R = 0.15$ for residential mortgages and $R = 0.04$ for qualifying revolving retail (BCBS, 2006). PDs are floored at 0.03%. The formula assumes a single systematic factor and no name concentration, so it is a regulatory measure rather than an economic capital model; Section 13.3 relaxes granularity by simulation.
 
+### 13.3 Loss distribution by simulation
+
+For exposures $i = 1, \dots, n$ with $\mathrm{EAD}_i$, $\mathrm{LGD}_i$ and correlation $R_i$, scenario $s$ draws $Z_s \sim N(0, 1)$ and independent defaults $D_{is} \sim \mathrm{Bernoulli}\{\mathrm{PD}_i(Z_s)\}$, and the portfolio loss is $L_s = \sum_i \mathrm{EAD}_i\,\mathrm{LGD}_i\,D_{is}$. From $S$ scenarios the package reports $\mathbb{E}L$, $\mathrm{sd}(L)$, $\mathrm{VaR}_q$ as the empirical $q$-quantile, and expected shortfall $\mathrm{ES}_q = \mathbb{E}[L \mid L \ge \mathrm{VaR}_q]$ estimated by the mean of the simulated losses at or above the quantile. ES is coherent in the sense of Artzner et al. (1999), while VaR is not subadditive in general. The number of scenarios below the true quantile is $\mathrm{Bin}(S, q)$, so the order statistics at the $\alpha/2$ and $1 - \alpha/2$ binomial quantiles give a distribution-free interval for $\mathrm{VaR}_q$; at $q = 0.999$ and $S = 10^4$ only ten scenarios lie beyond the quantile, and the interval makes the resulting Monte Carlo error visible. LGD is constant per exposure and independent of the factor; Frye (2000) documents that recovery rates fall in downturns, so this understates tail losses. Plain Monte Carlo is adequate at the 99% level; at 99.9% and beyond, importance sampling on the factor would reduce the variance considerably.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
 - Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. *Sociological Methodology*, 13, 61-98.
+- Artzner, P., Delbaen, F., Eber, J.-M., and Heath, D. (1999). Coherent measures of risk. *Mathematical Finance*, 9(3), 203-228.
 - Banasik, J., Crook, J. N., and Thomas, L. C. (1999). Not if but when will borrowers default. *Journal of the Operational Research Society*, 50(12), 1185-1190.
 - Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
 - Basel Committee on Banking Supervision (2006). *International Convergence of Capital Measurement and Capital Standards: A Revised Framework*. Bank for International Settlements.
@@ -239,6 +244,7 @@ with $\mathrm{RWA} = 12.5\,K\,\mathrm{EAD}$. The asset correlation is fixed by t
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *Annals of Statistics*, 29(5), 1189-1232.
+- Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
 - Goldstein, A., Kapelner, A., Bleich, J., and Pitkin, E. (2015). Peeking inside the black box: Visualizing statistical learning with plots of individual conditional expectation. *Journal of Computational and Graphical Statistics*, 24(1), 44-65.
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *Advances in Neural Information Processing Systems*, 35.

@@ -32,7 +32,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
-| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets |
+| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Dockerfile, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
@@ -170,7 +170,7 @@ flowchart LR
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, comparison
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, fairness
 │   ├── monitoring/                 drift, experiment tracking
-│   ├── portfolio/                  rating scale, IRB capital
+│   ├── portfolio/                  rating scale, IRB capital, loss simulation
 │   ├── serving/                    batch scoring, FastAPI service
 │   ├── reporting/                  validation figures, HTML validation report
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
@@ -270,6 +270,8 @@ K = \mathrm{LGD}\left[\Phi\!\left(\frac{\Phi^{-1}(\mathrm{PD}) + \sqrt{R}\,\Phi^
 $$
 
 with the supervisory asset correlation $R$ for the corporate, residential mortgage, qualifying revolving and other retail classes, the maturity adjustment for corporate exposures, and risk-weighted assets $12.5\,K\,\mathrm{EAD}$ (BCBS, 2006). The implementation reproduces the published risk weight of 92.32% for a corporate exposure with PD 1%, LGD 45% and maturity 2.5 years. Unsecured consumer loans such as those in the benchmark fall in the other retail class.
+
+**Loss distribution.** `portfolio/loss_distribution.py` simulates portfolio losses under the same one-factor model without the granularity assumption: each scenario draws the systematic factor, the conditional PD of every exposure and independent defaults given the factor. It reports expected loss, standard deviation, VaR and expected shortfall at chosen levels, with a distribution-free confidence interval for the simulated quantile from order statistics. For a large homogeneous portfolio the simulated 99% VaR agrees with the granular quantile, and for a portfolio of a few names it exceeds it, which is the concentration effect that the IRB formula ignores.
 
 ## LLM decision support
 

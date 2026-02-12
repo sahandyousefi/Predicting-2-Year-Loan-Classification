@@ -225,6 +225,16 @@ with $\mathrm{RWA} = 12.5\,K\,\mathrm{EAD}$. The asset correlation is fixed by t
 
 For exposures $i = 1, \dots, n$ with $\mathrm{EAD}_i$, $\mathrm{LGD}_i$ and correlation $R_i$, scenario $s$ draws $Z_s \sim N(0, 1)$ and independent defaults $D_{is} \sim \mathrm{Bernoulli}\{\mathrm{PD}_i(Z_s)\}$, and the portfolio loss is $L_s = \sum_i \mathrm{EAD}_i\,\mathrm{LGD}_i\,D_{is}$. From $S$ scenarios the package reports $\mathbb{E}L$, $\mathrm{sd}(L)$, $\mathrm{VaR}_q$ as the empirical $q$-quantile, and expected shortfall $\mathrm{ES}_q = \mathbb{E}[L \mid L \ge \mathrm{VaR}_q]$ estimated by the mean of the simulated losses at or above the quantile. ES is coherent in the sense of Artzner et al. (1999), while VaR is not subadditive in general. The number of scenarios below the true quantile is $\mathrm{Bin}(S, q)$, so the order statistics at the $\alpha/2$ and $1 - \alpha/2$ binomial quantiles give a distribution-free interval for $\mathrm{VaR}_q$; at $q = 0.999$ and $S = 10^4$ only ten scenarios lie beyond the quantile, and the interval makes the resulting Monte Carlo error visible. LGD is constant per exposure and independent of the factor; Frye (2000) documents that recovery rates fall in downturns, so this understates tail losses. Plain Monte Carlo is adequate at the 99% level; at 99.9% and beyond, importance sampling on the factor would reduce the variance considerably.
 
+### 13.4 Stress scenarios
+
+A stress scenario changes the distribution of the systematic factor to $Z \sim N(\mu, 1)$ with $\mu < 0$. Since $\sqrt{R}\,(Z - \mu) + \sqrt{1-R}\,\varepsilon$ is standard normal, the unconditional PD under the scenario is
+
+$$
+\mathrm{PD}_\mu = \Phi\!\left(\Phi^{-1}(\mathrm{PD}) - \sqrt{R}\,\mu\right),
+$$
+
+which equals the average of the conditional PD $\mathrm{PD}(z)$ over $z \sim N(\mu, 1)$ and reduces to $\mathrm{PD}$ at $\mu = 0$. A single parameter therefore moves every exposure in a way that is consistent with its correlation: exposures with higher $R$ react more. Given a target default rate $\pi^\ast$ for the scenario, $\mu$ is the root of $\sum_i w_i\,\mathrm{PD}_{\mu,i} = \pi^\ast$, found by Brent's method; the weights are exposures or counts. The scenario also scales LGD by a factor $\lambda \ge 1$ capped at one, a simple stand-in for the negative correlation between default and recovery rates (Frye, 2000). Stressed expected loss is $\sum_i \mathrm{EAD}_i\,\lambda\mathrm{LGD}_i\,\mathrm{PD}_{\mu,i}$, and stressed capital applies the IRB formula of Section 13.2 to the stressed parameters. A grade migration matrix on the master scale shows how far each grade moves. The method treats the macroeconomy as a single factor; a scenario that hits one segment, such as a fall in house prices for mortgage borrowers only, needs a multi-factor model or segment-specific shifts.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.

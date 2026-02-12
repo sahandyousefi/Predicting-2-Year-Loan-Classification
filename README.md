@@ -28,7 +28,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Models | L1 logistic regression, WoE scorecard with points scaling, histogram gradient boosting, XGBoost, LightGBM, optional monotonic constraints on the boosting models, PyTorch MLP with piecewise linear encoding of numerical inputs, non-negative stacked ensemble on out-of-fold predictions, discrete-time hazard model for time to default |
 | Tuning | Optuna (TPE) with nested cross-validation to separate selection from evaluation |
 | Evaluation | ROC-AUC, Gini, KS, PR-AUC, lift and gain tables, DeLong test, Brier score, ECE, Hosmer-Lemeshow, stratified bootstrap intervals for every reported metric, out-of-time validation by application month |
-| Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
+| Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, sensitivity grid and tornado analysis of the cut-off to those assumptions, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
@@ -167,7 +167,8 @@ flowchart LR
 │   ├── models/                     pipelines, scorecard, MLP, stacking, registry, tuning,
 │   │                               conformal, prior shift, reject inference, survival,
 │   │                               persistence
-│   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, comparison
+│   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, cost
+│   │                               sensitivity, comparison
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, fairness
 │   ├── monitoring/                 drift, experiment tracking
 │   ├── portfolio/                  rating scale, IRB capital, loss simulation,
@@ -242,7 +243,7 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 
 **Calibration.** Probabilities are checked with the Brier score, expected calibration error and the Hosmer-Lemeshow test, and corrected with Platt scaling or isotonic regression on held-out data (Niculescu-Mizil and Caruana, 2005). Because the benchmark default rate is far above that of a real portfolio, PDs are mapped to a target rate $\pi'$ by the log-odds shift $\operatorname{logit}\hat p' = \operatorname{logit}\hat p + \operatorname{logit}\pi' - \operatorname{logit}\pi_w$, where $\pi_w$ is the effective rate of the weighted training sample (Saerens et al., 2002). If $\pi'$ is unknown it is estimated from unlabeled scores by EM. `credit-risk score --target-rate` adds the adjusted PD to the output; decisions are unchanged because the ranking is.
 
-**Cut-off.** Approving a loan earns margin $m$ with probability $1-\mathrm{PD}$ and loses $\mathrm{LGD}$ with probability $\mathrm{PD}$, so with calibrated PDs the break-even cut-off is $\mathrm{PD}^* = m/(m+\mathrm{LGD})$. The package also searches the empirical profit curve, since PDs are never perfectly calibrated. LGD, EAD and margin are set in `configs/default.yaml` and are assumptions, not estimates.
+**Cut-off.** Approving a loan earns margin $m$ with probability $1-\mathrm{PD}$ and loses $\mathrm{LGD}$ with probability $\mathrm{PD}$, so with calibrated PDs the break-even cut-off is $\mathrm{PD}^* = m/(m+\mathrm{LGD})$. The package also searches the empirical profit curve, since PDs are never perfectly calibrated. LGD, EAD and margin are set in `configs/default.yaml` and are assumptions, not estimates. `evaluation/sensitivity.py` therefore re-optimizes the cut-off over a grid of LGD, margin and EAD values and reports the regret of keeping the base cut-off at each point, together with a one-at-a-time tornado table that separates the profit change at the current cut-off from the change after re-optimizing. EAD scales profit without moving the cut-off, since gains and losses are both proportional to it.
 
 **Reject inference.** Outcomes exist only for approved applicants. `models/reject_inference.py` implements the approved-only baseline, inverse-probability reweighting with a fitted approval model, fuzzy augmentation, hard cut-off augmentation and parceling with an inflation factor, and `data/through_the_door.py` generates a population in which the outcomes of rejects are known, so each method can be scored against the truth. Every method depends on an assumption about the rejects that the data cannot test (Hand and Henley, 1993).
 

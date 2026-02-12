@@ -247,6 +247,16 @@ and averaging over $z_t \sim N(0, 1)$ returns $\mathrm{PD}^{\mathrm{TTC}}_i$. Th
 
 Four estimators are implemented. (i) *TTC calibration*: the log-odds of model PDs are shifted by a constant so that their mean equals the long-run average default rate $\overline{\mathrm{DR}} = T^{-1}\sum_t \mathrm{DR}_t$, the unweighted mean over vintages, which leaves the ranking unchanged. (ii) *Implied factor*: for each vintage $\hat z_t$ solves $n_t^{-1}\sum_{i \in t} \mathrm{PD}^{\mathrm{PIT}}_{it}(\hat z_t) = \mathrm{DR}_t$. (iii) *Asset correlation*: in a large homogeneous portfolio $\Phi^{-1}(\mathrm{DR}_t) = \{\Phi^{-1}(\mathrm{PD}) - \sqrt{R}\,z_t\}/\sqrt{1-R}$, so $v = \operatorname{Var}\{\Phi^{-1}(\mathrm{DR}_t)\} = R/(1-R)$ and $\hat R = \hat v/(1 + \hat v)$; the binomial sampling variance of each $\mathrm{DR}_t$, mapped by the delta method as $\mathrm{DR}_t(1-\mathrm{DR}_t)/\{n_t\,\phi(\Phi^{-1}(\mathrm{DR}_t))^2\}$, is subtracted from $\hat v$ first. Heterogeneous PDs and serial correlation of $z_t$ bias this estimate, and a few cycles of data give a wide interval, which is one reason the supervisor fixes $R$. (iv) *Lagged PIT*: the PIT PD of vintage $t$ uses $\hat z_{t-1}$, because the factor of the current period is not observed when a PD is assigned. The back-test reports, per vintage, the default rate, the mean TTC and PIT PDs and their errors. A TTC PD is unbiased over the full cycle and biased in almost every single period; the lagged PIT PD tracks the cycle to the extent that $z_t$ is persistent, and it would lag turning points in practice. Real rating systems fall between the two philosophies, and the grade migration rate over a cycle is the usual diagnostic of where they lie.
 
+### 13.6 Sensitivity of the cut-off to cost assumptions
+
+The decision layer (Section 6) approves an applicant when $\hat p < t$ and earns $\Pi(t; \theta) = n^{-1}\sum_i \mathbb{1}\{\hat p_i < t\}\,\mathrm{EAD}\,\{m\,(1 - y_i) - \mathrm{LGD}\,y_i\}$ per applicant, with $\theta = (\mathrm{LGD}, m, \mathrm{EAD})$. Let $t^\ast(\theta) = \arg\max_t \Pi(t; \theta)$ on a fixed grid. For assumed values $\theta_0$ and alternative values $\theta$, the regret of keeping the current cut-off is
+
+$$
+\mathrm{regret}(\theta) = \Pi(t^\ast(\theta); \theta) - \Pi(t^\ast(\theta_0); \theta) \ge 0.
+$$
+
+The grid view reports $t^\ast$, the break-even PD $m/(m + \mathrm{LGD})$, approval rate, bad rate, profit and regret at every combination. The tornado view moves one parameter at a time by $\pm\delta$ and reports the change in profit at $t^\ast(\theta_0)$ and after re-optimizing; the gap between the two is the value of getting that assumption right. EAD multiplies $\Pi$ and leaves $t^\ast$ unchanged, so only LGD and margin can make a cut-off wrong, while EAD changes how much a wrong cut-off costs. Because the regret is usually flat near the optimum, a cut-off that is robust to plausible LGD and margin ranges is often preferable to the point optimum at $\theta_0$.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.

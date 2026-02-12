@@ -124,6 +124,16 @@ and the prediction set at level $\alpha$ is $\Gamma^\alpha = \{c : \pi_c > \alph
 
 **Effect shapes.** Partial dependence and individual conditional expectation curves (Goldstein et al., 2015) show how the predicted PD changes along a grid of one attribute while the others are held at observed values. The spread of centred ICE curves indicates interactions. They are also used to check that the PD does not increase with age above 62, which Regulation B would treat as assigning a negative value to an elderly applicant.
 
+### 7.1 Counterfactual explanations and recourse
+
+For a declined applicant with raw attributes $x_0$ and model PD $f(x_0) \ge t$, a counterfactual is a point $x$ with $f(x) < t$. Following Wachter et al. (2018) it should be close to $x_0$, and following Ustun et al. (2019) it should be reachable: the feasible set is $A(x_0) = \{x : x_j = x_{0j}\ \text{for immutable}\ j,\ \ s_j(x_j - x_{0j}) \in [0, \ell_j]\ \text{for actionable}\ j\}$, where $s_j \in \{-1, +1\}$ is the allowed direction and $\ell_j$ a bound on the change. The cost is $c(x) = \sum_j |x_j - x_{0j}|/\sigma_j$ with a typical spread $\sigma_j$ per input. The search problem is
+
+$$
+\min_{x \in A(x_0)} c(x) \quad \text{subject to} \quad f(x) < t.
+$$
+
+Age, dependents, the three delinquency counts and real estate loans are immutable; age is also a prohibited basis under ECOA, so a counterfactual that changes it could not be offered as advice. Utilization, debt ratio and the number of open lines may only decrease, and income may rise by at most 30%. Because $f$ is any fitted pipeline, the problem is solved approximately by greedy search: from the current point, each actionable input is moved one step in its allowed direction, and the move with the largest decrease of $f$ per unit of added cost is kept, until $f(x) < t$, no move helps, or a step limit is reached. A pruning pass then resets each changed input to its original value, the most expensive first, whenever the PD stays below $t$. The result is minimal in the sense that no single change can be undone, but it is not guaranteed to be the global minimum of $c$; for linear models the exact problem is an integer program (Ustun et al., 2019). When no point is found the applicant has no recourse within the bounds, which is itself a finding to report: it usually means the decline rests on immutable history.
+
 ## 8. Fairness and monitoring
 
 **Fairness.** Age is the only protected attribute in the data. Applicants are grouped into the bands under 25, 25-34, 35-44, 45-54, 55-61 and 62 and over. For each band the report gives the approval rate, the disparate impact ratio against the band with the highest approval rate (the four-fifths rule flags ratios below 0.8), and the approval rate among applicants who did not default. The difference of the last quantity between bands is the equal opportunity gap of Hardt et al. (2016) in a lending setting. These are descriptive statistics on one sample; they do not establish or exclude disparate treatment, and proxy effects for other protected attributes cannot be measured with this data.
@@ -299,10 +309,12 @@ The grid view reports $t^\ast$, the break-even PD $m/(m + \mathrm{LGD})$, approv
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
 - Thomas, L. C., Edelman, D. B., and Crook, J. N. (2002). *Credit Scoring and Its Applications*. SIAM.
 - Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. *Journal of the Royal Statistical Society: Series B*, 58(1), 267-288.
+- Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *Proceedings of the Conference on Fairness, Accountability, and Transparency*, 10-19.
 - Varma, S., and Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics*, 7, 91.
 - Vasicek, O. A. (2002). The distribution of loan portfolio value. *Risk*, 15(12), 160-162.
 - Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.
 - Vovk, V., Petej, I., and Fedorova, V. (2015). Large-scale probabilistic predictors with and without guarantees of validity. *Advances in Neural Information Processing Systems*, 28.
+- Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
 - Zadrozny, B., and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *Proceedings of the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 694-699.

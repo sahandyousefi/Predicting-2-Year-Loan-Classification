@@ -29,7 +29,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Tuning | Optuna (TPE) with nested cross-validation to separate selection from evaluation |
 | Evaluation | ROC-AUC, Gini, KS, PR-AUC, lift and gain tables, DeLong test, Brier score, ECE, Hosmer-Lemeshow, stratified bootstrap intervals for every reported metric, out-of-time validation by application month |
 | Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, sensitivity grid and tornado analysis of the cut-off to those assumptions, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
-| Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE |
+| Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
@@ -169,7 +169,7 @@ flowchart LR
 │   │                               persistence
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, cost
 │   │                               sensitivity, comparison
-│   ├── explain/                    SHAP, reason codes, PDP/ICE, fairness
+│   ├── explain/                    SHAP, reason codes, PDP/ICE, counterfactuals, fairness
 │   ├── monitoring/                 drift, experiment tracking
 │   ├── portfolio/                  rating scale, IRB capital, loss simulation,
 │   │                               stress testing, PIT and TTC calibration
@@ -252,6 +252,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Time to default.** The binary target hides when a default occurs and discards accounts that leave observation early. `models/survival.py` fits a discrete-time hazard model: each account contributes one row per month observed, and a logistic regression on those rows estimates $h(t \mid x) = \Pr(T = t \mid T \ge t, x) = \operatorname{expit}(\alpha_{k(t)} + x^\top\beta)$ with a piecewise-constant baseline. This likelihood is the discrete-time survival likelihood with right censoring (Allison, 1982). The cumulative PD at any horizon is $1 - \prod_{s \le t}\{1 - h(s \mid x)\}$, so one model gives the 12-month PD and the lifetime PD that IFRS 9 stage 2 and CECL require. Since the benchmark has no default dates, `data/survival.py` simulates monthly histories from a known hazard with independent censoring, and the fitted model is checked against the true PD of each account, against Kaplan-Meier, and with Harrell's C.
 
 **Explainability.** Linear models are explained in closed form, $\phi_j = \beta_j (x_j - \mathbb{E}[x_j])$, and tree ensembles with TreeSHAP (Lundberg and Lee, 2017). In both cases the attributions add up to the model's log-odds. Attributions of engineered features are summed back to the borrower attribute they come from, and the largest positive groups become up to four reason codes, as Regulation B requires for adverse action notices.
+
+**Counterfactuals and recourse.** Reason codes say why an applicant was declined; a counterfactual says what would change the decision. `explain/counterfactual.py` searches for one over raw attributes with the model treated as a black box, under two restrictions taken from the actionable recourse literature (Wachter et al., 2018; Ustun et al., 2019): age, dependents, past delinquencies and real estate loans are immutable, and the other inputs move only in the direction a borrower can achieve (utilization, debt ratio and open lines down, income up by at most 30%). A greedy search takes the move with the largest fall in PD per unit of scaled change until the PD falls below the cut-off, and a pruning pass reverts every change that is not needed. The output for a set of declines gives the share with recourse, its cost and the proposed values. A decline whose risk comes only from immutable inputs has no recourse, and the report states that rather than inventing advice.
 
 **Fairness.** Age is a model input and a protected basis. The fairness report gives approval rates, disparate impact against the most-approved band (four-fifths rule) and the difference in approval rates among borrowers who did not default (equal opportunity), with 62 and over as a separate band.
 
@@ -359,9 +361,11 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
+- Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *FAT\**.
 - Vasicek, O. A. (2002). The distribution of loan portfolio value. *Risk*, 15(12), 160-162.
 - Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.
+- Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
 
 ## License

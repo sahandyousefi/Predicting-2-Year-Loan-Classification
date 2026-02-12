@@ -69,7 +69,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 13: Explainability and fairness II
 
-- [ ] 13.1 Counterfactual explanations with immutable inputs and monotone directions (actionable recourse)
 - [ ] 13.2 Stability of reason codes under small input perturbations and across model refits
 - [ ] 13.3 Fairness mitigation by group-aware thresholds and reweighing, with the profit cost of each constraint
 
@@ -154,3 +153,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-12: 12.4 Macroeconomic stress scenarios through a systematic factor shift, with stressed PDs and capital
 - [x] 2026-02-12: 12.5 Point-in-time and through-the-cycle PD calibration on synthetic vintages with a cyclical default rate
 - [x] 2026-02-12: 12.6 Sensitivity of the cut-off, approval rate and profit to LGD, EAD and margin assumptions
+- [x] 2026-02-12: 13.1 Counterfactual explanations with immutable inputs and monotone directions (actionable recourse)

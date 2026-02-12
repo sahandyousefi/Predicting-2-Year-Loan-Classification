@@ -32,7 +32,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
-| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests |
+| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Dockerfile, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
@@ -170,7 +170,7 @@ flowchart LR
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, comparison
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, fairness
 │   ├── monitoring/                 drift, experiment tracking
-│   ├── portfolio/                  rating scale
+│   ├── portfolio/                  rating scale, IRB capital
 │   ├── serving/                    batch scoring, FastAPI service
 │   ├── reporting/                  validation figures, HTML validation report
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
@@ -263,6 +263,14 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 
 **Rating scale.** `portfolio/master_scale.py` maps PDs to rating grades with band boundaries equally spaced in log PD, from the Basel floor of 0.03% upwards. For each grade with $n$ accounts, $d$ defaults and mean PD $\bar p$, two one-sided tests ask whether $\bar p$ understates risk: the exact binomial test, $\Pr(D \ge d \mid n, \bar p)$, and the Jeffreys test, $F_{\mathrm{Beta}}(\bar p;\, d + \tfrac12,\, n - d + \tfrac12)$, which is the form used in supervisory back-testing (Basel Committee on Banking Supervision, 2005; Brown et al., 2001). The report also checks that observed default rates rise from grade to grade. Both tests assume independent defaults, so a rejection in one year is a flag for review rather than proof of miscalibration.
 
+**Regulatory capital.** `portfolio/capital.py` computes the Basel IRB capital requirement per unit of exposure under the asymptotic single risk factor model (Vasicek, 2002; Gordy, 2003),
+
+$$
+K = \mathrm{LGD}\left[\Phi\!\left(\frac{\Phi^{-1}(\mathrm{PD}) + \sqrt{R}\,\Phi^{-1}(0.999)}{\sqrt{1-R}}\right) - \mathrm{PD}\right],
+$$
+
+with the supervisory asset correlation $R$ for the corporate, residential mortgage, qualifying revolving and other retail classes, the maturity adjustment for corporate exposures, and risk-weighted assets $12.5\,K\,\mathrm{EAD}$ (BCBS, 2006). The implementation reproduces the published risk weight of 92.32% for a corporate exposure with PD 1%, LGD 45% and maturity 2.5 years. Unsecured consumer loans such as those in the benchmark fall in the other retail class.
+
 ## LLM decision support
 
 The LLM layer never makes or changes a credit decision. It writes text around a decision the model has already made, and every output is checked before use. [docs/llm_design.md](docs/llm_design.md) gives the architecture, validation rules, evaluation metrics and a failure-mode analysis.
@@ -318,6 +326,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. *Sociological Methodology*, 13, 61-98.
 - Banasik, J., Crook, J. N., and Thomas, L. C. (1999). Not if but when will borrowers default. *Journal of the Operational Research Society*, 50(12), 1185-1190.
 - Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
+- Basel Committee on Banking Supervision (2006). *International Convergence of Capital Measurement and Capital Standards: A Revised Framework*. Bank for International Settlements.
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *KDD*.
@@ -325,6 +334,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *NeurIPS*.
+- Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Grinsztajn, L., Oyallon, E., and Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *NeurIPS*.
 - Hand, D. J., and Henley, W. E. (1993). Can reject inference ever work? *IMA Journal of Mathematics Applied in Business and Industry*, 5(1), 45-55.
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.
@@ -341,6 +351,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
+- Vasicek, O. A. (2002). The distribution of loan portfolio value. *Risk*, 15(12), 160-162.
 - Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.

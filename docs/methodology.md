@@ -205,12 +205,29 @@ $$
 
 The Jeffreys test has close to nominal size even for small $n_g \bar p_g$ (Brown et al., 2001) and is the test applied in supervisory PD back-testing (Basel Committee on Banking Supervision, 2005). A second requirement is that observed default rates do not decrease from one grade to the next among grades with enough accounts. Default correlation inflates the variance of $d_g$ well above the binomial value in a downturn, so both tests reject too often in bad years and too rarely in good ones; a single rejection is a reason to review the grade, and persistent rejections over several years are a reason to recalibrate.
 
+### 13.2 Regulatory capital
+
+In the one-factor model of Vasicek (2002), obligor $i$ defaults when its standardized asset return $A_i = \sqrt{R}\,Z + \sqrt{1-R}\,\varepsilon_i$ falls below $\Phi^{-1}(\mathrm{PD}_i)$, with $Z, \varepsilon_i$ independent standard normal. Conditional on the systematic factor, defaults are independent with probability
+
+$$
+\mathrm{PD}_i(z) = \Phi\!\left(\frac{\Phi^{-1}(\mathrm{PD}_i) - \sqrt{R}\,z}{\sqrt{1-R}}\right).
+$$
+
+Gordy (2003) shows that in an infinitely granular portfolio the loss rate converges to $\sum_i w_i\,\mathrm{LGD}_i\,\mathrm{PD}_i(Z)$, so its $q$-quantile is obtained by setting $z = \Phi^{-1}(1-q)$ in each term, and the contribution of each exposure depends only on its own parameters. The Basel IRB capital requirement per unit of EAD is the unexpected part of that quantile at $q = 0.999$,
+
+$$
+K = \mathrm{LGD}\,\{\mathrm{PD}(\Phi^{-1}(0.001)) - \mathrm{PD}\}\cdot \mathrm{MA},
+$$
+
+with $\mathrm{RWA} = 12.5\,K\,\mathrm{EAD}$. The asset correlation is fixed by the supervisor: for other retail exposures $R = 0.03\,w + 0.16\,(1 - w)$ with $w = (1 - e^{-35\,\mathrm{PD}})/(1 - e^{-35})$; for corporates $R = 0.12\,w + 0.24\,(1-w)$ with $w = (1 - e^{-50\,\mathrm{PD}})/(1 - e^{-50})$ and the maturity adjustment $\mathrm{MA} = \{1 + (M - 2.5)\,b\}/(1 - 1.5\,b)$, $b = (0.11852 - 0.05478 \ln \mathrm{PD})^2$; $R = 0.15$ for residential mortgages and $R = 0.04$ for qualifying revolving retail (BCBS, 2006). PDs are floored at 0.03%. The formula assumes a single systematic factor and no name concentration, so it is a regulatory measure rather than an economic capital model; Section 13.3 relaxes granularity by simulation.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
 - Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. *Sociological Methodology*, 13, 61-98.
 - Banasik, J., Crook, J. N., and Thomas, L. C. (1999). Not if but when will borrowers default. *Journal of the Operational Research Society*, 50(12), 1185-1190.
 - Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
+- Basel Committee on Banking Supervision (2006). *International Convergence of Capital Measurement and Capital Standards: A Revised Framework*. Bank for International Settlements.
 - Bellotti, T., and Crook, J. (2009). Credit scoring with macroeconomic variables using survival analysis. *Journal of the Operational Research Society*, 60(12), 1699-1707.
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
 - Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review*, 78(1), 1-3.
@@ -223,6 +240,7 @@ The Jeffreys test has close to nominal size even for small $n_g \bar p_g$ (Brown
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *Annals of Statistics*, 29(5), 1189-1232.
 - Goldstein, A., Kapelner, A., Bleich, J., and Pitkin, E. (2015). Peeking inside the black box: Visualizing statistical learning with plots of individual conditional expectation. *Journal of Computational and Graphical Statistics*, 24(1), 44-65.
+- Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *Advances in Neural Information Processing Systems*, 35.
 - Grinsztajn, L., Oyallon, E., and Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *Advances in Neural Information Processing Systems*, 35.
 - Hand, D. J., and Henley, W. E. (1993). Can reject inference ever work? *IMA Journal of Mathematics Applied in Business and Industry*, 5(1), 45-55.
@@ -244,6 +262,7 @@ The Jeffreys test has close to nominal size even for small $n_g \bar p_g$ (Brown
 - Thomas, L. C., Edelman, D. B., and Crook, J. N. (2002). *Credit Scoring and Its Applications*. SIAM.
 - Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. *Journal of the Royal Statistical Society: Series B*, 58(1), 267-288.
 - Varma, S., and Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics*, 7, 91.
+- Vasicek, O. A. (2002). The distribution of loan portfolio value. *Risk*, 15(12), 160-162.
 - Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.
 - Vovk, V., Petej, I., and Fedorova, V. (2015). Large-scale probabilistic predictors with and without guarantees of validity. *Advances in Neural Information Processing Systems*, 28.

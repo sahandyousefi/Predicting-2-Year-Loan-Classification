@@ -1,0 +1,18 @@
+# Limits per LLM task for one batch run. Costs are in the currency of the
+# prices passed to the usage log; latency is the target for one call.
+adverse_action:
+  max_cost: 1.0
+  max_calls: 2000
+  max_latency_s: 5.0
+underwriter_summary:
+  max_cost: 2.0
+  max_calls: 500
+  max_latency_s: 10.0
+policy_qa:
+  max_cost: 0.5
+  max_calls: 200
+  max_latency_s: 8.0
+application_extraction:
+  max_cost: 2.0
+  max_calls: 1000
+  max_latency_s: 10.0

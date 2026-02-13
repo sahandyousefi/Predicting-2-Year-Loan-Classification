@@ -8,6 +8,7 @@ This file tracks the development plan for the credit risk project. The notebook 
 .
 ├── app/streamlit_app.py          single-applicant scoring app
 ├── configs/default.yaml          model, split and cost parameters
+├── configs/llm_budgets.yaml      budgets per LLM task
 ├── data/README.md                dataset source and download steps
 ├── docs/                         methodology, LLM design, model card
 ├── notebooks/                    exploration and validation figure notebooks
@@ -72,7 +73,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 14: LLM applications III
 
-- [ ] 14.3 Response cache keyed by prompt fingerprint, with cost and latency budgets per task
 
 ## Phase 15: Engineering quality
 
@@ -154,3 +154,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-13: 13.3 Fairness mitigation by group-aware thresholds and reweighing, with the profit cost of each constraint
 - [x] 2026-02-13: 14.1 Policy question answering with claim-level faithfulness scoring against retrieved sections
 - [x] 2026-02-13: 14.2 Adversarial evaluation set for notices: prohibited-basis leakage, reason reordering and invented reasons
+- [x] 2026-02-13: 14.3 Response cache keyed by prompt fingerprint, with cost and latency budgets per task

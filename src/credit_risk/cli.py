@@ -371,6 +371,30 @@ def _notice_attacks(args: argparse.Namespace) -> int:
     return 0
 
 
+def _llm_budget(args: argparse.Namespace) -> int:
+    from credit_risk.llm.cache import BudgetedClient, ResponseCache, load_budgets
+    from credit_risk.llm.client import MockLLM, UsageLog, get_client
+    from credit_risk.llm.evaluation import evaluate_notices
+    from credit_risk.llm.prompt_report import echo_notice_responder
+
+    budgets = load_budgets(args.budgets) if args.budgets else load_budgets()
+    if args.provider == "rules":
+        provider = MockLLM(echo_notice_responder, model="offline-baseline")
+    else:
+        provider = get_client(args.provider)
+    client = BudgetedClient(
+        provider,
+        "adverse_action",
+        budgets["adverse_action"],
+        UsageLog(args.price_prompt, args.price_completion),
+        cache=ResponseCache(args.cache) if args.cache else ResponseCache(),
+    )
+    for _ in range(args.passes):
+        evaluate_notices(client)
+    print(json.dumps(client.report(), indent=2))
+    return 0
+
+
 def _extract_eval(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -641,6 +665,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--show-misses", action="store_true")
     p.set_defaults(func=_notice_attacks)
+
+    p = sub.add_parser(
+        "llm-budget", help="notice generation under a cached, budgeted client"
+    )
+    p.add_argument("--provider", default="rules")
+    p.add_argument("--passes", type=int, default=2, help="repeat the case set")
+    p.add_argument("--budgets", default=None, help="YAML of budgets per task")
+    p.add_argument("--cache", default=None, help="SQLite file for the cache")
+    p.add_argument("--price-prompt", type=float, default=0.00015, help="per 1k tokens")
+    p.add_argument(
+        "--price-completion", type=float, default=0.0006, help="per 1k tokens"
+    )
+    p.set_defaults(func=_llm_budget)
 
     p = sub.add_parser(
         "extract-eval", help="field extraction accuracy on synthetic applications"

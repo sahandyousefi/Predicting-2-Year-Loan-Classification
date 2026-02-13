@@ -73,8 +73,22 @@ Every arrow into the LLM client carries only content the system produced or scre
 | `MockLLM` | Deterministic responses from a function of the prompt. Used in every test, so CI needs no network or key. |
 | `OpenAICompatibleLLM` | Any endpoint that implements the OpenAI chat completions API, including self-hosted servers. |
 | `RetryingClient` | Wraps either of the above with exponential backoff ($\Delta t_k = \Delta t_0 \cdot 2^k$, up to three retries) and logs tokens, latency and estimated cost per call. |
+| `CachingClient` | Serves repeated temperature-zero calls from a response cache (Section 3.1.1). |
+| `BudgetedClient` | Enforces a cost and call budget per task, counts latency breaches, and can hold its own cache. |
 
 The provider is chosen by `LLM_PROVIDER` (default `mock`); `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY` configure a real endpoint. Keys are read from the environment only and are never written to logs or artifacts. Generation uses temperature zero so that repeated runs on the same input are as close to deterministic as the provider allows.
+
+#### 3.1.1 Response cache and task budgets
+
+`llm.cache` stores responses in SQLite, in memory or in a file, under the key
+
+$$
+\kappa = \mathrm{SHA256}\big(\text{model},\ \text{system prompt},\ \text{user prompt},\ \text{temperature},\ \text{max tokens},\ \text{JSON mode}\big),
+$$
+
+computed on the rendered prompts. The key is a fingerprint of everything that determines the request, so a new prompt version, a changed input or a different model always misses the cache and no stale answer can be served after a change; the template fingerprint logged with every output (Section 3.2) identifies which version produced a cached entry. Only temperature-zero calls are cached, entries can expire after a fixed age, and a cached response is marked as such and costs nothing in the usage log. The cache pays off where identical requests recur: re-running an evaluation set after a change elsewhere, regenerating notices for a batch after a partial failure, and the many declines that share the same reason codes, whose notice prompts contain only codes and are therefore identical.
+
+A budget per task, read from `configs/llm_budgets.yaml`, caps billed cost and billed calls for one run and sets a latency target per call. Before each billed call the client checks that the calls so far plus the most expensive call so far stay within the caps, and raises `BudgetExceeded` otherwise; cache hits are served before the check. The retry wrapper does not retry this error. Notice generation catches it and returns the template notice, so a spent budget changes the wording an applicant receives, never whether a notice is sent. Latency is not enforced by cancelling requests; calls above the target are counted, and the report gives billed calls, cache hit rate, cost, median and 95th percentile latency and whether the run stayed within budget. `credit-risk llm-budget` runs the notice case set twice through a cached, budgeted client; with the offline baseline the second pass is served entirely from the cache, which gives a hit rate of 0.5 and halves the billed calls.
 
 ### 3.2 Prompts
 
@@ -211,6 +225,8 @@ Integers must match exactly, amounts within half a dollar and fractions within 0
 | Misstated or misattributed field | Comparison with the bureau record; bureau values take precedence in model inputs | Fields without a bureau counterpart, such as the loan purpose, are not verified |
 | Silent prompt drift | Versioned prompt files and fingerprints on every output | None when fingerprints are monitored |
 | Provider outage or rate limit | Exponential backoff; template notices need no LLM | Summaries are unavailable during an outage |
+| Runaway cost or call volume | Per-task cost and call budgets; template fallback for notices; cache for repeated requests | The cost check estimates the next call from the largest so far, so a much longer call can overrun the cap once |
+| Stale cached answer after a change | Cache key covers model, rendered prompts and parameters; optional expiry | A provider that changes a model behind the same name keeps serving old answers until the entries expire |
 | Data leakage to a third-party endpoint | Notice prompts contain codes, not attribute values; self-hosted endpoints supported | Summaries include the PD and reason descriptions |
 
 ## 6. Monitoring in production

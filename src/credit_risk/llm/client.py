@@ -15,6 +15,11 @@ class LLMResponse:
     prompt_tokens: int
     completion_tokens: int
     latency_s: float
+    cached: bool = False
+
+
+class BudgetExceeded(RuntimeError):
+    """Raised before a call that the task budget does not allow."""
 
 
 class LLMClient(Protocol):
@@ -136,13 +141,18 @@ class UsageLog:
     def add(self, response: LLMResponse) -> None:
         self.records.append(response)
 
+    def call_cost(self, response: LLMResponse) -> float:
+        """Billed cost of one call; a cached response costs nothing."""
+        if response.cached:
+            return 0.0
+        return (
+            response.prompt_tokens / 1000 * self.price_per_1k_prompt
+            + response.completion_tokens / 1000 * self.price_per_1k_completion
+        )
+
     @property
     def cost(self) -> float:
-        return sum(
-            r.prompt_tokens / 1000 * self.price_per_1k_prompt
-            + r.completion_tokens / 1000 * self.price_per_1k_completion
-            for r in self.records
-        )
+        return sum(self.call_cost(r) for r in self.records)
 
     def summary(self) -> dict[str, float]:
         n = len(self.records)
@@ -179,6 +189,8 @@ class RetryingClient:
                 response = self.client.complete(system, user, **kwargs)
                 self.usage.add(response)
                 return response
+            except BudgetExceeded:
+                raise
             except Exception:
                 if attempt == self.max_retries:
                     raise

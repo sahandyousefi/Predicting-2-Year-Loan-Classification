@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from credit_risk.explain.reason_codes import ReasonCode
-from credit_risk.llm.client import LLMClient
+from credit_risk.llm.client import BudgetExceeded, LLMClient
 from credit_risk.llm.prompts import load_prompt
 
 # Prohibited bases under ECOA plus terms that would reveal them. "single" is
@@ -140,14 +140,19 @@ def generate_notice(
     text must not reference a prohibited basis. Otherwise the template notice
     is returned, so a customer never receives unverified text.
 
-    ``version`` selects a prompt version; by default the production one.
+    ``version`` selects a prompt version; by default the production one. If
+    the client's task budget is used up, the template is returned at once.
     """
     prompt = load_prompt("adverse_action", version)
     listed = "\n".join(f"- {r.code}: {r.description}" for r in reasons)
     system, user = prompt.render(decision=decision, reasons=listed)
     errors: list[str] = []
     for attempt in range(1, max_attempts + 1):
-        response = client.complete(system, user, temperature=0.0, json_mode=True)
+        try:
+            response = client.complete(system, user, temperature=0.0, json_mode=True)
+        except BudgetExceeded as exc:
+            errors = [f"budget exceeded: {exc}"]
+            break
         try:
             notice = parse_json(response.text)
         except (json.JSONDecodeError, ValueError) as exc:
@@ -157,5 +162,5 @@ def generate_notice(
         if not errors:
             return NoticeResult(notice, True, [], False, attempt, prompt.fingerprint)
     return NoticeResult(
-        template_notice(reasons), False, errors, True, max_attempts, prompt.fingerprint
+        template_notice(reasons), False, errors, True, attempt, prompt.fingerprint
     )

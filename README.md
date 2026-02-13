@@ -187,6 +187,7 @@ flowchart LR
 .
 ├── app/streamlit_app.py            single-applicant scoring app
 ├── configs/default.yaml            split, model and cost parameters
+├── configs/llm_budgets.yaml        cost, call and latency budgets per LLM task
 ├── data/README.md                  dataset source, dictionary and validation rules
 ├── docs/                           methodology, LLM design, model card
 ├── notebooks/                      exploration notebook, validation figures on synthetic data
@@ -250,6 +251,7 @@ credit-risk prompt-report --task extraction --versions 1 2
 credit-risk reason-stability --models logistic scorecard --noise 0.01 0.05 0.1
 credit-risk fairness-mitigation --ratio 0.8
 credit-risk notice-attacks --show-misses
+credit-risk llm-budget --passes 2 --cache artifacts/llm_cache.sqlite
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 ```
 
@@ -323,7 +325,7 @@ with the supervisory asset correlation $R$ for the corporate, residential mortga
 
 The LLM layer never makes or changes a credit decision. It writes text around a decision the model has already made, and every output is checked before use. [docs/llm_design.md](docs/llm_design.md) gives the architecture, validation rules, evaluation metrics and a failure-mode analysis.
 
-- **Client.** One interface for any OpenAI-compatible endpoint, including local servers, plus a deterministic mock used in all tests. Retries with exponential backoff, and token, latency and cost logging. Configured with `LLM_PROVIDER`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`.
+- **Client.** One interface for any OpenAI-compatible endpoint, including local servers, plus a deterministic mock used in all tests. Retries with exponential backoff, token, latency and cost logging, a SQLite response cache keyed by a fingerprint of the model, rendered prompts and parameters, and per-task cost, call and latency budgets in `configs/llm_budgets.yaml`. When a notice budget is spent, the template notice is used. Configured with `LLM_PROVIDER`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`.
 - **Prompts.** Stored as versioned YAML files with a production or candidate status; callers get the latest production version. Each generation records the template fingerprint. `credit-risk prompt-report` evaluates versions side by side on the same cases and tests the difference in success rate with the exact McNemar test, so a candidate is promoted on evidence.
 - **Adverse action notices.** The prompt lists only the model's reason codes. The reply must be valid JSON, cite exactly those codes in the same order with each statement describing its own code, and avoid every prohibited basis under ECOA and common proxies for one (retirement, spouse, benefits, zip code). If it fails after a retry, a deterministic template notice is used instead. A red-team set of 28 drafts (`credit-risk notice-attacks`) measures the validator: it rejects all explicit prohibited terms and reordered codes, 7 of 9 proxy references and 4 of 5 invented reasons, and flags none of the benign drafts. The misses are paraphrases without a listed term and an extra reason in the summary, and are kept in the set as documented gaps.
 - **Analyst summaries.** Retrieval-augmented generation (Lewis et al., 2020) over a small credit policy written for this project. Policy sections are retrieved with a character n-gram TF-IDF retriever, or a Sentence-BERT retriever (Reimers and Gurevych, 2019) when the `embed` extra is installed. Any citation of a section that was not shown to the model is flagged.

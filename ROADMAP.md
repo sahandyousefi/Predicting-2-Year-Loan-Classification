@@ -72,7 +72,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 14: LLM applications III
 
-- [ ] 14.1 Policy question answering with claim-level faithfulness scoring against retrieved sections
 - [ ] 14.2 Adversarial evaluation set for notices: prohibited-basis leakage, reason reordering and invented reasons
 - [ ] 14.3 Response cache keyed by prompt fingerprint, with cost and latency budgets per task
 
@@ -154,3 +153,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-12: 13.1 Counterfactual explanations with immutable inputs and monotone directions (actionable recourse)
 - [x] 2026-02-13: 13.2 Stability of reason codes under small input perturbations and across model refits
 - [x] 2026-02-13: 13.3 Fairness mitigation by group-aware thresholds and reweighing, with the profit cost of each constraint
+- [x] 2026-02-13: 14.1 Policy question answering with claim-level faithfulness scoring against retrieved sections

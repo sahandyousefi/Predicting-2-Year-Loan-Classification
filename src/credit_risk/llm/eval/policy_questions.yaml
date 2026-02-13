@@ -1,0 +1,47 @@
+# Policy questions with the sections that answer them and key facts a correct
+# answer must contain. Items with no relevant sections are not covered by the
+# policy and should be declined.
+- question: When does a payment 90 days past due require analyst review?
+  relevant: [POL-3]
+  facts: ["90 or more days", "24 months"]
+- question: What happens to an applicant with two or more payments 90 days past due?
+  relevant: [POL-3]
+  facts: ["decline"]
+- question: What is the maximum debt ratio for a new unsecured loan?
+  relevant: [POL-5]
+  facts: ["0.43"]
+- question: When is high revolving utilization referred to an analyst?
+  relevant: [POL-4]
+  facts: ["90 percent", "5 percentage points"]
+- question: Which income levels need two verification documents?
+  relevant: [POL-6]
+  facts: ["15,000", "two documents"]
+- question: How close to the cut-off must the probability of default be for a referral?
+  relevant: [POL-7]
+  facts: ["2 percentage points"]
+- question: Within how many days must a declined applicant receive a notice?
+  relevant: [POL-8]
+  facts: ["30 days"]
+- question: How many principal reasons does an adverse action notice state?
+  relevant: [POL-8]
+  facts: ["four principal reasons"]
+- question: What override rate triggers a review of the model and the cut-off?
+  relevant: [POL-9]
+  facts: ["5 percent"]
+- question: May age be used in the scoring system for applicants aged 62 or older?
+  relevant: [POL-10]
+  facts: ["62 or older"]
+- question: What PSI value on a key input triggers an investigation?
+  relevant: [POL-11]
+  facts: ["0.25"]
+- question: What is the minimum age to apply for a loan?
+  relevant: [POL-2]
+  facts: ["18 years"]
+- question: What interest rate is charged on a mortgage refinance?
+  relevant: []
+- question: Which credit bureau supplies the scores for small business loans?
+  relevant: []
+- question: How is collateral valued for an auto title loan?
+  relevant: []
+- question: What bonus do analysts receive for meeting volume targets?
+  relevant: []

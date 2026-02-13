@@ -331,6 +331,33 @@ def _fairness_mitigation(args: argparse.Namespace) -> int:
     return 0
 
 
+def _policy_qa(args: argparse.Namespace) -> int:
+    from credit_risk.llm.client import MockLLM, get_client
+    from credit_risk.llm.policy_qa import (
+        answer_question,
+        evaluate_policy_qa,
+        extractive_responder,
+        llm_judge,
+    )
+    from credit_risk.llm.retrieval import TfidfRetriever, load_policy_corpus
+
+    if args.provider == "rules":
+        client = MockLLM(extractive_responder(), model="extractive")
+    else:
+        client = get_client(args.provider)
+    judge = llm_judge(get_client(args.judge)) if args.judge else None
+    retriever = TfidfRetriever(load_policy_corpus())
+    if args.question:
+        result = answer_question(args.question, retriever, client, args.k, judge=judge)
+        for claim in result.claims:
+            print(f"[{claim.label}] {claim.text} {list(claim.citations)}")
+        print(f"faithfulness: {result.faithfulness:.2f}")
+        return 0
+    summary, _ = evaluate_policy_qa(client, retriever, k=args.k, judge=judge)
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
 def _extract_eval(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -584,6 +611,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_fairness_mitigation)
+
+    p = sub.add_parser("policy-qa", help="policy question answering and faithfulness")
+    p.add_argument("--question", default=None, help="answer one question")
+    p.add_argument(
+        "--provider",
+        default="rules",
+        help="'rules' for the extractive baseline, otherwise an LLM provider",
+    )
+    p.add_argument("--judge", default=None, help="provider for the claim judge")
+    p.add_argument("--k", type=int, default=3)
+    p.set_defaults(func=_policy_qa)
 
     p = sub.add_parser(
         "extract-eval", help="field extraction accuracy on synthetic applications"

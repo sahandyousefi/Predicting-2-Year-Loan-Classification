@@ -35,7 +35,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Dockerfile, Streamlit app for scoring and explaining one applicant |
-| LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
+| LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
 
 ## Results
 
@@ -249,6 +249,7 @@ credit-risk consistency --n 1000 --misstatement-rate 0.3
 credit-risk prompt-report --task extraction --versions 1 2
 credit-risk reason-stability --models logistic scorecard --noise 0.01 0.05 0.1
 credit-risk fairness-mitigation --ratio 0.8
+credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 ```
 
 `credit-risk synthesize data/synthetic.csv` writes a synthetic sample, which is enough to run every command without the real data.
@@ -325,6 +326,7 @@ The LLM layer never makes or changes a credit decision. It writes text around a 
 - **Prompts.** Stored as versioned YAML files with a production or candidate status; callers get the latest production version. Each generation records the template fingerprint. `credit-risk prompt-report` evaluates versions side by side on the same cases and tests the difference in success rate with the exact McNemar test, so a candidate is promoted on evidence.
 - **Adverse action notices.** The prompt lists only the model's reason codes. The reply must be valid JSON, cite exactly those codes in the same order, and avoid every prohibited basis under ECOA. If it fails after a retry, a deterministic template notice is used instead.
 - **Analyst summaries.** Retrieval-augmented generation (Lewis et al., 2020) over a small credit policy written for this project. Policy sections are retrieved with a character n-gram TF-IDF retriever, or a Sentence-BERT retriever (Reimers and Gurevych, 2019) when the `embed` extra is installed. Any citation of a section that was not shown to the model is flagged.
+- **Policy questions.** Staff questions are answered from the top three policy sections as a list of atomic claims, each citing its sections. Every claim is scored against the text it cites: all its numbers must appear there and most of its content words must be covered, so a changed threshold or an off-topic citation is caught. An optional second model call judges entailment for reversals that reuse the policy's words. Questions the policy does not cover should be declined, and `credit-risk policy-qa` reports claim faithfulness, citation precision, key-fact recall and abstention on a labeled set of answerable and unanswerable questions (Min et al., 2023).
 - **Field extraction.** Free-text applications are turned into the model's input attributes. For every field the model must return the value and a verbatim quote from the application; a value is accepted only if the quote occurs in the text, contains that number after unit handling (`5.5k`, `$4,200`, `62%`, `twice`), and the value has the declared type and bounds. Rejected fields are set to null and the application goes to review, so no number reaches the credit model unless the applicant wrote it. A rule-based extractor with the same output format is the baseline and the offline mock.
 - **Bureau consistency.** Extracted fields are compared with the bureau record. A difference beyond tolerance in the direction that flatters the applicant (income above the bureau value, debt, utilization or delinquencies below it, or a different age) is a material finding with a reason code and sends the application to review. Model inputs always take the bureau value when one exists.
 - **Evaluation.** A fixed set of reason code combinations measures format compliance, grounding, hallucination and fallback rates for any provider. Retrieval is measured with recall@k and MRR on labeled queries; the TF-IDF retriever reaches recall@3 of 0.9 and MRR of 0.87 on the current set.
@@ -391,6 +393,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS*.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *ICLR*.
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *NeurIPS*.
+- Min, S., Krishna, K., Lyu, X., Lewis, M., Yih, W., Koh, P. W., Iyyer, M., Zettlemoyer, L., and Hajishirzi, H. (2023). FActScore: Fine-grained atomic evaluation of factual precision in long form text generation. *EMNLP*.
 - McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages. *Psychometrika*, 12(2), 153-157.
 - Mitchell, M., et al. (2019). Model cards for model reporting. *FAT\**.
 - Nadeau, C., and Bengio, Y. (2003). Inference for the generalization error. *Machine Learning*, 52(3), 239-281.

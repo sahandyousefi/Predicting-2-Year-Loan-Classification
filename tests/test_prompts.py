@@ -6,7 +6,13 @@ from credit_risk.llm.prompts import (
     production_version,
 )
 
-NAMES = ["adverse_action", "underwriter_summary", "application_extraction"]
+NAMES = [
+    "adverse_action",
+    "underwriter_summary",
+    "application_extraction",
+    "policy_qa",
+    "claim_judge",
+]
 
 
 @pytest.mark.parametrize("name", NAMES)

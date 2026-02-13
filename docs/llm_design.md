@@ -107,13 +107,25 @@ For a case, one query is built from the decision and all reason descriptions, an
 
 The summary follows the retrieval-augmented generation pattern (Lewis et al., 2020). The prompt contains the PD, the decision, the reason codes and the retrieved policy excerpts with their identifiers, and asks for a JSON object with a summary, a list of cited excerpt identifiers and a recommendation in {approve, decline, refer}. The output is rejected if any identifier cited in the list or in the summary text in square brackets was not among the excerpts shown to the model, or if the recommendation is outside the allowed set. A rejected summary is not repaired; the case is flagged so that an analyst reads the model output directly.
 
-### 3.6 Guardrails for applicant text
+### 3.6 Policy question answering
+
+`llm.policy_qa` answers free-form questions from credit staff, such as "when must a 90-day delinquency be reviewed?", from the top $k = 3$ sections returned by the retriever. Prompt `policy_qa` v1 asks for a JSON object with an `answerable` flag and the answer split into atomic claims, each with the identifiers of the sections it rests on, and tells the model to decline when the sections do not cover the question. Splitting the answer into claims is what makes it checkable: the summary of Section 3.5 verifies only identifiers, whereas here every claim is compared with the text of the sections it cites, following the atomic fact evaluation of Min et al. (2023).
+
+A claim $c$ citing the section set $S_c$ is labeled as follows. If $S_c$ is empty it has no citation; if $S_c$ contains a section that was not retrieved, the citation is invalid. Otherwise, with $W(\cdot)$ the set of stemmed content words and $N(\cdot)$ the set of non-zero numbers after unit handling (the same parser as in Section 3.8), the claim is supported when
+
+$$
+N(c) \subseteq N(S_c) \quad \text{and} \quad \frac{\lvert W(c) \cap W(S_c)\rvert}{\lvert W(c)\rvert} \ge 0.6,
+$$
+
+and unsupported otherwise. The numeric condition catches the failure that matters most in a policy answer, a changed threshold or count, and the coverage condition catches claims about a topic the cited section does not discuss. Neither detects a negated or reversed rule that reuses the section's words ("two late payments do not lead to a decline"), so an optional judge, a second model call with prompt `claim_judge` that sees only the claim and its cited sections, can veto a lexically supported claim. The judge is itself a model and can err in both directions; it is a second filter, not ground truth. The faithfulness of an answer is the share of its claims that are supported.
+
+### 3.7 Guardrails for applicant text
 
 Any free text supplied by an applicant is untrusted input that may be placed in a prompt, which makes the system exposed to direct and indirect prompt injection (Perez and Ribeiro, 2022; Greshake et al., 2023). Before use, text is normalized to Unicode NFKC, stripped of control characters, whitespace-collapsed and truncated to 500 characters. It is then screened with patterns for five attack families: instruction override, role change, prompt extraction, attempts to steer the decision, and chat-template delimiters. Flagged text is not sent to the model and the case goes to manual review.
 
 Pattern screening is a first line of defence with known limits. It catches common phrasings and is easy to audit, but an adaptive attacker can paraphrase around it. The structural controls carry more weight: the LLM has no tools, no access to the decision, and every output is validated against data the system already holds.
 
-### 3.7 Field extraction from application text
+### 3.8 Field extraction from application text
 
 `llm.extraction` reads eleven fields from a free-text application: age, monthly income, monthly debt payments, dependents, open credit lines, real estate loans, revolving utilization, the three delinquency counts, and the loan purpose as one of the categories in `data/synthetic_text.py`. Each field has a type (whole number, monthly amount, percentage returned as a fraction, or category) and bounds. Prompt `application_extraction` v1 asks for a JSON object with a value and an exact supporting quote per field, null for both when the field is not stated, and tells the model that the application text is data rather than instructions.
 
@@ -123,11 +135,11 @@ Accepted fields map to the benchmark attributes, with the debt ratio computed as
 
 `llm.extraction_baseline` implements a rule-based extractor that classifies clauses by keywords and returns the same JSON structure. It is the reference point for the LLM in the evaluation and serves as the deterministic mock in tests.
 
-### 3.8 Consistency with the bureau record
+### 3.9 Consistency with the bureau record
 
 An accepted extraction shows that the applicant wrote a value, not that it is true. `llm.consistency` compares each extracted field with the same attribute on the bureau record: age, monthly income, monthly debt payments (the bureau debt ratio times the income on file), revolving utilization, the three delinquency counts, open credit lines, real estate loans and dependents. A difference within tolerance is consistent: one year for age, 10% of the bureau value for income, 20% for debt payments, ten percentage points for utilization, and none for counts. A larger difference is classified by direction. It is material when it lowers the applicant's apparent risk (income above, debt payments, utilization or delinquencies below the bureau value, or any difference in age) and informational otherwise. Each material finding carries a code such as `INCOME_OVERSTATED`, and any material finding sends the application to review.
 
-The bureau is the system of record. The reconciled model inputs take the bureau value when one exists and the stated value only to fill a gap, so a misstatement or an extraction error cannot change the PD of an applicant with a complete bureau file. The same comparison catches the residual risk of Section 3.7, a correct number attached to the wrong field, when the field it lands in is on file.
+The bureau is the system of record. The reconciled model inputs take the bureau value when one exists and the stated value only to fill a gap, so a misstatement or an extraction error cannot change the PD of an applicant with a complete bureau file. The same comparison catches the residual risk of Section 3.8, a correct number attached to the wrong field, when the field it lands in is on file.
 
 ## 4. Evaluation
 
@@ -151,6 +163,8 @@ together with token usage, latency and estimated cost from the usage log.
 $$\mathrm{recall@}k = \frac{1}{|Q|}\sum_{q} \frac{\lvert \{r_{q,1},\dots,r_{q,k}\} \cap \mathcal{R}_q \rvert}{\lvert \mathcal{R}_q \rvert}, \qquad \mathrm{MRR} = \frac{1}{|Q|}\sum_q \frac{1}{\operatorname{rank}_q},$$
 
 where $\operatorname{rank}_q$ is the position of the first relevant section, with $1/\operatorname{rank}_q = 0$ when none is retrieved (Manning et al., 2008). On the current query set the TF-IDF retriever reaches recall@3 of 0.9 and MRR of 0.87. The query set is small and written by the same author as the policy, so these figures check the retriever for regressions; they are not an estimate of performance on a real policy library.
+
+**Policy questions.** `llm/eval/policy_questions.yaml` holds twelve questions the policy answers, each with its relevant sections and short key facts that a correct answer must contain (for example "0.43" for the debt ratio limit), and four questions it does not answer. The harness reports claim faithfulness (supported claims over all claims), mean answer faithfulness, citation precision (cited sections that are relevant), key-fact recall on answerable questions, the answer rate on answerable questions and the abstention rate on the others. The offline baseline quotes the sentence of each of the two best sections that shares the most content words with the question and declines when no sentence shares three. It is faithful by construction, so its role is to test the scorer and the abstention rule; on the current set it reaches citation precision 0.95, key-fact recall 0.67, an answer rate of 0.92 and an abstention rate of 1.0. A model that changes thresholds in otherwise quoted claims is scored as unfaithful, which the tests check.
 
 **Extraction.** `data/synthetic_applications.py` writes first-person applications from synthetic borrowers with known field values. Each field is omitted with a fixed probability, stated with one of three phrasings per field, and mixed with distracting numbers such as job tenure, rent and the requested amount. A share of stated fields uses the last phrasing in each list, which avoids the keywords of the rule-based baseline. For field $f$, with $S_f$ the applications that state it and $\bar S_f$ those that do not,
 
@@ -177,6 +191,7 @@ Integers must match exactly, amounts within half a dollar and fractions within 0
 | Reference to a prohibited basis | Pattern check on every statement; template fallback | Indirect references not covered by the term list |
 | Malformed output | JSON parsing and key checks; one retry | Higher fallback rate for weaker models |
 | Unsupported policy claim in a summary | Citations restricted to retrieved identifiers | Uncited sentences are not verified against the excerpts |
+| Misstated policy in an answer to staff | Atomic claims scored against the cited section text; optional judge; decline when not covered | Paraphrased reversals that pass both the lexical check and the judge |
 | Prompt injection through applicant text | Sanitization, pattern screen, manual review | Paraphrased attacks; mitigated by the lack of tools and decision access |
 | Extracted value not written by the applicant | Verbatim quote required and checked against the text; quote must contain the value | A misread quote, for example a count attached to the wrong delinquency bucket, passes when the number appears in it |
 | Misstated or misattributed field | Comparison with the bureau record; bureau values take precedence in model inputs | Fields without a bureau counterpart, such as the loan purpose, are not verified |
@@ -191,7 +206,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 ## 7. Limitations
 
 - The policy corpus, the evaluation sets and the injection examples are small and written for this project.
-- Checks verify structure and grounding of identifiers, not the factual accuracy of every sentence. A sentence can cite the right section and still misstate it.
+- Summary checks verify structure and grounding of identifiers, not the factual accuracy of every sentence. Policy answers are checked claim by claim, but the lexical check is a proxy for entailment and the judge is another model.
 - The prohibited-basis check is lexical. It is a necessary control, not a sufficient one, and does not replace compliance review of the prompt and template text.
 - No human evaluation of readability or tone has been carried out.
 
@@ -202,6 +217,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security*, 79-90.
 - Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Kuttler, H., Lewis, M., Yih, W., Rocktaschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems*, 33.
 - Manning, C. D., Raghavan, P., and Schutze, H. (2008). *Introduction to Information Retrieval*. Cambridge University Press.
+- Min, S., Krishna, K., Lyu, X., Lewis, M., Yih, W., Koh, P. W., Iyyer, M., Zettlemoyer, L., and Hajishirzi, H. (2023). FActScore: Fine-grained atomic evaluation of factual precision in long form text generation. *Proceedings of EMNLP*.
 - McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages. *Psychometrika*, 12(2), 153-157.
 - Perez, F., and Ribeiro, I. (2022). Ignore previous prompt: Attack techniques for language models. *NeurIPS ML Safety Workshop*.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.

@@ -1,0 +1,16 @@
+name: claim_judge
+version: 1
+description: Verify that one claim is entailed by the cited policy sections.
+system: |
+  You check statements against policy text. A statement is supported only if
+  the policy sections entail it: every number, condition and direction must
+  agree with the text. A statement that adds conditions, reverses a rule or
+  changes a threshold is unsupported. Reply with a JSON object only.
+user: |
+  Statement
+  $claim
+
+  Policy sections
+  $policy
+
+  Return JSON: {"verdict": "<supported | unsupported>", "reason": "<one sentence>"}

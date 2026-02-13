@@ -61,15 +61,17 @@ def reason_codes(
 
     Only groups that push the log-odds of default up relative to the average
     applicant are eligible, which matches the purpose of an adverse action
-    notice (Regulation B requires up to four principal reasons).
+    notice (Regulation B requires up to four principal reasons). Eligibility
+    is decided on the reported, rounded contribution, so a reason is never
+    listed with a contribution of zero.
     """
-    grouped = group_attributions(attr)
+    grouped = group_attributions(attr).round(4)
     out = []
     for _, row in grouped.iterrows():
         positive = row[row > min_contribution].sort_values(ascending=False)
         out.append(
             [
-                ReasonCode(code, REASON_TEXT.get(code, code), round(float(v), 4))
+                ReasonCode(code, REASON_TEXT.get(code, code), float(v))
                 for code, v in positive.head(max_reasons).items()
             ]
         )

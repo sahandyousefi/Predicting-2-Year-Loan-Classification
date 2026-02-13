@@ -133,14 +133,14 @@ A misstatement can only be caught if the field is stated and extracted, so detec
 
 | Model | Source of variation | First reason unchanged | Mean Jaccard | Identical ordered list |
 | --- | --- | --- | --- | --- |
-| Logistic | Noise 1% | 0.998 | 0.993 | 0.970 |
-| Logistic | Noise 5% | 0.975 | 0.970 | 0.850 |
+| Logistic | Noise 1% | 0.998 | 0.993 | 0.969 |
+| Logistic | Noise 5% | 0.975 | 0.971 | 0.850 |
 | Logistic | Noise 10% | 0.942 | 0.937 | 0.720 |
 | Logistic | Bootstrap refit | 0.813 | 0.785 | 0.298 |
 | Scorecard | Noise 1% | 0.994 | 0.996 | 0.982 |
 | Scorecard | Noise 5% | 0.976 | 0.974 | 0.909 |
-| Scorecard | Noise 10% | 0.955 | 0.951 | 0.832 |
-| Scorecard | Bootstrap refit | 0.808 | 0.727 | 0.253 |
+| Scorecard | Noise 10% | 0.955 | 0.951 | 0.831 |
+| Scorecard | Bootstrap refit | 0.808 | 0.727 | 0.250 |
 
 The first reason is robust to reporting noise of the size seen in stated income, but the full ordered list of up to four reasons is not, and a refit on a resample of the same data changes the list for about 70% of applicants. Most of the change is in the third and fourth reasons, whose contributions are small and close together. For the logistic model, the first reason survives a refit for 58% of applicants in the lowest third of the gap between the two largest contributions and for 99% in the highest third. Reproduce with `credit-risk reason-stability --n 6000`.
 
@@ -356,7 +356,7 @@ make lint
 make test
 ```
 
-Tests run on synthetic data only and cover validation, features, every model family, metrics against reference implementations (for example KS against `scipy.stats.ks_2samp` and the DeLong AUC against scikit-learn), additivity of attributions, the API, and the LLM checks with mock providers. GitHub Actions runs lint and tests on Python 3.10 and 3.12. Tests that need optional extras are skipped when the extra is not installed.
+Tests run on synthetic data only and cover validation, features, every model family, metrics against reference implementations (for example KS against `scipy.stats.ks_2samp` and the DeLong AUC against scikit-learn), additivity of attributions, the API, and the LLM checks with mock providers. `tests/test_properties.py` uses Hypothesis to check invariants on generated inputs rather than fixed examples: KS and Gini stay in range and are unchanged by increasing transforms of the score, gain tables account for every row, WoE bins are ordered with monotonic event rates and non-negative IV contributions, linear attributions add up to the log-odds for any input, reason codes are positive, ordered and capped, PSI is zero for identical samples, the prior shift preserves rank order and inverts exactly, IRB capital is non-negative and linear in LGD, and reweighing makes group and outcome independent whenever every cell is populated. The reason code property found that a contribution below the reporting precision could be listed as a reason with a value of zero; eligibility is now decided on the reported value. GitHub Actions runs lint and tests on Python 3.10 and 3.12. Tests that need optional extras are skipped when the extra is not installed.
 
 ## Limitations
 

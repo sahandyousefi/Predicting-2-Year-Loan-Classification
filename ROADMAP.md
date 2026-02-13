@@ -76,7 +76,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 15: Engineering quality
 
-- [ ] 15.1 Property-based tests with Hypothesis for metrics, binning and attribution invariants
 - [ ] 15.2 Static type checking with mypy in CI
 - [ ] 15.3 Docker Compose with the scoring API and the Streamlit app
 - [ ] 15.4 Release workflow: version tags, changelog and wheel build
@@ -155,3 +154,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-13: 14.1 Policy question answering with claim-level faithfulness scoring against retrieved sections
 - [x] 2026-02-13: 14.2 Adversarial evaluation set for notices: prohibited-basis leakage, reason reordering and invented reasons
 - [x] 2026-02-13: 14.3 Response cache keyed by prompt fingerprint, with cost and latency budgets per task
+- [x] 2026-02-13: 15.1 Property-based tests with Hypothesis for metrics, binning and attribution invariants

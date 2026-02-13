@@ -29,7 +29,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Tuning | Optuna (TPE) with nested cross-validation to separate selection from evaluation |
 | Evaluation | ROC-AUC, Gini, KS, PR-AUC, lift and gain tables, DeLong test, Brier score, ECE, Hosmer-Lemeshow, stratified bootstrap intervals for every reported metric, out-of-time validation by application month |
 | Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, sensitivity grid and tornado analysis of the cut-off to those assumptions, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
-| Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse |
+| Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse, stability of reason codes under input noise and model refits |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
@@ -127,6 +127,23 @@ The baseline is exact on the phrasings it covers and misses the rest, so its err
 
 A misstatement can only be caught if the field is stated and extracted, so detection is bounded by extraction recall: with phrasings the baseline fully covers, the rates rise to between 0.80 and 1.00. The zero false alarm rate holds because honest synthetic applicants state bureau values exactly. Reproduce with `credit-risk consistency --n 1000 --misstatement-rate 0.3`.
 
+### Reason code stability (synthetic data)
+
+6,000 generated borrowers with a 15% default rate, shuffled and split in half. Models are fitted on the first half, and the reasons of 500 applicants from the second half are recomputed after multiplicative noise on income, utilization and debt ratio (five repeats per level) and after refitting on five bootstrap resamples of the training half. Agreement is with the reasons from the original inputs and the original fit.
+
+| Model | Source of variation | First reason unchanged | Mean Jaccard | Identical ordered list |
+| --- | --- | --- | --- | --- |
+| Logistic | Noise 1% | 0.998 | 0.993 | 0.970 |
+| Logistic | Noise 5% | 0.975 | 0.970 | 0.850 |
+| Logistic | Noise 10% | 0.942 | 0.937 | 0.720 |
+| Logistic | Bootstrap refit | 0.813 | 0.785 | 0.298 |
+| Scorecard | Noise 1% | 0.994 | 0.996 | 0.982 |
+| Scorecard | Noise 5% | 0.976 | 0.974 | 0.909 |
+| Scorecard | Noise 10% | 0.955 | 0.951 | 0.832 |
+| Scorecard | Bootstrap refit | 0.808 | 0.727 | 0.253 |
+
+The first reason is robust to reporting noise of the size seen in stated income, but the full ordered list of up to four reasons is not, and a refit on a resample of the same data changes the list for about 70% of applicants. Most of the change is in the third and fourth reasons, whose contributions are small and close together. For the logistic model, the first reason survives a refit for 58% of applicants in the lowest third of the gap between the two largest contributions and for 99% in the highest third. Reproduce with `credit-risk reason-stability --n 6000`.
+
 ## Architecture
 
 ```mermaid
@@ -215,6 +232,7 @@ credit-risk survival --n 20000 --horizons 12 24 36
 credit-risk extract-eval --n 500 --provider rules
 credit-risk consistency --n 1000 --misstatement-rate 0.3
 credit-risk prompt-report --task extraction --versions 1 2
+credit-risk reason-stability --models logistic scorecard --noise 0.01 0.05 0.1
 ```
 
 `credit-risk synthesize data/synthetic.csv` writes a synthetic sample, which is enough to run every command without the real data.
@@ -254,6 +272,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Explainability.** Linear models are explained in closed form, $\phi_j = \beta_j (x_j - \mathbb{E}[x_j])$, and tree ensembles with TreeSHAP (Lundberg and Lee, 2017). In both cases the attributions add up to the model's log-odds. Attributions of engineered features are summed back to the borrower attribute they come from, and the largest positive groups become up to four reason codes, as Regulation B requires for adverse action notices.
 
 **Counterfactuals and recourse.** Reason codes say why an applicant was declined; a counterfactual says what would change the decision. `explain/counterfactual.py` searches for one over raw attributes with the model treated as a black box, under two restrictions taken from the actionable recourse literature (Wachter et al., 2018; Ustun et al., 2019): age, dependents, past delinquencies and real estate loans are immutable, and the other inputs move only in the direction a borrower can achieve (utilization, debt ratio and open lines down, income up by at most 30%). A greedy search takes the move with the largest fall in PD per unit of scaled change until the PD falls below the cut-off, and a pruning pass reverts every change that is not needed. The output for a set of declines gives the share with recourse, its cost and the proposed values. A decline whose risk comes only from immutable inputs has no recourse, and the report states that rather than inventing advice.
+
+**Stability of reason codes.** A notice should not change when nothing material has changed. `explain/reason_stability.py` measures agreement between the reasons for the same applicants under two kinds of variation: multiplicative noise $x' = x\,e^{\sigma z}$, $z \sim N(0,1)$, on income, utilization and debt ratio, with counts and age left fixed, and refits of the model on bootstrap resamples of the training data with the attribution background held fixed. Agreement is the share of applicants with the same first reason, the mean Jaccard index of the reason sets and the share with an identical ordered list, also reported by tercile of the gap between the two largest group contributions. A small gap identifies applicants whose principal reason is close to a tie and should be reviewed before a notice is issued.
 
 **Fairness.** Age is a model input and a protected basis. The fairness report gives approval rates, disparate impact against the most-approved band (four-fifths rule) and the difference in approval rates among borrowers who did not default (equal opportunity), with 62 and over as a separate band.
 

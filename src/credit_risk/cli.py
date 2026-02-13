@@ -279,6 +279,39 @@ def _survival(args: argparse.Namespace) -> int:
     return 0
 
 
+def _reason_stability(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.explain.reason_stability import stability_study
+
+    if args.data:
+        df = pd.read_csv(args.data)
+    else:
+        df = make_synthetic(SyntheticSpec(n=args.n, base_rate=0.15, seed=args.seed))
+    df = df.sample(frac=1.0, random_state=args.seed).reset_index(drop=True)
+    table = pd.concat(
+        [
+            stability_study(
+                df,
+                name,
+                noise_levels=args.noise,
+                n_repeats=args.repeats,
+                n_refits=args.refits,
+                n_eval=args.n_eval,
+                seed=args.seed,
+            )
+            for name in args.models
+        ],
+        ignore_index=True,
+    )
+    if args.output:
+        table.to_csv(args.output, index=False)
+    print(to_markdown(table))
+    return 0
+
+
 def _extract_eval(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -507,6 +540,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_survival)
+
+    p = sub.add_parser(
+        "reason-stability", help="stability of reason codes to noise and refits"
+    )
+    p.add_argument("--data", default=None, help="labeled CSV; synthetic if omitted")
+    p.add_argument("--n", type=int, default=6000)
+    p.add_argument("--models", nargs="+", default=["logistic", "scorecard"])
+    p.add_argument("--noise", type=float, nargs="+", default=[0.01, 0.05, 0.1])
+    p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--refits", type=int, default=5)
+    p.add_argument("--n-eval", type=int, default=500)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_reason_stability)
 
     p = sub.add_parser(
         "extract-eval", help="field extraction accuracy on synthetic applications"

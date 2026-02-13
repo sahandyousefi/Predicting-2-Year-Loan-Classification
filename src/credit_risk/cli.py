@@ -312,6 +312,25 @@ def _reason_stability(args: argparse.Namespace) -> int:
     return 0
 
 
+def _fairness_mitigation(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.explain.fairness_mitigation import mitigation_study
+
+    cfg = load_config(args.config)
+    if args.data:
+        df = pd.read_csv(args.data)
+    else:
+        df = make_synthetic(SyntheticSpec(n=args.n, base_rate=0.15, seed=args.seed))
+    table = mitigation_study(df, cfg.cost, seed=args.seed, ratio=args.ratio)
+    if args.output:
+        table.to_csv(args.output, index=False)
+    print(to_markdown(table))
+    return 0
+
+
 def _extract_eval(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -554,6 +573,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_reason_stability)
+
+    p = sub.add_parser(
+        "fairness-mitigation", help="profit cost of fairness constraints by age band"
+    )
+    p.add_argument("--data", default=None, help="labeled CSV; synthetic if omitted")
+    p.add_argument("--n", type=int, default=20000)
+    p.add_argument("--ratio", type=float, default=0.8, help="disparate impact floor")
+    p.add_argument("--config", default=None)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_fairness_mitigation)
 
     p = sub.add_parser(
         "extract-eval", help="field extraction accuracy on synthetic applications"

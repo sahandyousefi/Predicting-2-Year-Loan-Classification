@@ -30,7 +30,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Evaluation | ROC-AUC, Gini, KS, PR-AUC, lift and gain tables, DeLong test, Brier score, ECE, Hosmer-Lemeshow, stratified bootstrap intervals for every reported metric, out-of-time validation by application month |
 | Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, sensitivity grid and tornado analysis of the cut-off to those assumptions, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse, stability of reason codes under input noise and model refits |
-| Fairness | Approval rates, disparate impact and equal opportunity difference by age band |
+| Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
@@ -144,6 +144,21 @@ A misstatement can only be caught if the field is stated and extracted, so detec
 
 The first reason is robust to reporting noise of the size seen in stated income, but the full ordered list of up to four reasons is not, and a refit on a resample of the same data changes the list for about 70% of applicants. Most of the change is in the third and fourth reasons, whose contributions are small and close together. For the logistic model, the first reason survives a refit for 58% of applicants in the lowest third of the gap between the two largest contributions and for 99% in the highest third. Reproduce with `credit-risk reason-stability --n 6000`.
 
+### Fairness mitigation (synthetic data)
+
+20,000 generated borrowers with a 15% default rate, split 40/30/30 into training, calibration and test samples, grouped into the six age bands of the fairness report. The generator makes young borrowers markedly riskier, so the profit-optimal single cut-off approves the youngest band at a quarter of the rate of the most-approved band. Cut-offs are chosen on the calibration sample; all figures are on the test sample, with the default cost assumptions (LGD 0.45, margin 0.08).
+
+| Strategy | Profit per applicant | Approval rate | Bad rate, approved | Min. disparate impact | Max. equal opportunity gap | Profit cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Single cut-off | 0.0280 | 0.692 | 0.075 | 0.244 | 0.625 | 0.0% |
+| Four-fifths floor | 0.0265 | 0.764 | 0.086 | 0.790 | 0.153 | 5.4% |
+| Equal opportunity floor (0.95) | 0.0239 | 0.827 | 0.096 | 0.901 | 0.082 | 14.6% |
+| Demographic parity | 0.0237 | 0.772 | 0.093 | 0.926 | 0.132 | 15.6% |
+| Equal opportunity | 0.0245 | 0.753 | 0.090 | 0.948 | 0.068 | 12.6% |
+| Reweighing | 0.0255 | 0.730 | 0.085 | 0.828 | 0.081 | 9.1% |
+
+The four-fifths floor is the cheapest way to meet the four-fifths rule, but it misses it slightly on the test sample (0.790) because the floor was met exactly on the calibration sample; a margin above 0.8 is needed in practice. Reweighing keeps a single cut-off, so it applies one standard to all applicants, and meets the rule at about 9% of profit. The parity rules remove most of the disparity at 13% to 16% of profit. Reproduce with `credit-risk fairness-mitigation --n 20000`.
+
 ## Architecture
 
 ```mermaid
@@ -233,6 +248,7 @@ credit-risk extract-eval --n 500 --provider rules
 credit-risk consistency --n 1000 --misstatement-rate 0.3
 credit-risk prompt-report --task extraction --versions 1 2
 credit-risk reason-stability --models logistic scorecard --noise 0.01 0.05 0.1
+credit-risk fairness-mitigation --ratio 0.8
 ```
 
 `credit-risk synthesize data/synthetic.csv` writes a synthetic sample, which is enough to run every command without the real data.
@@ -275,7 +291,7 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 
 **Stability of reason codes.** A notice should not change when nothing material has changed. `explain/reason_stability.py` measures agreement between the reasons for the same applicants under two kinds of variation: multiplicative noise $x' = x\,e^{\sigma z}$, $z \sim N(0,1)$, on income, utilization and debt ratio, with counts and age left fixed, and refits of the model on bootstrap resamples of the training data with the attribution background held fixed. Agreement is the share of applicants with the same first reason, the mean Jaccard index of the reason sets and the share with an identical ordered list, also reported by tercile of the gap between the two largest group contributions. A small gap identifies applicants whose principal reason is close to a tie and should be reviewed before a notice is issued.
 
-**Fairness.** Age is a model input and a protected basis. The fairness report gives approval rates, disparate impact against the most-approved band (four-fifths rule) and the difference in approval rates among borrowers who did not default (equal opportunity), with 62 and over as a separate band.
+**Fairness.** Age is a model input and a protected basis. The fairness report gives approval rates, disparate impact against the most-approved band (four-fifths rule) and the difference in approval rates among borrowers who did not default (equal opportunity), with 62 and over as a separate band. `explain/fairness_mitigation.py` then prices each fairness constraint: group-specific cut-offs that lift every band to a four-fifths or equal opportunity floor with the smallest change, cut-offs that equalize approval or non-defaulter approval rates (Hardt et al., 2016), and reweighing of the training data so that age band and outcome are independent (Kamiran and Calders, 2012). Cut-offs are set on a calibration sample, and the cost of each constraint is the fall in profit per applicant on a separate test sample. Group-specific cut-offs apply different standards by age, so the output is evidence for a policy discussion, not a deployable rule.
 
 **Monitoring.** The Population Stability Index $\sum_i (a_i - e_i)\ln(a_i/e_i)$ is computed per input and on the score; values above 0.25 are flagged. Every training run records hashes of the configuration and data, library versions and the git commit.
 
@@ -367,7 +383,9 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Grinsztajn, L., Oyallon, E., and Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *NeurIPS*.
 - Hand, D. J., and Henley, W. E. (1993). Can reject inference ever work? *IMA Journal of Mathematics Applied in Business and Industry*, 5(1), 45-55.
+- Hardt, M., Price, E., and Srebro, N. (2016). Equality of opportunity in supervised learning. *NeurIPS*.
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.
+- Kamiran, F., and Calders, T. (2012). Data preprocessing techniques for classification without discrimination. *Knowledge and Information Systems*, 33(1), 1-33.
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *NeurIPS*.
 - Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS*.

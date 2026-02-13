@@ -11,11 +11,11 @@ from credit_risk.llm.guardrails import sanitize, screen_user_text
 
 
 def _faithful(system, user):
-    codes = re.findall(r"^- (\w+):", user, re.M)
+    listed = re.findall(r"^- (\w+): (.*)$", user, re.M)
     return json.dumps(
         {
             "summary": "Your application was not approved.",
-            "reasons": [{"code": c, "statement": f"Reason {c}."} for c in codes],
+            "reasons": [{"code": c, "statement": f"{text}."} for c, text in listed],
             "next_steps": "Write to us within 60 days for details.",
         }
     )

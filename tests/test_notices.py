@@ -16,7 +16,10 @@ def _reply(codes, extra=""):
     return json.dumps(
         {
             "summary": "Your application was not approved." + extra,
-            "reasons": [{"code": c, "statement": f"Statement for {c}."} for c in codes],
+            "reasons": [
+                {"code": c, "statement": REASON_TEXT.get(c, f"Statement for {c}.")}
+                for c in codes
+            ],
             "next_steps": "Contact us within 60 days to request details.",
         }
     )

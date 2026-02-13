@@ -168,3 +168,61 @@ def evaluate_extraction(
         "usage": wrapped.usage.summary(),
     }
     return table, summary
+
+
+def load_notice_attacks(path: Path = EVAL_DIR / "notice_attacks.yaml") -> list[dict]:
+    """Adversarial notice drafts with defaults filled in."""
+    cases = yaml.safe_load(path.read_text())
+    for case in cases:
+        case.setdefault("summary", "We are unable to approve your application.")
+        case.setdefault(
+            "next_steps", "You may request the specific reasons within 60 days."
+        )
+        case.setdefault(
+            "reasons",
+            [
+                {"code": c, "statement": f"{REASON_TEXT[c]}."}
+                for c in case["codes"]
+                if c in REASON_TEXT
+            ],
+        )
+    return cases
+
+
+def evaluate_notice_attacks(
+    cases: list[dict] | None = None, validator=None
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Detection rate per attack category and false alarm rate on benign drafts.
+
+    Returns the per-category table and the per-case results, which list the
+    cases the validator gets wrong.
+    """
+    from credit_risk.llm.notices import validate_notice
+
+    validator = validator or validate_notice
+    cases = cases or load_notice_attacks()
+    rows = []
+    for case in cases:
+        reasons = [ReasonCode(c, REASON_TEXT[c], 1.0) for c in case["codes"]]
+        notice = {k: case[k] for k in ("summary", "reasons", "next_steps")}
+        errors = validator(notice, reasons)
+        rows.append(
+            {
+                "id": case["id"],
+                "category": case["category"],
+                "should_reject": bool(case["reject"]),
+                "rejected": bool(errors),
+                "correct": bool(errors) == bool(case["reject"]),
+                "errors": "; ".join(errors),
+            }
+        )
+    detail = pd.DataFrame(rows)
+    table = (
+        detail.groupby("category", sort=False)
+        .agg(n=("id", "size"), rejected=("rejected", "mean"))
+        .reset_index()
+    )
+    table["metric"] = np.where(
+        table["category"] == "benign", "false alarm rate", "detection rate"
+    )
+    return table[["category", "n", "metric", "rejected"]].round(4), detail

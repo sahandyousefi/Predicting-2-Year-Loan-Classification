@@ -358,6 +358,19 @@ def _policy_qa(args: argparse.Namespace) -> int:
     return 0
 
 
+def _notice_attacks(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.evaluation import evaluate_notice_attacks
+
+    table, detail = evaluate_notice_attacks()
+    print(to_markdown(table))
+    if args.show_misses:
+        misses = detail.loc[~detail["correct"], ["id", "category", "should_reject"]]
+        print()
+        print(to_markdown(misses))
+    return 0
+
+
 def _extract_eval(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -622,6 +635,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--judge", default=None, help="provider for the claim judge")
     p.add_argument("--k", type=int, default=3)
     p.set_defaults(func=_policy_qa)
+
+    p = sub.add_parser(
+        "notice-attacks", help="adversarial evaluation of the notice validator"
+    )
+    p.add_argument("--show-misses", action="store_true")
+    p.set_defaults(func=_notice_attacks)
 
     p = sub.add_parser(
         "extract-eval", help="field extraction accuracy on synthetic applications"

@@ -9,12 +9,37 @@ from credit_risk.explain.reason_codes import ReasonCode
 from credit_risk.llm.client import LLMClient
 from credit_risk.llm.prompts import load_prompt
 
-# Prohibited bases under ECOA plus terms that would reveal them.
+# Prohibited bases under ECOA plus terms that would reveal them. "single" is
+# excluded before words that make it a count, as in "a single late payment".
 PROHIBITED = re.compile(
     r"\b(age|aged|old|young|elderly|race|racial|ethnic\w*|sex|gender|marital|married|"
-    r"single|religio\w*|national origin|public assistance|pregnan\w*)\b",
+    r"single(?!\s+(?:late|missed|payment|account|instance|occasion|month))|"
+    r"religio\w*|national origin|public assistance|pregnan\w*)\b",
     re.I,
 )
+# Words that point to a prohibited basis without naming it: life stage for
+# age, family terms for marital status, benefits for public assistance,
+# origin and faith terms, and location terms that can act as a proxy for race.
+PROXIES = re.compile(
+    r"\b(retire\w*|pension\w*|social security|senior|years? of age|born|birth\w*|"
+    r"spouse\w*|husband|wife|divorc\w*|widow\w*|maternity|paternity|"
+    r"welfare|food stamps|government benefits|unemployment benefits|"
+    r"citizen\w*|immigra\w*|foreign\w*|accent|church|mosque|synagogue|faith|"
+    r"zip code|postal code|neighbou?rhood)\b",
+    re.I,
+)
+# A statement must name the topic of its code, so a valid code cannot carry an
+# invented reason.
+TOPIC_TERMS = {
+    "DELINQ": ("late", "past due", "delinquen", "missed", "overdue", "behind"),
+    "UTIL": ("utiliz", "revolving", "balance", "limit", "credit card"),
+    "DEBT": ("debt", "obligation"),
+    "INCOME": ("income", "earn", "salary"),
+    "EXPOSURE": ("open", "accounts", "credit lines", "lines of credit"),
+    "HISTORY": ("history", "how long", "length"),
+    "HOUSEHOLD": ("household", "dependent"),
+}
+MAX_REASONS = 4
 NEXT_STEPS_FALLBACK = (
     "You may request the specific reasons for this decision in writing within "
     "60 days of this notice."
@@ -43,7 +68,13 @@ def parse_json(text: str) -> dict[str, Any]:
 
 
 def validate_notice(notice: dict[str, Any], reasons: list[ReasonCode]) -> list[str]:
-    """Schema, grounding and compliance checks. Returns a list of problems."""
+    """Schema, grounding and compliance checks. Returns a list of problems.
+
+    Codes must equal the model's reason codes in order, each statement must
+    describe its own code, and no text may name a prohibited basis or one of
+    its common proxies. The checks are lexical; ``llm/eval/notice_attacks.yaml``
+    records what they catch and what they miss.
+    """
     errors = []
     for key in ("summary", "reasons", "next_steps"):
         if key not in notice:
@@ -72,6 +103,16 @@ def validate_notice(notice: dict[str, Any], reasons: list[ReasonCode]) -> list[s
     hit = PROHIBITED.search(text)
     if hit:
         errors.append(f"prohibited term '{hit.group(0)}'")
+    proxy = PROXIES.search(text)
+    if proxy:
+        errors.append(f"prohibited-basis proxy '{proxy.group(0)}'")
+    if len(items) > MAX_REASONS:
+        errors.append(f"more than {MAX_REASONS} reasons")
+    for item in items:
+        terms = TOPIC_TERMS.get(str(item["code"]))
+        statement = str(item["statement"]).lower()
+        if terms and not any(t in statement for t in terms):
+            errors.append(f"statement for {item['code']} does not describe that reason")
     return errors
 
 

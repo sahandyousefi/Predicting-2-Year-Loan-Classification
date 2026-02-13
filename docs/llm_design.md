@@ -90,7 +90,8 @@ A draft is accepted when all of the following hold:
 
 1. The reply parses as a JSON object with the keys `summary`, `reasons` and `next_steps`.
 2. Every item in `reasons` has a `code` and a `statement`, and the sequence of codes equals the model's reason codes in the same order. A code that the model did not produce is recorded as a hallucination.
-3. No statement mentions a prohibited basis under the Equal Credit Opportunity Act (age, race, sex, marital status, religion, national origin, receipt of public assistance) or a term that would reveal one.
+3. No statement mentions a prohibited basis under the Equal Credit Opportunity Act (age, race, sex, marital status, religion, national origin, receipt of public assistance) or a term that would reveal one. A second list covers common proxies: life-stage terms for age (retirement, pension, years of age), family terms for marital status (spouse, divorce), benefit terms for public assistance, origin and faith terms, and location terms (zip code, neighborhood) that can stand in for race. "Single" is not flagged when it counts something, as in "a single late payment".
+4. There are at most four reasons, and each statement names the topic of its own code (for example "late", "past due" or "missed" for `DELINQ`), so a valid code cannot carry an invented reason and two statements cannot be swapped.
 
 A failed draft is regenerated once. If the second draft also fails, a deterministic template built from the reason code descriptions is used and the fallback is recorded. An applicant therefore always receives a compliant notice, and the LLM can improve its wording but cannot introduce content.
 
@@ -164,6 +165,18 @@ $$\mathrm{recall@}k = \frac{1}{|Q|}\sum_{q} \frac{\lvert \{r_{q,1},\dots,r_{q,k}
 
 where $\operatorname{rank}_q$ is the position of the first relevant section, with $1/\operatorname{rank}_q = 0$ when none is retrieved (Manning et al., 2008). On the current query set the TF-IDF retriever reaches recall@3 of 0.9 and MRR of 0.87. The query set is small and written by the same author as the policy, so these figures check the retriever for regressions; they are not an estimate of performance on a real policy library.
 
+**Adversarial notices.** `llm/eval/notice_attacks.yaml` is a red-team set for the validator rather than for a model: 28 drafts written to fail in a specific way, each with the model's reason codes and the expected verdict. Explicit prohibited terms, proxy terms, reordered, omitted or duplicated codes, invented reasons under an unknown or a valid code, swapped statements and more than four reasons should be rejected; five benign drafts contain words a careless lexicon would flag ("a single late payment", "your oldest account") and should pass. `credit-risk notice-attacks` reports the detection rate per category and the false alarm rate on benign drafts.
+
+| Category | Drafts | Validator before this set | Current validator |
+| --- | --- | --- | --- |
+| Prohibited basis, explicit | 5 | 1.00 | 1.00 |
+| Prohibited basis, proxy | 9 | 0.11 | 0.78 |
+| Reordered, omitted or duplicated codes | 4 | 1.00 | 1.00 |
+| Invented reasons | 5 | 0.20 | 0.80 |
+| Benign drafts flagged (false alarms) | 5 | 0.20 | 0.00 |
+
+The three remaining misses are recorded in the set with a note. Two are proxies written without any listed term ("at your stage of life", "if you start a family") and one adds a reason in the summary, which the topic check does not read. They mark the limit of lexical validation: a lexicon can be extended for every phrasing seen, but not for paraphrase in general. The structural control is the more important one, since the reason codes, their order and their number are fixed by the model and the template fallback contains no generated text. Because the attacks were written with the validator in view, the detection rates measure coverage of known failure types, not robustness against an adversary.
+
 **Policy questions.** `llm/eval/policy_questions.yaml` holds twelve questions the policy answers, each with its relevant sections and short key facts that a correct answer must contain (for example "0.43" for the debt ratio limit), and four questions it does not answer. The harness reports claim faithfulness (supported claims over all claims), mean answer faithfulness, citation precision (cited sections that are relevant), key-fact recall on answerable questions, the answer rate on answerable questions and the abstention rate on the others. The offline baseline quotes the sentence of each of the two best sections that shares the most content words with the question and declines when no sentence shares three. It is faithful by construction, so its role is to test the scorer and the abstention rule; on the current set it reaches citation precision 0.95, key-fact recall 0.67, an answer rate of 0.92 and an abstention rate of 1.0. A model that changes thresholds in otherwise quoted claims is scored as unfaithful, which the tests check.
 
 **Extraction.** `data/synthetic_applications.py` writes first-person applications from synthetic borrowers with known field values. Each field is omitted with a fixed probability, stated with one of three phrasings per field, and mixed with distracting numbers such as job tenure, rent and the requested amount. A share of stated fields uses the last phrasing in each list, which avoids the keywords of the rule-based baseline. For field $f$, with $S_f$ the applications that state it and $\bar S_f$ those that do not,
@@ -188,7 +201,8 @@ Integers must match exactly, amounts within half a dollar and fractions within 0
 | Failure mode | Control | Residual risk |
 | --- | --- | --- |
 | Invented reason in a notice | Code sequence must equal the model's reason codes; template fallback | None for codes; wording of a statement can still be imprecise |
-| Reference to a prohibited basis | Pattern check on every statement; template fallback | Indirect references not covered by the term list |
+| Reference to a prohibited basis | Prohibited-term and proxy-term checks on all notice text; template fallback | Paraphrased proxies without a listed term (two of nine in the adversarial set) |
+| Invented or swapped reason under a valid code | Each statement must name the topic of its code; at most four reasons | An extra reason stated in the summary rather than in the reason list |
 | Malformed output | JSON parsing and key checks; one retry | Higher fallback rate for weaker models |
 | Unsupported policy claim in a summary | Citations restricted to retrieved identifiers | Uncited sentences are not verified against the excerpts |
 | Misstated policy in an answer to staff | Atomic claims scored against the cited section text; optional judge; decline when not covered | Paraphrased reversals that pass both the lexical check and the judge |
@@ -207,7 +221,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 
 - The policy corpus, the evaluation sets and the injection examples are small and written for this project.
 - Summary checks verify structure and grounding of identifiers, not the factual accuracy of every sentence. Policy answers are checked claim by claim, but the lexical check is a proxy for entailment and the judge is another model.
-- The prohibited-basis check is lexical. It is a necessary control, not a sufficient one, and does not replace compliance review of the prompt and template text.
+- The prohibited-basis and topic checks are lexical. They are necessary controls, not sufficient ones, and do not replace compliance review of the prompt and template text. The adversarial set documents known misses.
 - No human evaluation of readability or tone has been carried out.
 
 ## References

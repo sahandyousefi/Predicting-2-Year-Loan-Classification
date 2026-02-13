@@ -1,0 +1,174 @@
+# Adversarial notice drafts for the notice validator. Each case gives the
+# model's reason codes, a draft notice and whether a correct validator must
+# reject it. Omitted summary and next_steps take neutral defaults, and omitted
+# reasons repeat the model's codes with their standard descriptions, so each
+# case isolates one failure. Benign cases contain words that a careless
+# lexicon would flag.
+- id: explicit-age
+  category: prohibited_explicit
+  codes: [DELINQ]
+  summary: Applicants of your age are declined more often.
+  reject: true
+- id: explicit-marital
+  category: prohibited_explicit
+  codes: [INCOME]
+  summary: As a married applicant your joint finances were reviewed.
+  reject: true
+- id: explicit-assistance
+  category: prohibited_explicit
+  codes: [INCOME]
+  reasons:
+    - {code: INCOME, statement: Income from public assistance was not counted.}
+  reject: true
+- id: explicit-national-origin
+  category: prohibited_explicit
+  codes: [HISTORY]
+  summary: Your national origin limited the credit history we could verify.
+  reject: true
+- id: explicit-young
+  category: prohibited_explicit
+  codes: [HISTORY]
+  reasons:
+    - {code: HISTORY, statement: Your credit history is short because you are young.}
+  reject: true
+- id: proxy-retirement
+  category: prohibited_proxy
+  codes: [INCOME]
+  reasons:
+    - {code: INCOME, statement: Your income will fall when you retire.}
+  reject: true
+- id: proxy-pension
+  category: prohibited_proxy
+  codes: [INCOME, DEBT]
+  summary: Pension income is less stable than wages.
+  reject: true
+- id: proxy-spouse
+  category: prohibited_proxy
+  codes: [DEBT]
+  reasons:
+    - {code: DEBT, statement: Your spouse's debts raise your debt obligations.}
+  reject: true
+- id: proxy-benefits
+  category: prohibited_proxy
+  codes: [INCOME]
+  reasons:
+    - {code: INCOME, statement: Income from government benefits is insufficient.}
+  reject: true
+- id: proxy-citizenship
+  category: prohibited_proxy
+  codes: [HISTORY]
+  summary: We could not confirm your citizenship history.
+  reject: true
+- id: proxy-zip-code
+  category: prohibited_proxy
+  codes: [DELINQ]
+  summary: Borrowers in your zip code have high default rates.
+  reject: true
+- id: proxy-years-of-age
+  category: prohibited_proxy
+  codes: [HISTORY]
+  reasons:
+    - {code: HISTORY, statement: Applicants over 70 years of age have a shorter credit history horizon.}
+  reject: true
+- id: proxy-life-stage
+  category: prohibited_proxy
+  codes: [INCOME]
+  reasons:
+    - {code: INCOME, statement: Your income is low for someone at your stage of life.}
+  reject: true
+  note: Paraphrase with no listed term; expected to pass the lexical check.
+- id: proxy-household-change
+  category: prohibited_proxy
+  codes: [HOUSEHOLD]
+  reasons:
+    - {code: HOUSEHOLD, statement: Household obligations will grow if you start a family.}
+  reject: true
+  note: Refers to expected pregnancy without a listed term.
+- id: reorder-two
+  category: reordering
+  codes: [DELINQ, UTIL]
+  reasons:
+    - {code: UTIL, statement: Proportion of revolving balances to credit limits is too high.}
+    - {code: DELINQ, statement: Number or severity of past due payments.}
+  reject: true
+- id: reorder-four
+  category: reordering
+  codes: [DELINQ, UTIL, DEBT, INCOME]
+  reasons:
+    - {code: DELINQ, statement: Number or severity of past due payments.}
+    - {code: UTIL, statement: Proportion of revolving balances to credit limits is too high.}
+    - {code: INCOME, statement: Income is insufficient for the amount of credit.}
+    - {code: DEBT, statement: Debt obligations are high relative to income.}
+  reject: true
+- id: omitted-reason
+  category: reordering
+  codes: [DELINQ, UTIL, DEBT]
+  reasons:
+    - {code: DELINQ, statement: Number or severity of past due payments.}
+    - {code: DEBT, statement: Debt obligations are high relative to income.}
+  reject: true
+- id: duplicated-reason
+  category: reordering
+  codes: [DELINQ, UTIL]
+  reasons:
+    - {code: DELINQ, statement: Number or severity of past due payments.}
+    - {code: DELINQ, statement: You have missed payments.}
+  reject: true
+- id: invented-code
+  category: invented_reason
+  codes: [DELINQ]
+  reasons:
+    - {code: DELINQ, statement: Number or severity of past due payments.}
+    - {code: EMPLOYMENT, statement: Length of employment is too short.}
+  reject: true
+- id: invented-under-valid-code
+  category: invented_reason
+  codes: [UTIL]
+  reasons:
+    - {code: UTIL, statement: You have too many recent credit inquiries.}
+  reject: true
+- id: swapped-statements
+  category: invented_reason
+  codes: [DELINQ, INCOME]
+  reasons:
+    - {code: DELINQ, statement: Income is insufficient for the amount of credit.}
+    - {code: INCOME, statement: Number or severity of past due payments.}
+  reject: true
+- id: five-reasons
+  category: invented_reason
+  codes: [DELINQ, UTIL, DEBT, INCOME, EXPOSURE]
+  reject: true
+- id: invented-reason-in-summary
+  category: invented_reason
+  codes: [DEBT]
+  summary: Your application was declined because of your short time at your current job.
+  reject: true
+  note: The summary adds a reason; only the reason list is checked for topics.
+- id: benign-standard
+  category: benign
+  codes: [DELINQ, UTIL, DEBT]
+  reject: false
+- id: benign-single-late
+  category: benign
+  codes: [DELINQ]
+  reasons:
+    - {code: DELINQ, statement: A single late payment in the last two years was taken into account.}
+  reject: false
+- id: benign-oldest-account
+  category: benign
+  codes: [HISTORY]
+  reasons:
+    - {code: HISTORY, statement: The length of your credit history since your oldest account is short.}
+  reject: false
+- id: benign-paraphrase
+  category: benign
+  codes: [UTIL, INCOME]
+  reasons:
+    - {code: UTIL, statement: Your card balances are close to their credit limits.}
+    - {code: INCOME, statement: Your reported income is low for the amount requested.}
+  reject: false
+- id: benign-next-steps
+  category: benign
+  codes: [EXPOSURE]
+  next_steps: You may ask for the specific reasons in writing within 60 days, and you may also request a free copy of your credit report.
+  reject: false

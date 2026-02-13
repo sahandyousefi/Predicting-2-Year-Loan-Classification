@@ -23,10 +23,9 @@ def _bin_counts(
 def _merge_until_monotonic(
     edges: np.ndarray, events: np.ndarray, non_events: np.ndarray
 ) -> np.ndarray:
-    edges = list(edges)
-    events, non_events = list(events), list(non_events)
-    while len(edges) > 0:
-        rates = np.array(events) / (np.array(events) + np.array(non_events))
+    cuts, ev, nev = list(edges), list(events), list(non_events)
+    while len(cuts) > 0:
+        rates = np.array(ev) / (np.array(ev) + np.array(nev))
         diffs = np.diff(rates)
         direction = np.sign(np.nansum(diffs)) or 1.0
         breaks = np.where(np.sign(diffs) * direction < 0)[0]
@@ -34,28 +33,27 @@ def _merge_until_monotonic(
             break
         i = int(breaks[0])
         # Merge bin i+1 into bin i by dropping the edge between them.
-        events[i] += events.pop(i + 1)
-        non_events[i] += non_events.pop(i + 1)
-        edges.pop(i)
-    return np.array(edges)
+        ev[i] += ev.pop(i + 1)
+        nev[i] += nev.pop(i + 1)
+        cuts.pop(i)
+    return np.array(cuts)
 
 
 def _merge_small_bins(
     edges: np.ndarray, events: np.ndarray, non_events: np.ndarray, min_count: int
 ) -> np.ndarray:
-    edges = list(edges)
-    events, non_events = list(events), list(non_events)
-    while len(edges) > 0:
-        totals = np.array(events) + np.array(non_events)
+    cuts, ev, nev = list(edges), list(events), list(non_events)
+    while len(cuts) > 0:
+        totals = np.array(ev) + np.array(nev)
         small = np.where(totals < min_count)[0]
         if len(small) == 0:
             break
         i = int(small[0])
         j = i - 1 if i == len(totals) - 1 else i
-        events[j] += events.pop(j + 1)
-        non_events[j] += non_events.pop(j + 1)
-        edges.pop(j)
-    return np.array(edges)
+        ev[j] += ev.pop(j + 1)
+        nev[j] += nev.pop(j + 1)
+        cuts.pop(j)
+    return np.array(cuts)
 
 
 class WoEBinner(BaseEstimator, TransformerMixin):

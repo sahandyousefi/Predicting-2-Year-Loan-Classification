@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from pandas import Series
 
 from credit_risk.data.schema import validate_frame
 from credit_risk.explain.reason_codes import (
@@ -55,7 +56,7 @@ class ApplicantResult:
     pd: float
     decision: str
     threshold: float
-    contributions: pd.Series
+    contributions: Series
     reasons: list[ReasonCode]
     warnings: list[str] = field(default_factory=list)
 

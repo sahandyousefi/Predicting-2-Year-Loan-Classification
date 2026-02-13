@@ -42,7 +42,11 @@ def git_commit() -> str | None:
 
 def run_fingerprint(config: Any, df: pd.DataFrame) -> dict[str, Any]:
     """Identifiers that make a training run reproducible and auditable."""
-    cfg = asdict(config) if is_dataclass(config) else config
+    cfg = (
+        asdict(config)
+        if is_dataclass(config) and not isinstance(config, type)
+        else config
+    )
     return {
         "config_hash": _sha(cfg),
         "data_hash": data_hash(df),

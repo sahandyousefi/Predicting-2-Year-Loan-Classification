@@ -1,4 +1,4 @@
-.PHONY: install install-all lint format test train serve app notebooks docker-build docker-run clean
+.PHONY: install install-all lint typecheck format test train serve app notebooks docker-build docker-run clean
 
 CONFIG ?= configs/default.yaml
 
@@ -11,6 +11,9 @@ install-all:
 lint:
 	ruff check .
 	ruff format --check .
+
+typecheck:
+	mypy
 
 format:
 	ruff check . --fix

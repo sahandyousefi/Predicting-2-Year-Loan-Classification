@@ -24,5 +24,9 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
+      # One type check is enough; it runs on the newest interpreter.
+      - name: Type check
+        if: matrix.python-version == '3.12'
+        run: mypy
       - name: Test
         run: pytest -q

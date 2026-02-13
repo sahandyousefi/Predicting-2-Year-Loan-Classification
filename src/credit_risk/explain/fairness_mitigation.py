@@ -120,7 +120,8 @@ def parity_thresholds(
     labels = [k for k in pd.unique(g) if (g == k).sum() >= min_group]
     gain = np.where(y == 1, -cost.lgd, cost.margin) * cost.ead
 
-    best, best_profit = None, -np.inf
+    best: dict[str, float] = {}
+    best_profit = -np.inf
     for rate in np.linspace(0, 1, grid):
         thresholds = {}
         for k in labels:

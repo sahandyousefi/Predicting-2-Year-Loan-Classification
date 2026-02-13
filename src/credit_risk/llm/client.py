@@ -183,10 +183,23 @@ class RetryingClient:
         self.usage = usage or UsageLog()
         self._sleep = sleep
 
-    def complete(self, system: str, user: str, **kwargs) -> LLMResponse:
+    def complete(
+        self,
+        system: str,
+        user: str,
+        temperature: float = 0.0,
+        max_tokens: int = 512,
+        json_mode: bool = False,
+    ) -> LLMResponse:
         for attempt in range(self.max_retries + 1):
             try:
-                response = self.client.complete(system, user, **kwargs)
+                response = self.client.complete(
+                    system,
+                    user,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    json_mode=json_mode,
+                )
                 self.usage.add(response)
                 return response
             except BudgetExceeded:

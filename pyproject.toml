@@ -22,7 +22,14 @@ dependencies = [
 credit-risk = "credit_risk.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4", "ruff>=0.5", "pre-commit>=3.5", "hypothesis>=6.90"]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.5",
+    "pre-commit>=3.5",
+    "hypothesis>=6.90",
+    "mypy>=1.10",
+    "types-PyYAML>=6.0",
+]
 gbm = ["xgboost>=2.0", "lightgbm>=4.0"]
 tune = ["optuna>=3.4"]
 nn = ["torch>=2.1"]
@@ -43,6 +50,14 @@ credit_risk = ["llm/prompts/*.yaml", "llm/policy/*.md", "llm/eval/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.mypy]
+files = ["src"]
+# scikit-learn, scipy, matplotlib and the optional extras ship no stubs.
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
 
 [tool.ruff]
 line-length = 88

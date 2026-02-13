@@ -199,7 +199,8 @@ def extractive_responder(min_overlap: int = 3) -> Callable[[str, str], str]:
                 overlap = len(q_words & content_words(sentence))
                 scored.append((overlap, cid, sentence.strip()))
         scored.sort(key=lambda t: -t[0])
-        claims, used = [], set()
+        claims: list[dict[str, Any]] = []
+        used: set[str] = set()
         for overlap, cid, sentence in scored:
             if overlap < min_overlap or cid in used or len(claims) == 2:
                 continue
@@ -208,7 +209,7 @@ def extractive_responder(min_overlap: int = 3) -> Callable[[str, str], str]:
         return json.dumps(
             {
                 "answerable": bool(claims),
-                "answer": " ".join(c["text"] for c in claims),
+                "answer": " ".join(str(c["text"]) for c in claims),
                 "claims": claims,
             }
         )

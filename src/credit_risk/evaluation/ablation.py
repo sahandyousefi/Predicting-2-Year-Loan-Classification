@@ -10,6 +10,7 @@ variance for the overlap between training sets across folds.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -43,7 +44,7 @@ def build_text_pipeline(
         raise ValueError(f"feature_set must be one of {FEATURE_SETS}")
     if learner not in LEARNERS:
         raise ValueError(f"learner must be one of {LEARNERS}")
-    parts = []
+    parts: list[tuple[str, Any, Any]] = []
     if feature_set in ("structured", "combined"):
         parts.append(("num", StandardScaler(), list(FEATURE_COLUMNS)))
     if feature_set in ("text", "combined"):

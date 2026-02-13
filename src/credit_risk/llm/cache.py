@@ -23,6 +23,7 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import yaml
@@ -122,7 +123,7 @@ class CachingClient:
         max_tokens: int = 512,
         json_mode: bool = False,
     ) -> LLMResponse:
-        params = dict(
+        params: dict[str, Any] = dict(
             temperature=temperature, max_tokens=max_tokens, json_mode=json_mode
         )
         if temperature != 0.0:
@@ -192,7 +193,7 @@ class BudgetedClient:
         max_tokens: int = 512,
         json_mode: bool = False,
     ) -> LLMResponse:
-        params = dict(
+        params: dict[str, Any] = dict(
             temperature=temperature, max_tokens=max_tokens, json_mode=json_mode
         )
         key = None
@@ -205,7 +206,7 @@ class BudgetedClient:
         self._check()
         response = self.client.complete(system, user, **params)
         self.usage.add(response)
-        if key is not None:
+        if key is not None and self.cache is not None:
             self.cache.put(key, response)
         limit = self.budget.max_latency_s
         if limit is not None and not response.cached and response.latency_s > limit:

@@ -12,6 +12,7 @@ import base64
 import io
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -28,7 +29,7 @@ Scores = Mapping[str, np.ndarray]
 
 GOOD_COLOR = "#1f77b4"
 BAD_COLOR = "#d62728"
-REFERENCE_STYLE = {"color": "0.6", "linestyle": "--", "linewidth": 1}
+REFERENCE_STYLE: dict[str, Any] = {"color": "0.6", "linestyle": "--", "linewidth": 1}
 
 
 def _figure(width: float = 5.5, height: float = 4.0) -> tuple[Figure, Axes]:
@@ -109,8 +110,22 @@ def score_distribution_figure(y_true, pd_hat, bins: int = 40) -> Figure:
     p = np.asarray(pd_hat, dtype=float)
     fig, ax = _figure()
     edges = np.linspace(p.min(), p.max(), bins + 1)
-    ax.hist(p[y == 0], edges, density=True, alpha=0.5, color=GOOD_COLOR, label="good")
-    ax.hist(p[y == 1], edges, density=True, alpha=0.5, color=BAD_COLOR, label="bad")
+    ax.hist(
+        p[y == 0],
+        bins=list(edges),
+        density=True,
+        alpha=0.5,
+        color=GOOD_COLOR,
+        label="good",
+    )
+    ax.hist(
+        p[y == 1],
+        bins=list(edges),
+        density=True,
+        alpha=0.5,
+        color=BAD_COLOR,
+        label="bad",
+    )
     ax.set(
         xlabel="Predicted PD",
         ylabel="Density",

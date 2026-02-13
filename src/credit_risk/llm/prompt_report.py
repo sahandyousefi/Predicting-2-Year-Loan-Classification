@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -25,12 +26,14 @@ from credit_risk.llm.prompts import load_prompt
 TASKS = {"notices": "adverse_action", "extraction": "application_extraction"}
 
 
-def mcnemar_exact(a: Sequence[bool], b: Sequence[bool]) -> float:
+def mcnemar_exact(
+    a: Sequence[bool] | np.ndarray, b: Sequence[bool] | np.ndarray
+) -> float:
     """Two-sided exact McNemar p-value for paired binary outcomes."""
-    a, b = np.asarray(a, dtype=bool), np.asarray(b, dtype=bool)
-    if a.shape != b.shape:
+    x, y = np.asarray(a, dtype=bool), np.asarray(b, dtype=bool)
+    if x.shape != y.shape:
         raise ValueError("outcomes must be paired")
-    only_a, only_b = int((a & ~b).sum()), int((~a & b).sum())
+    only_a, only_b = int((x & ~y).sum()), int((~x & y).sum())
     if only_a + only_b == 0:
         return 1.0
     return float(binomtest(only_a, only_a + only_b, 0.5).pvalue)
@@ -125,19 +128,22 @@ def compare_prompt_versions(
         sample = make_applications(200, seed=0)
         cases, gold = sample.texts, sample.gold
 
-    outcomes, rows = {}, []
+    outcomes: dict[int, np.ndarray] = {}
+    rows: list[dict[str, Any]] = []
     for version in versions:
         prompt = load_prompt(TASKS[task], version)
         wrapped = RetryingClient(client)
         if task == "notices":
-            frame = notice_outcomes(wrapped, cases, version)
+            frame = notice_outcomes(wrapped, list(cases or []), version)
             metrics = {
                 "success_rate": frame["success"].mean(),
                 "first_try_rate": frame["first_try"].mean(),
                 "max_statement_words": frame["max_statement_words"].max(),
             }
         else:
-            frame = extraction_outcomes(wrapped, cases, gold, version)
+            frame = extraction_outcomes(
+                wrapped, list(cases or []), list(gold or []), version
+            )
             metrics = {
                 "success_rate": frame["success"].mean(),
                 "field_accuracy": frame["field_accuracy"].mean(),
@@ -162,7 +168,7 @@ def compare_prompt_versions(
         row["mcnemar_p_vs_baseline"] = (
             np.nan
             if row["version"] == versions[0]
-            else mcnemar_exact(base, outcomes[row["version"]])
+            else mcnemar_exact(base, outcomes[int(row["version"])])
         )
     return pd.DataFrame(rows)
 

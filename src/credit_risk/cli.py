@@ -332,7 +332,7 @@ def _fairness_mitigation(args: argparse.Namespace) -> int:
 
 
 def _policy_qa(args: argparse.Namespace) -> int:
-    from credit_risk.llm.client import MockLLM, get_client
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
     from credit_risk.llm.policy_qa import (
         answer_question,
         evaluate_policy_qa,
@@ -342,7 +342,7 @@ def _policy_qa(args: argparse.Namespace) -> int:
     from credit_risk.llm.retrieval import TfidfRetriever, load_policy_corpus
 
     if args.provider == "rules":
-        client = MockLLM(extractive_responder(), model="extractive")
+        client: LLMClient = MockLLM(extractive_responder(), model="extractive")
     else:
         client = get_client(args.provider)
     judge = llm_judge(get_client(args.judge)) if args.judge else None
@@ -373,13 +373,13 @@ def _notice_attacks(args: argparse.Namespace) -> int:
 
 def _llm_budget(args: argparse.Namespace) -> int:
     from credit_risk.llm.cache import BudgetedClient, ResponseCache, load_budgets
-    from credit_risk.llm.client import MockLLM, UsageLog, get_client
+    from credit_risk.llm.client import LLMClient, MockLLM, UsageLog, get_client
     from credit_risk.llm.evaluation import evaluate_notices
     from credit_risk.llm.prompt_report import echo_notice_responder
 
     budgets = load_budgets(args.budgets) if args.budgets else load_budgets()
     if args.provider == "rules":
-        provider = MockLLM(echo_notice_responder, model="offline-baseline")
+        provider: LLMClient = MockLLM(echo_notice_responder, model="offline-baseline")
     else:
         provider = get_client(args.provider)
     client = BudgetedClient(
@@ -398,7 +398,7 @@ def _llm_budget(args: argparse.Namespace) -> int:
 def _extract_eval(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
-    from credit_risk.llm.client import MockLLM, get_client
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
     from credit_risk.llm.evaluation import evaluate_extraction
     from credit_risk.llm.extraction_baseline import rule_based_responder
 
@@ -406,7 +406,7 @@ def _extract_eval(args: argparse.Namespace) -> int:
         args.n, args.missing_rate, args.hard_rate, seed=args.seed
     )
     if args.provider == "rules":
-        client = MockLLM(rule_based_responder, model="rule-based")
+        client: LLMClient = MockLLM(rule_based_responder, model="rule-based")
     else:
         client = get_client(args.provider)
     table, summary = evaluate_extraction(client, sample.texts, sample.gold)
@@ -422,7 +422,7 @@ def _extract_eval(args: argparse.Namespace) -> int:
 def _consistency(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
-    from credit_risk.llm.client import MockLLM, get_client
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
     from credit_risk.llm.consistency import misstatement_study, reconcile
     from credit_risk.llm.extraction import extract_fields
     from credit_risk.llm.extraction_baseline import rule_based_responder
@@ -435,7 +435,7 @@ def _consistency(args: argparse.Namespace) -> int:
         misstatement_rate=args.misstatement_rate,
     )
     if args.provider == "rules":
-        client = MockLLM(rule_based_responder, model="rule-based")
+        client: LLMClient = MockLLM(rule_based_responder, model="rule-based")
     else:
         client = get_client(args.provider)
     reports = [
@@ -451,7 +451,7 @@ def _consistency(args: argparse.Namespace) -> int:
 
 def _prompt_report(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
-    from credit_risk.llm.client import MockLLM, get_client
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
     from credit_risk.llm.extraction_baseline import rule_based_responder
     from credit_risk.llm.prompt_report import (
         compare_prompt_versions,
@@ -462,7 +462,7 @@ def _prompt_report(args: argparse.Namespace) -> int:
         responder = (
             rule_based_responder if args.task == "extraction" else echo_notice_responder
         )
-        client = MockLLM(responder, model="offline-baseline")
+        client: LLMClient = MockLLM(responder, model="offline-baseline")
     else:
         client = get_client(args.provider)
     table = compare_prompt_versions(args.task, client, args.versions)

@@ -57,9 +57,9 @@ def _times(rng: np.random.Generator, n: float) -> str:
     if n == 0:
         return "zero times"
     if n == 1:
-        return rng.choice(["once", "one time"])
+        return str(rng.choice(["once", "one time"]))
     if n == 2:
-        return rng.choice(["twice", "two times"])
+        return str(rng.choice(["twice", "two times"]))
     return f"{_word(n)} times"
 
 
@@ -243,8 +243,8 @@ def make_applications(
             record[field] = value
             clauses.append(text)
         if never_late:
-            for k in late:
-                record[k] = 0.0
+            for col in late:
+                record[col] = 0.0
             clauses.append("I have never been late on a payment")
         purpose = names[rng.choice(len(names), p=prior / prior.sum())]
         if rng.uniform() < missing_rate:

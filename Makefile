@@ -1,4 +1,4 @@
-.PHONY: install install-all lint typecheck format test train serve app notebooks docker-build docker-run clean
+.PHONY: install install-all lint typecheck format test train serve app notebooks docker-build docker-run compose-up compose-down clean
 
 CONFIG ?= configs/default.yaml
 
@@ -35,10 +35,16 @@ notebooks:
 	jupyter nbconvert --to notebook --execute --inplace notebooks/02_validation_figures.ipynb
 
 docker-build:
-	docker build -t credit-risk:latest .
+	docker build --target api -t credit-risk-api:latest .
 
 docker-run:
-	docker run --rm -p 8000:8000 -v $(PWD)/artifacts:/app/artifacts credit-risk:latest
+	docker run --rm -p 8000:8000 -v $(PWD)/artifacts:/app/artifacts credit-risk-api:latest
+
+compose-up:
+	docker compose up --build -d
+
+compose-down:
+	docker compose down
 
 clean:
 	rm -rf artifacts .pytest_cache .ruff_cache build dist *.egg-info

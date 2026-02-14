@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -12,8 +12,28 @@ COPY src ./src
 COPY configs ./configs
 RUN pip install ".[serve]"
 
-RUN useradd --create-home appuser
+# Named volumes copy ownership from the image on first mount, so the
+# unprivileged user can write models and synthetic data into them.
+RUN useradd --create-home appuser \
+    && mkdir -p /app/artifacts /app/data \
+    && chown appuser /app/artifacts /app/data
 USER appuser
+
+
+FROM base AS app
+
+USER root
+RUN pip install ".[app]"
+COPY app ./app
+USER appuser
+
+EXPOSE 8501
+HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"
+
+CMD ["streamlit", "run", "app/streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
+
+
+FROM base AS api
 
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"

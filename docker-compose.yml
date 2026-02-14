@@ -1,0 +1,80 @@
+# Scoring API and Streamlit app sharing one model bundle.
+#
+#   docker compose up --build
+#
+# The train service runs once and writes artifacts/model.joblib into the shared
+# volume unless a model is already there. It fits on synthetic data by default;
+# to use the benchmark file, place it in ./data and set TRAIN_DATA, e.g.
+#   TRAIN_DATA="data/source/Credit Risk Benchmark Dataset.csv" docker compose up --build
+#
+# The app uses the offline mock LLM unless LLM_PROVIDER and the provider
+# variables are set in the calling shell.
+
+x-image: &image
+  context: .
+
+services:
+  train:
+    build:
+      <<: *image
+      target: api
+    image: credit-risk-api:latest
+    environment:
+      TRAIN_DATA: ${TRAIN_DATA:-}
+      SYNTHETIC_ROWS: ${SYNTHETIC_ROWS:-5000}
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        if [ -f artifacts/model.joblib ]; then
+          echo "model found, skipping training"; exit 0
+        fi
+        data="$${TRAIN_DATA}"
+        if [ -z "$$data" ]; then
+          data=data/synthetic/train.csv
+          mkdir -p data/synthetic
+          credit-risk synthesize "$$data" --n "$$SYNTHETIC_ROWS" --seed 0
+        fi
+        credit-risk train --data "$$data" --output-dir artifacts
+    volumes:
+      - artifacts:/app/artifacts
+      - ./data:/app/data/source:ro
+    healthcheck:
+      disable: true
+
+  api:
+    build:
+      <<: *image
+      target: api
+    image: credit-risk-api:latest
+    depends_on:
+      train:
+        condition: service_completed_successfully
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - artifacts:/app/artifacts:ro
+    restart: unless-stopped
+
+  app:
+    build:
+      <<: *image
+      target: app
+    image: credit-risk-app:latest
+    depends_on:
+      train:
+        condition: service_completed_successfully
+    environment:
+      - LLM_PROVIDER=${LLM_PROVIDER:-mock}
+      - LLM_MODEL
+      - LLM_BASE_URL
+      - LLM_API_KEY
+    ports:
+      - "${APP_PORT:-8501}:8501"
+    volumes:
+      - artifacts:/app/artifacts:ro
+    restart: unless-stopped
+
+volumes:
+  artifacts:

@@ -34,7 +34,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
-| Serving | Batch scoring CLI, FastAPI service with request validation, Dockerfile, Streamlit app for scoring and explaining one applicant |
+| Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
 
 ## Results
@@ -211,7 +211,8 @@ flowchart LR
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
 │                                   consistency, guardrails, evaluation
 ├── tests/                          unit and integration tests on synthetic data
-├── Dockerfile
+├── Dockerfile                      API and Streamlit app stages
+├── docker-compose.yml              training job, API and app on a shared model volume
 ├── Makefile
 └── pyproject.toml
 ```
@@ -346,6 +347,8 @@ curl -X POST localhost:8000/score -H "Content-Type: application/json" -d '{
 ```
 
 The response contains the PD, the decision at the stored cut-off and, for declines, the reason codes. `/score/batch`, `/health` and `/version` are also available. `make docker-build docker-run` runs the same service in a container with the model mounted from `artifacts/`.
+
+`docker compose up --build` (or `make compose-up`) starts the API on port 8000 and the Streamlit app on port 8501. Both images are stages of one Dockerfile and read the same model bundle from a named volume. A one-shot `train` service fills that volume first: it fits on a synthetic sample unless `TRAIN_DATA` points to a file under `./data`, which is mounted read-only at `data/source`, and it does nothing when a model is already present. The API and the app start only after it exits successfully, so neither serves without a model. The app uses the offline mock LLM unless `LLM_PROVIDER` and the provider variables are set in the calling shell; keys are passed through from the environment and never written to the compose file.
 
 `make app` starts a Streamlit app for one applicant. It shows the PD and the decision at the stored cut-off, the contribution of each borrower attribute to the log-odds of default, the principal reasons for a decline, the PD as one input varies with the others held fixed, and an adverse action notice drafted by the configured LLM provider and accepted only if it passes the grounding checks. The model is read from `CREDIT_RISK_MODEL`; without one, the app can fit a demonstration model on synthetic data. All computation sits in `serving/app_logic.py`, which is tested without Streamlit, and the page itself is tested with Streamlit's `AppTest` when the extra is installed.
 

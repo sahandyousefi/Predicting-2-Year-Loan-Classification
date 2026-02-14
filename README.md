@@ -34,7 +34,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
-| Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows |
+| Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
@@ -210,7 +210,7 @@ flowchart LR
 │   │                               stress testing, PIT and TTC calibration
 │   ├── serving/                    batch scoring, FastAPI service
 │   ├── reporting/                  validation figures, HTML validation report
-│   ├── validation/                 leakage audit
+│   ├── validation/                 leakage audit, adversarial validation
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
 │                                   consistency, guardrails, evaluation
 ├── scripts/release.py              release checks and changelog notes
@@ -306,6 +306,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Monitoring.** The Population Stability Index $\sum_i (a_i - e_i)\ln(a_i/e_i)$ is computed per input and on the score; values above 0.25 are flagged. Every training run records hashes of the configuration and data, library versions and the git commit.
 
 **Leakage audit.** `credit-risk leakage-audit` runs three screens on the development split before any model is fitted (Kaufman et al., 2012). Each input is scored alone by its oriented ROC-AUC, $\max(A, 1 - A)$, on the rows where it is present; no single bureau attribute should approach perfect separation of two-year delinquency, so an AUC of 0.9 or more is reported as a probable target proxy. Column names are matched against terms for information recorded after the outcome (charge-off, recovery, collection, status). Test rows that are exact copies of a training row, or lie within a distance $\varepsilon$ of one after centring on the training median and scaling by the interquartile range, are counted, since they make holdout metrics optimistic; identical inputs with conflicting labels are counted as a measure of irreducible noise. The split uses the training seed and test size, so the figures describe the holdout that is actually reported. The command exits with status 1 under `--fail-on-finding`, which makes it usable as a pipeline gate.
+
+**Adversarial validation.** PSI compares one input at a time and misses shifts in the joint distribution. `credit-risk adversarial reference.csv current.csv` labels development rows 0 and scoring rows 1 and fits a shallow, regularized gradient boosting classifier by stratified cross-validation (a classifier two-sample test; Lopez-Paz and Oquab, 2017). An out-of-fold AUC whose DeLong interval excludes 0.5 and that reaches 0.55 is reported as a material shift; the floor keeps large samples from flagging differences too small to matter. The inputs behind the shift are ranked by the mean drop in fold AUC when each is permuted. The out-of-fold probabilities $p(x)$ give density-ratio weights $w(x) = \frac{p(x)}{1-p(x)} \cdot \frac{n_{\mathrm{ref}}}{n_{\mathrm{cur}}}$ for the development rows (Shimodaira, 2000), which can reweight validation metrics towards the scoring population; their Kish effective sample size shows how much of the development sample still supports conclusions about it. A low effective sample size means the scoring population has moved outside the development support and reweighting cannot substitute for new data.
 
 **Out-of-time validation.** `credit-risk oot` fits the model on application months before a cut-off, keeps a random in-time holdout, and reports AUC with DeLong confidence intervals, Gini, KS and Brier score on the holdout and on all later months, together with the default rate, mean PD and AUC per month and the PSI of the score between development and out-of-time samples. Since the benchmark has no dates, `data/vintage.py` assigns synthetic months: at random when the drift parameter is zero, which makes the out-of-time sample exchangeable with the holdout, or ordered by a noisy rank of revolving utilization when it is positive, which imitates gradual population drift.
 
@@ -409,7 +411,9 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *NeurIPS*.
+- Kish, L. (1965). *Survey Sampling*. Wiley.
 - Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS*.
+- Lopez-Paz, D., and Oquab, M. (2017). Revisiting classifier two-sample tests. *International Conference on Learning Representations*.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *ICLR*.
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *NeurIPS*.
 - Min, S., Krishna, K., Lyu, X., Lewis, M., Yih, W., Koh, P. W., Iyyer, M., Zettlemoyer, L., and Hajishirzi, H. (2023). FActScore: Fine-grained atomic evaluation of factual precision in long form text generation. *EMNLP*.
@@ -419,6 +423,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *ICML*.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *EMNLP-IJCNLP*.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
+- Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *FAT\**.

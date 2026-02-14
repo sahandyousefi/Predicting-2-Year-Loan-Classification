@@ -130,6 +130,30 @@ def _drift(args: argparse.Namespace) -> int:
     return 1 if (report["status"] == "significant").any() and args.fail_on_drift else 0
 
 
+def _adversarial(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.schema import FEATURES
+    from credit_risk.validation.adversarial import adversarial_validation
+
+    ref = load_dataset(args.reference, require_target=False)
+    cur = load_dataset(args.current, require_target=False)
+    result = adversarial_validation(
+        ref, cur, FEATURES, n_folds=args.folds, min_auc=args.min_auc, seed=args.seed
+    )
+    text = result.to_markdown()
+    print(text)
+    if args.output:
+        with open(args.output, "w") as fh:
+            fh.write(text)
+    if args.weights_output:
+        pd.DataFrame({"weight": result.weights}, index=ref.index).to_csv(
+            args.weights_output, index_label="row"
+        )
+    return 1 if args.fail_on_shift and result.shift else 0
+
+
 def _score(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.models.persistence import load_bundle
@@ -555,6 +579,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", default=None)
     p.add_argument("--fail-on-drift", action="store_true")
     p.set_defaults(func=_drift)
+
+    p = sub.add_parser("adversarial", help="domain classifier test of sample shift")
+    p.add_argument("reference")
+    p.add_argument("current")
+    p.add_argument("--folds", type=int, default=5)
+    p.add_argument("--min-auc", type=float, default=0.55)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None, help="write the Markdown report")
+    p.add_argument(
+        "--weights-output", default=None, help="importance weights per reference row"
+    )
+    p.add_argument("--fail-on-shift", action="store_true")
+    p.set_defaults(func=_adversarial)
 
     p = sub.add_parser("score", help="batch-score a CSV with a saved model")
     p.add_argument("input")

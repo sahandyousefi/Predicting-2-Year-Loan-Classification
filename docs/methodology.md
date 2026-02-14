@@ -289,6 +289,20 @@ Leakage is any information in the inputs that would not be available at the deci
 
 *Shared rows.* Write $\mathrm{med}_j$ and $\mathrm{IQR}_j$ for the training median and interquartile range of input $j$, and $z_j = (x_j - \mathrm{med}_j)/\mathrm{IQR}_j$, with missing values set to the median. A test row is an exact duplicate when its input vector equals that of some training row and a near duplicate when it is not exact and $\min_{i \in \mathcal{D}_{\mathrm{train}}} \lVert z - z_i \rVert_2 \le \varepsilon$, with $\varepsilon = 0.05$. A share above 1% of either kind is a finding. Rows whose input vector also occurs with the opposite label are counted over the whole sample; they bound the accuracy any model can reach on those inputs.
 
+### 14.2 Adversarial validation
+
+Let $\mathcal{R} = \{x_i\}_{i=1}^{n_{\mathrm{ref}}}$ be the development sample and $\mathcal{C} = \{x_i\}_{i=1}^{n_{\mathrm{cur}}}$ a scoring sample, with densities $q_{\mathrm{ref}}$ and $q_{\mathrm{cur}}$. Label the rows $d = 0$ and $d = 1$ and fit a classifier for $p(x) = P(d = 1 \mid x)$. Under $H_0: q_{\mathrm{ref}} = q_{\mathrm{cur}}$ no classifier beats chance, so the out-of-fold ROC-AUC of $p$ is a two-sample statistic that is sensitive to differences in the joint distribution, including those that leave every marginal unchanged (Lopez-Paz and Oquab, 2017). The implementation uses $K = 5$ stratified folds and gradient boosting with depth 3 and at least 200 rows per leaf. A shift is reported when the lower end of the 95% DeLong interval exceeds 0.5 and the AUC is at least 0.55. The interval treats the pooled out-of-fold scores as coming from one model and is slightly narrow.
+
+The contribution of input $j$ is the mean over folds of $\mathrm{AUC}_k - \mathrm{AUC}_k^{(\pi_j)}$, where $\pi_j$ permutes input $j$ within the validation fold $k$. The univariate oriented AUC of each input is reported next to it, so a shift carried by one input can be told apart from one that only appears in combination.
+
+By Bayes' rule,
+
+$$
+\frac{q_{\mathrm{cur}}(x)}{q_{\mathrm{ref}}(x)} = \frac{p(x)}{1 - p(x)} \cdot \frac{n_{\mathrm{ref}}}{n_{\mathrm{cur}}},
+$$
+
+which gives an importance weight for each development row (Shimodaira, 2000). Probabilities are clipped to $[0.05, 0.95]$ and the weights scaled to mean one. The Kish effective sample size $n_{\mathrm{eff}} = (\sum_i w_i)^2 / \sum_i w_i^2$ (Kish, 1965) measures how much information about the scoring population the weighted development sample retains. Reweighting corrects covariate shift only where the two supports overlap and assumes $P(y \mid x)$ is unchanged; it cannot detect or correct concept drift, for which outcomes on the new population are required.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -321,6 +335,8 @@ Leakage is any information in the inputs that would not be available at the deci
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems*, 30.
+- Kish, L. (1965). *Survey Sampling*. Wiley.
+- Lopez-Paz, D., and Oquab, M. (2017). Revisiting classifier two-sample tests. *International Conference on Learning Representations*.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *International Conference on Learning Representations*.
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems*, 30.
 - Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., Katz, R., Himmelfarb, J., Bansal, N., and Lee, S.-I. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56-67.
@@ -329,6 +345,7 @@ Leakage is any information in the inputs that would not be available at the deci
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
+- Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
 - Thomas, L. C., Edelman, D. B., and Crook, J. N. (2002). *Credit Scoring and Its Applications*. SIAM.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "credit-risk"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Two-year delinquency prediction with interpretable scorecards, gradient boosting and LLM-assisted credit decision support"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -41,6 +41,9 @@ embed = ["sentence-transformers>=2.6"]
 viz = ["matplotlib>=3.7", "seaborn>=0.12", "jupyter>=1.0"]
 report = ["matplotlib>=3.7"]
 app = ["streamlit>=1.30"]
+
+[tool.setuptools.dynamic]
+version = { attr = "credit_risk.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

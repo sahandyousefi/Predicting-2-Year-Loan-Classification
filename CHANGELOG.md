@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). A release is made by pushing a tag `vMAJOR.MINOR.PATCH`; the release workflow checks that the tag, `credit_risk.__version__` and a dated section below agree, runs the tests, builds the wheel and source distribution, and publishes this section as the release notes.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-02-14
+
+First tagged release of the package that replaces the original exploration notebook.
+
+### Added
+
+- Data: typed YAML configuration, schema validation, a loader for the Kaggle Credit Risk Benchmark Dataset and a synthetic generator with the same schema, used by all tests and CI.
+- Features: engineered ratios, Weight of Evidence binning with Information Value, and optional text embeddings of loan-purpose descriptions with an ablation study.
+- Models: penalized logistic regression, a points-scaled scorecard, histogram gradient boosting, XGBoost and LightGBM with monotonic constraints, a PyTorch MLP, a stacked ensemble, Optuna tuning with nested cross-validation, a discrete-time survival model and reject inference.
+- Validation: KS, Gini, lift and gain tables, calibration with reliability curves, DeLong tests, bootstrap intervals, out-of-time validation, conformal and Venn-Abers intervals, prior-shift recalibration and champion-challenger comparison.
+- Portfolio: PD master scale with grade-level calibration tests, Basel IRB capital, Vasicek loss simulation with VaR and expected shortfall, stress scenarios, point-in-time and through-the-cycle calibration and cut-off sensitivity.
+- Explainability and fairness: SHAP, reason codes and their stability, PDP and ICE curves, counterfactual recourse, age-band fairness analysis and mitigation with its profit cost.
+- Monitoring and serving: PSI and CSI drift, run tracking, batch scoring, a FastAPI service, a Streamlit app, a static HTML validation report and a Docker Compose stack.
+- LLM applications: a provider-agnostic client with an offline mock, versioned prompts, grounded adverse action notices with an adversarial evaluation set, policy retrieval and question answering with claim-level faithfulness, quote-grounded field extraction with bureau consistency checks, injection guardrails, a response cache and per-task budgets.
+- Engineering: ruff, mypy and Hypothesis property tests in CI on Python 3.10 and 3.12, and a tag-driven release workflow.
+
+[Unreleased]: https://github.com/sahandyousefi/Predicting-2-Year-Loan-Classification/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/sahandyousefi/Predicting-2-Year-Loan-Classification/releases/tag/v0.1.0

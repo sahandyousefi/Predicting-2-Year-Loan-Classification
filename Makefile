@@ -1,4 +1,4 @@
-.PHONY: install install-all lint typecheck format test train serve app notebooks docker-build docker-run compose-up compose-down clean
+.PHONY: install install-all lint typecheck format test train serve app notebooks docker-build docker-run compose-up compose-down dist clean
 
 CONFIG ?= configs/default.yaml
 
@@ -45,6 +45,10 @@ compose-up:
 
 compose-down:
 	docker compose down
+
+dist:
+	python -m build
+	twine check --strict dist/*
 
 clean:
 	rm -rf artifacts .pytest_cache .ruff_cache build dist *.egg-info

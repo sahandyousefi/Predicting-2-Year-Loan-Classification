@@ -25,8 +25,10 @@ This file tracks the development plan for the credit risk project. The notebook 
 │   ├── serving/                  FastAPI service, batch scoring
 │   ├── reporting/                validation figures and reports
 │   └── llm/                      LLM client, prompts, retrieval, notices
+├── scripts/                      release tooling
 ├── tests/
-├── .github/workflows/ci.yml
+├── .github/workflows/          CI and release workflows
+├── CHANGELOG.md
 ├── pyproject.toml
 ├── docker-compose.yml
 ├── Makefile
@@ -77,7 +79,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 15: Engineering quality
 
-- [ ] 15.4 Release workflow: version tags, changelog and wheel build
 
 ## Completed
 
@@ -156,3 +157,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-13: 15.1 Property-based tests with Hypothesis for metrics, binning and attribution invariants
 - [x] 2026-02-13: 15.2 Static type checking with mypy in CI
 - [x] 2026-02-14: 15.3 Docker Compose with the scoring API and the Streamlit app
+- [x] 2026-02-14: 15.4 Release workflow: version tags, changelog and wheel build

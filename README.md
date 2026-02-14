@@ -16,6 +16,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 - [LLM decision support](#llm-decision-support)
 - [Serving](#serving)
 - [Testing and CI](#testing-and-ci)
+- [Releases](#releases)
 - [Limitations](#limitations)
 - [References](#references)
 
@@ -210,7 +211,9 @@ flowchart LR
 │   ├── reporting/                  validation figures, HTML validation report
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
 │                                   consistency, guardrails, evaluation
+├── scripts/release.py              release checks and changelog notes
 ├── tests/                          unit and integration tests on synthetic data
+├── CHANGELOG.md
 ├── Dockerfile                      API and Streamlit app stages
 ├── docker-compose.yml              training job, API and app on a shared model volume
 ├── Makefile
@@ -361,6 +364,10 @@ make test
 ```
 
 Tests run on synthetic data only and cover validation, features, every model family, metrics against reference implementations (for example KS against `scipy.stats.ks_2samp` and the DeLong AUC against scikit-learn), additivity of attributions, the API, and the LLM checks with mock providers. `tests/test_properties.py` uses Hypothesis to check invariants on generated inputs rather than fixed examples: KS and Gini stay in range and are unchanged by increasing transforms of the score, gain tables account for every row, WoE bins are ordered with monotonic event rates and non-negative IV contributions, linear attributions add up to the log-odds for any input, reason codes are positive, ordered and capped, PSI is zero for identical samples, the prior shift preserves rank order and inverts exactly, IRB capital is non-negative and linear in LGD, and reweighing makes group and outcome independent whenever every cell is populated. The reason code property found that a contribution below the reporting precision could be listed as a reason with a value of zero; eligibility is now decided on the reported value. GitHub Actions runs lint and tests on Python 3.10 and 3.12, and mypy with `check_untyped_defs` over the whole package on Python 3.12. Bringing the package to a clean type check fixed, among smaller annotation issues, a retry wrapper whose signature did not match the client protocol it wraps. Tests that need optional extras are skipped when the extra is not installed.
+
+## Releases
+
+The package version is defined once, in `credit_risk.__version__`, and `pyproject.toml` reads it from there. Changes are recorded in `CHANGELOG.md` under `Unreleased` and moved to a dated version section when a release is cut. Pushing a tag `vMAJOR.MINOR.PATCH` starts `.github/workflows/release.yml`, which stops unless the tag, the package version and a dated, non-empty changelog section agree (`scripts/release.py check`), runs the test suite, builds the wheel and source distribution, validates their metadata with `twine check`, and publishes a GitHub release with the distributions attached and the changelog section as its notes. `make dist` builds and checks the same distributions locally.
 
 ## Limitations
 

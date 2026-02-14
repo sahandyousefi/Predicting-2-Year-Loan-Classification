@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Leakage and integrity audit (`credit-risk leakage-audit`): single-feature AUC screen, post-outcome column names, exact and near-duplicate rows shared by the training and test samples, and label conflicts.
+
 ## [0.1.0] - 2026-02-14
 
 First tagged release of the package that replaces the original exploration notebook.

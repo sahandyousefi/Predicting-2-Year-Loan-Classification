@@ -277,6 +277,18 @@ $$
 
 The grid view reports $t^\ast$, the break-even PD $m/(m + \mathrm{LGD})$, approval rate, bad rate, profit and regret at every combination. The tornado view moves one parameter at a time by $\pm\delta$ and reports the change in profit at $t^\ast(\theta_0)$ and after re-optimizing; the gap between the two is the value of getting that assumption right. EAD multiplies $\Pi$ and leaves $t^\ast$ unchanged, so only LGD and margin can make a cut-off wrong, while EAD changes how much a wrong cut-off costs. Because the regret is usually flat near the optimum, a cut-off that is robust to plausible LGD and margin ranges is often preferable to the point optimum at $\theta_0$.
 
+## 14. Model risk checks
+
+### 14.1 Leakage and sample integrity
+
+Leakage is any information in the inputs that would not be available at the decision date, or any dependence between the development and validation samples that the deployed model will not enjoy (Kaufman et al., 2012). Three screens run on the development split $(\mathcal{D}_{\mathrm{train}}, \mathcal{D}_{\mathrm{test}})$ produced with the training seed and test fraction.
+
+*Single-feature separation.* For each numeric input $x_j$, let $A_j$ be the ROC-AUC of $x_j$ for $y$ on the training rows where $x_j$ is observed. The screen reports $\tilde A_j = \max(A_j, 1 - A_j)$, the sign of the association and the missing rate, and flags $\tilde A_j \ge \tau$ with $\tau = 0.9$ by default. The threshold is set well above the separation of the strongest legitimate bureau attributes in retail credit and is a screening rule, not a test; a flagged input is a prompt to check when the field is recorded.
+
+*Post-outcome fields.* Column names are matched against terms for events that occur after origination (charge-off, write-off, recovery, collection, settlement, status). This catches the most common source of leakage in loan-level extracts and has no statistical content.
+
+*Shared rows.* Write $\mathrm{med}_j$ and $\mathrm{IQR}_j$ for the training median and interquartile range of input $j$, and $z_j = (x_j - \mathrm{med}_j)/\mathrm{IQR}_j$, with missing values set to the median. A test row is an exact duplicate when its input vector equals that of some training row and a near duplicate when it is not exact and $\min_{i \in \mathcal{D}_{\mathrm{train}}} \lVert z - z_i \rVert_2 \le \varepsilon$, with $\varepsilon = 0.05$. A share above 1% of either kind is a finding. Rows whose input vector also occurs with the opposite label are counted over the whole sample; they bound the accuracy any model can reach on those inputs.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -307,6 +319,7 @@ The grid view reports $t^\ast$, the break-even PD $m/(m + \mathrm{LGD})$, approv
 - Hosmer, D. W., and Lemeshow, S. (1980). Goodness of fit tests for the multiple logistic regression model. *Communications in Statistics: Theory and Methods*, 9(10), 1043-1069.
 - Kamiran, F., and Calders, T. (2012). Data preprocessing techniques for classification without discrimination. *Knowledge and Information Systems*, 33(1), 1-33.
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
+- Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems*, 30.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *International Conference on Learning Representations*.
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems*, 30.

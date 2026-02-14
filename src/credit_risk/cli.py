@@ -35,6 +35,28 @@ def _validate(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def _leakage_audit(args: argparse.Namespace) -> int:
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.schema import TARGET
+    from credit_risk.validation.leakage import audit_leakage
+
+    cfg = load_config(args.config)
+    audit = audit_leakage(
+        load_dataset(args.data or cfg.data.path),
+        TARGET,
+        test_size=cfg.data.test_size,
+        seed=cfg.data.random_state,
+        auc_threshold=args.auc_threshold,
+        tolerance=args.tolerance,
+    )
+    text = audit.to_markdown()
+    if args.output:
+        with open(args.output, "w") as fh:
+            fh.write(text)
+    print(text)
+    return 1 if args.fail_on_finding and not audit.ok else 0
+
+
 def _synthesize(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
 
@@ -738,6 +760,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("data")
     p.add_argument("--no-target", action="store_true", help="scoring file")
     p.set_defaults(func=_validate)
+
+    p = sub.add_parser("leakage-audit", help="leakage and sample overlap screens")
+    p.add_argument("--config", default=None)
+    p.add_argument("--data", default=None, help="overrides data.path")
+    p.add_argument("--auc-threshold", type=float, default=0.9)
+    p.add_argument(
+        "--tolerance", type=float, default=0.05, help="near-duplicate distance"
+    )
+    p.add_argument("--output", default=None, help="write the Markdown report")
+    p.add_argument("--fail-on-finding", action="store_true")
+    p.set_defaults(func=_leakage_audit)
 
     p = sub.add_parser("synthesize", help="write a synthetic dataset")
     p.add_argument("output")

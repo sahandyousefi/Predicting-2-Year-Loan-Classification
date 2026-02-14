@@ -184,16 +184,20 @@ def test_capital_is_non_negative_and_linear_in_lgd(p, lgd_a, lgd_b):
 
 
 @given(
-    st.lists(st.sampled_from("ABC"), min_size=4, max_size=200),
+    st.lists(st.sampled_from("ABC"), min_size=1, max_size=200),
     st.integers(0, 2**32 - 1),
 )
 def test_reweighing_makes_group_and_outcome_independent(groups, seed):
-    y = np.random.default_rng(seed).integers(0, 2, len(groups))
-    g = np.array(groups)
-    # Reweighing cannot create observations: every (group, outcome) cell must
-    # be populated for independence to be reachable.
-    cells = {(a, b) for a, b in zip(g, y)}
-    assume(len(cells) == 2 * len(set(groups)))
+    # Reweighing cannot create observations, so every (group, outcome) cell
+    # must be populated for independence to be reachable. Appending one row per
+    # cell guarantees that; filtering with assume() rejected too many draws.
+    present = sorted(set(groups))
+    g = np.array(groups + present + present)
+    y = np.r_[
+        np.random.default_rng(seed).integers(0, 2, len(groups)),
+        np.zeros(len(present), int),
+        np.ones(len(present), int),
+    ]
     w = reweighing_weights(g, y)
     assert np.all(w > 0)
     total = w.sum()

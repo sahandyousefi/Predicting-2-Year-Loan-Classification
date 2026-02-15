@@ -26,7 +26,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | --- | --- |
 | Data | Schema validation with hard errors and soft warnings, synthetic data generator with the same schema for tests |
 | Features | Ratio features, a weighted delinquency severity score, log transforms, Weight of Evidence binning with Information Value, dense embeddings of loan-purpose text (LSA or Sentence-BERT) |
-| Models | L1 logistic regression, WoE scorecard with points scaling, histogram gradient boosting, XGBoost, LightGBM, optional monotonic constraints on the boosting models, PyTorch MLP with piecewise linear encoding of numerical inputs, non-negative stacked ensemble on out-of-fold predictions, discrete-time hazard model for time to default |
+| Models | L1 logistic regression, WoE scorecard with points scaling, histogram gradient boosting, XGBoost, LightGBM, optional monotonic constraints on the boosting models, PyTorch MLP with piecewise linear encoding of numerical inputs, penalized spline GAM with shape functions and effective degrees of freedom, non-negative stacked ensemble on out-of-fold predictions, discrete-time hazard model for time to default |
 | Tuning | Optuna (TPE) with nested cross-validation to separate selection from evaluation |
 | Evaluation | ROC-AUC, Gini, KS, PR-AUC, lift and gain tables, DeLong test, Brier score, ECE, Hosmer-Lemeshow, stratified bootstrap intervals for every reported metric, out-of-time validation by application month |
 | Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, sensitivity grid and tornado analysis of the cut-off to those assumptions, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
@@ -161,6 +161,18 @@ The first reason is robust to reporting noise of the size seen in stated income,
 
 The four-fifths floor is the cheapest way to meet the four-fifths rule, but it misses it slightly on the test sample (0.790) because the floor was met exactly on the calibration sample; a margin above 0.8 is needed in practice. Reweighing keeps a single cut-off, so it applies one standard to all applicants, and meets the rule at about 9% of profit. The parity rules remove most of the disparity at 13% to 16% of profit. Reproduce with `credit-risk fairness-mitigation --n 20000`.
 
+### Spline GAM benchmark (synthetic data)
+
+16,714 generated borrowers (the size of the benchmark) with the generator's default 50% default rate, on the configured 80/20 stratified split. The GAM uses the engineered features without the log transforms, 8 knots and $\lambda = 10$. DeLong p-values are against the highest AUC. The numbers describe the generator, whose log-odds are close to additive, and should not be read as a ranking of the methods on real data.
+
+| Model | ROC-AUC | Gini | KS | Brier | ECE | DeLong p |
+| --- | --- | --- | --- | --- | --- | --- |
+| Spline GAM | 0.721 | 0.441 | 0.340 | 0.213 | 0.026 | |
+| HistGBM | 0.716 | 0.432 | 0.333 | 0.214 | 0.029 | 0.034 |
+| Scorecard | 0.715 | 0.430 | 0.335 | 0.215 | 0.024 | 0.013 |
+
+The largest terms are delinquency severity (log-odds range 4.3), age (2.2) and revolving utilization (1.7), each monotone in the expected direction without any constraint; dependents, open lines and the household ratios have non-monotone curves of small range. Reproduce with `credit-risk synthesize syn.csv --n 16714 --seed 0` followed by `credit-risk gam --data syn.csv`.
+
 ## Architecture
 
 ```mermaid
@@ -199,7 +211,7 @@ flowchart LR
 │   ├── data/                       schema, loader, synthetic generators, vintages,
 │   │                               credit cycles, performance histories, application texts
 │   ├── features/                   engineered features, WoE binning
-│   ├── models/                     pipelines, scorecard, MLP, stacking, registry, tuning,
+│   ├── models/                     pipelines, scorecard, spline GAM, MLP, stacking, registry, tuning,
 │   │                               conformal, prior shift, reject inference, survival,
 │   │                               persistence
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, cost
@@ -244,6 +256,7 @@ credit-risk compare --models logistic scorecard hist_gbm xgboost lightgbm
 credit-risk compare --models hist_gbm xgboost lightgbm --monotone
 credit-risk compare --models logistic hist_gbm mlp stacked
 credit-risk compare --models logistic hist_gbm --n-boot 1000
+credit-risk gam --models scorecard gam hist_gbm --knots 8 --lam 10
 credit-risk score applicants.csv scored.csv --model artifacts/model.joblib
 credit-risk drift reference.csv current.csv --fail-on-drift
 credit-risk collinearity --vif-threshold 10 --corr-threshold 0.8
@@ -281,6 +294,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Neural network baseline.** `models/neural.py` provides a scikit-learn compatible multilayer perceptron in PyTorch (`mlp` in the registry), trained with AdamW and early stopping on validation log loss. Numerical inputs are standardized and clipped, or encoded piecewise linearly on quantile bins (Gorishniy et al., 2022), which gives the network a step-like view of each attribute similar to tree splits. Tree ensembles usually match or beat such networks on tabular data of this size (Grinsztajn et al., 2022); the MLP is there to test that on this data. Weights are stored as arrays, so a fitted network saves and loads with the same `joblib` bundle as the other models.
 
 **Stacking.** `models/stacking.py` combines registry models (`stacked` in the registry, by default logistic, scorecard and histogram boosting). Each base model predicts every training row from a fit on the other folds, and a logistic meta-learner with non-negative weights on the base log-odds combines these out-of-fold predictions (Wolpert, 1992; Breiman, 1996). The meta-learner is fitted on the unweighted log loss, so it also recalibrates base models trained with balanced class weights. The fitted stack reports its weights and the out-of-fold AUC of every base model.
+
+**Spline GAM.** `models/gam.py` fits $\mathrm{logit}\,P(y=1 \mid x) = \beta_0 + \sum_j f_j(x_j)$, where each $f_j$ is a cubic B-spline on equally spaced knots over the 1st to 99th percentile of $x_j$, with a second-order difference penalty $\lambda \sum_j \lVert D_2 \beta_j \rVert^2$ on its coefficients (P-splines; Eilers and Marx, 1996). The penalty leaves straight lines unpenalized, so a large $\lambda$ reduces the model to a logistic regression on the clipped inputs. It is fitted by penalized iteratively reweighted least squares; the inverse penalized Hessian serves as the Bayesian covariance of the coefficients (Wood, 2017) and gives pointwise 95% bands for each curve and the effective degrees of freedom of each term. Each term is centred on the training sample, so its contribution to a score is an exact additive attribution and needs no SHAP approximation. Log transforms are left out, since a spline of the raw input already spans them. The GAM is in the registry as `gam`; `credit-risk gam` writes the shape functions and compares it with the scorecard and gradient boosting on the same split.
 
 **Monotonic constraints.** The boosting models can be fitted with expected directions per input: PD non-decreasing in utilization, debt ratio and delinquency severity, non-increasing in age and income, and free for the others. The constraint is checked after fitting as the share of ICE curves that move in the wrong direction, which must be zero. This prevents reason codes that contradict credit judgment.
 
@@ -404,6 +419,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
+- Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *NeurIPS*.
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Grinsztajn, L., Oyallon, E., and Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *NeurIPS*.
@@ -436,6 +452,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.
 - Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
+- Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.
 
 ## License
 

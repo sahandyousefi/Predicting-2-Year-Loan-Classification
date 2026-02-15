@@ -134,6 +134,37 @@ def _compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _gam(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from sklearn.model_selection import train_test_split
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.evaluation.compare import compare_models, to_markdown
+    from credit_risk.features.engineering import build_xy
+    from credit_risk.models.registry import build_model
+
+    cfg = load_config(args.config)
+    X, y = build_xy(load_dataset(args.data or cfg.data.path))
+    X_tr, X_te, y_tr, y_te = train_test_split(
+        X,
+        y,
+        test_size=cfg.data.test_size,
+        stratify=y,
+        random_state=cfg.data.random_state,
+    )
+    gam = build_model("gam", n_knots=args.knots, lam=args.lam).fit(X_tr, y_tr)
+    out = Path(args.output_dir or cfg.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    gam.shape_functions().to_csv(out / "gam_shapes.csv", index=False)
+    terms = gam.term_table().round(3)
+    print(to_markdown(terms) + "\n")
+    table = compare_models(args.models, X_tr, y_tr, X_te, y_te, cfg.cost)
+    table.to_csv(out / "gam_comparison.csv", index=False)
+    print(to_markdown(table))
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -590,6 +621,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--n-boot", type=int, default=0, help="bootstrap intervals for all metrics"
     )
     p.set_defaults(func=_compare)
+
+    p = sub.add_parser("gam", help="spline GAM shape functions and comparison")
+    p.add_argument("--config", default=None)
+    p.add_argument("--data", default=None)
+    p.add_argument("--output-dir", default=None)
+    p.add_argument("--knots", type=int, default=8)
+    p.add_argument("--lam", type=float, default=10.0, help="smoothing penalty")
+    p.add_argument("--models", nargs="+", default=["scorecard", "gam", "hist_gbm"])
+    p.set_defaults(func=_gam)
 
     p = sub.add_parser("drift", help="PSI of each input between two samples")
     p.add_argument("reference")

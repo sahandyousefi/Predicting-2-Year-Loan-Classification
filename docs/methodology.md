@@ -64,6 +64,20 @@ The defaults are $S_0 = 600$, $O_0 = 50$ and $\mathrm{pdo} = 20$. Each bin recei
 
 **Monotonic constraints.** For an input $x_j$ with expected direction $c_j \in \{-1, 0, +1\}$ the ensembles can be restricted so that $c_j\,\big(\hat p(x) - \hat p(x')\big) \ge 0$ whenever $x$ and $x'$ differ only in $x_j$ and $x_j > x_j'$. All three libraries enforce this during tree growth by rejecting splits whose child values violate the order and by bounding leaf values. The directions are set by credit judgment: PD is non-decreasing in utilization, debt ratio and delinquency severity, and non-increasing in age and income; the number of open lines, dependents and credit-to-income are left free because their effect is not one-signed. The constraints are verified after fitting by the share of ICE curves, on a quantile grid of each constrained input, that move against $c_j$. A constrained model cannot produce a reason code that contradicts the stated direction, which simplifies review and adverse action explanations at a usually small cost in AUC that the comparison report measures.
 
+**Spline GAM.** A generalized additive model (Hastie and Tibshirani, 1990) keeps the one-curve-per-input structure of the scorecard without fixing the shape of each curve in advance:
+
+$$
+\operatorname{logit} P(y = 1 \mid x) = \beta_0 + \sum_{j} f_j(x_j), \qquad f_j(x) = \sum_{k=1}^{K} \beta_{jk} \big(B_k(\tilde x) - \bar B_{jk}\big),
+$$
+
+where $\tilde x$ is $x$ clipped to the 1st and 99th training percentiles, $B_1, \dots, B_K$ are cubic B-splines on equally spaced knots spanning the clipped range ($K = 10$ for the default of 8 knots), and $\bar B_{jk}$ is the training mean of $B_k(\tilde x_j)$, which centres every term so that $\frac{1}{n}\sum_i f_j(x_{ij}) = 0$ and the terms are identified. The coefficients minimize the penalized deviance
+
+$$
+-2\ell(\beta) + \lambda \sum_j \beta_j^\top D_2^\top D_2\, \beta_j + \epsilon \lVert \beta_{-0} \rVert^2,
+$$
+
+with $D_2$ the second-order difference matrix (P-splines; Eilers and Marx, 1996) and $\epsilon = 10^{-6}$ a ridge term that removes the null direction left by centring. The difference penalty does not act on coefficient sequences that are linear in $k$, which correspond to linear functions of $\tilde x$, so $\lambda \to \infty$ recovers logistic regression on the clipped inputs and $\lambda \to 0$ an unpenalized regression spline. The fit is penalized IRLS: with $W = \operatorname{diag}(p_i(1 - p_i))$ and working response $z = \eta + W^{-1}(y - p)$, each step solves $(B^\top W B + S)\beta = B^\top W z$ for the penalty matrix $S$. At convergence $V = (B^\top W B + S)^{-1}$ is used as the Bayesian posterior covariance of $\beta$ (Wood, 2017), giving the pointwise standard error $\sqrt{b(x)^\top V_{jj}\, b(x)}$ of $f_j(x)$, and the effective degrees of freedom of term $j$ is the trace of the $j$-th diagonal block of $V B^\top W B$. An edf near 1 means the data support only a linear effect. A single $\lambda$ is shared by all terms; per-term smoothing parameters selected by REML would adapt better to inputs of different complexity and are left out to keep the estimator in a few lines of linear algebra. Log transforms are excluded from the GAM inputs, since a smooth function of $x$ already covers $\log(1 + x)$ and including both would leave the two terms only jointly identified (Section 14.3).
+
 **Neural network baseline.** `TabularMLP` is a feed-forward network in PyTorch with ReLU layers, dropout and a single logit output, trained on the unweighted log loss with AdamW (Loshchilov and Hutter, 2019) and stopped early on the log loss of a stratified 15% validation split. Numerical inputs either are standardized and clipped at five standard deviations, or use the piecewise linear encoding of Gorishniy et al. (2022): with quantile edges $b_0 < \dots < b_T$ of attribute $x$, component $t$ is $\min\{1, \max\{0, (x - b_{t-1})/(b_t - b_{t-1})\}\}$. The encoding gives the first layer a step-like basis similar to the splits of a tree and makes the network less sensitive to the heavy tails of income and debt ratio. On tabular data of this size, tree ensembles usually match or beat such networks (Grinsztajn et al., 2022); the network is included as a baseline so that the claim is tested on this data rather than assumed.
 
 **Stacked ensemble.** `StackedEnsemble` combines registry models through their out-of-fold predictions (Wolpert, 1992). With $K$ stratified folds, each base model $m$ is fitted on $K - 1$ folds and predicts the remaining one, so every training row receives a prediction $\tilde p_m(x_i)$ from a model that did not see it. The meta-learner is
@@ -335,6 +349,7 @@ The third check compares signs. A logistic regression with $C = 10^4$ is fitted 
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
+- Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *Annals of Statistics*, 29(5), 1189-1232.
 - Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
 - Goldstein, A., Kapelner, A., Bleich, J., and Pitkin, E. (2015). Peeking inside the black box: Visualizing statistical learning with plots of individual conditional expectation. *Journal of Computational and Graphical Statistics*, 24(1), 44-65.
@@ -344,6 +359,7 @@ The third check compares signs. A logistic regression with $C = 10^4$ is fitted 
 - Hand, D. J., and Henley, W. E. (1993). Can reject inference ever work? *IMA Journal of Mathematics Applied in Business and Industry*, 5(1), 45-55.
 - Hardt, M., Price, E., and Srebro, N. (2016). Equality of opportunity in supervised learning. *Advances in Neural Information Processing Systems*, 29.
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.
+- Hastie, T., and Tibshirani, R. (1990). *Generalized Additive Models*. Chapman and Hall.
 - Hosmer, D. W., and Lemeshow, S. (1980). Goodness of fit tests for the multiple logistic regression model. *Communications in Statistics: Theory and Methods*, 9(10), 1043-1069.
 - Kamiran, F., and Calders, T. (2012). Data preprocessing techniques for classification without discrimination. *Knowledge and Information Systems*, 33(1), 1-33.
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
@@ -373,4 +389,5 @@ The third check compares signs. A logistic regression with $C = 10^4$ is fitted 
 - Vovk, V., Petej, I., and Fedorova, V. (2015). Large-scale probabilistic predictors with and without guarantees of validity. *Advances in Neural Information Processing Systems*, 28.
 - Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
+- Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.
 - Zadrozny, B., and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *Proceedings of the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 694-699.

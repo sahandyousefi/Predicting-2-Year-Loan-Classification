@@ -83,7 +83,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 16: Model risk management
 
-- [ ] 16.4 Spline-based generalized additive model as an interpretable benchmark, with shape functions and a comparison against the scorecard and gradient boosting
 - [ ] 16.5 Validation checklist generated from a run, organized by conceptual soundness, outcomes analysis and ongoing monitoring, with each item linked to its evidence
 
 ## Phase 17: LLM applications IV
@@ -180,3 +179,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-14: 16.1 Leakage and integrity audit: single-feature AUC screen, exact and near-duplicate rows shared by the training and test samples, and post-outcome columns
 - [x] 2026-02-14: 16.2 Adversarial validation between development and scoring samples, with the features that drive the separation and importance weights for the shift
 - [x] 2026-02-15: 16.3 Multicollinearity diagnostics: variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk
+- [x] 2026-02-15: 16.4 Spline-based generalized additive model as an interpretable benchmark, with shape functions and a comparison against the scorecard and gradient boosting

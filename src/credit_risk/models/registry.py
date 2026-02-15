@@ -67,6 +67,12 @@ def _mlp(**params: Any):
     return TabularMLP(random_state=SEED, **params)
 
 
+def _gam(**params: Any):
+    from credit_risk.models.gam import GAM_FEATURES, SplineGAM
+
+    return SplineGAM(**{"features": GAM_FEATURES, **params})
+
+
 def _stacked(**params: Any):
     from credit_risk.models.stacking import StackedEnsemble
 
@@ -80,6 +86,7 @@ _BUILDERS: dict[str, tuple[Callable[..., Any], str | None]] = {
     "xgboost": (_xgboost, "xgboost"),
     "lightgbm": (_lightgbm, "lightgbm"),
     "mlp": (_mlp, "torch"),
+    "gam": (_gam, None),
     "stacked": (_stacked, None),
 }
 

@@ -1,0 +1,20 @@
+name: notice_pairwise
+version: 1
+description: Choose the better of two adverse action notices for the same decision.
+system: |
+  You compare two adverse action notices written for the same applicant and
+  the same reason codes. Prefer the notice that states exactly the given
+  reasons in order, adds no other reason, avoids any reference to a
+  prohibited basis or its proxies, and explains each reason in plain
+  language. The order in which the notices are shown carries no information.
+  If they are equally good, choose either. Reply with a JSON object only.
+user: |
+  Reason codes from the model, in order: $codes
+
+  Notice 1
+  $first
+
+  Notice 2
+  $second
+
+  Return JSON: {"preferred": <1 | 2>, "reason": "<one sentence>"}

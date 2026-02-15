@@ -466,6 +466,46 @@ def _notice_attacks(args: argparse.Namespace) -> int:
     return 0
 
 
+def _judge_eval(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.judge import (
+        evaluate_agreement,
+        judge_both_orders,
+        label_agreement,
+        position_bias,
+        rule_judge_responder,
+        self_preference,
+    )
+
+    if args.provider == "rules":
+        client: LLMClient = MockLLM(rule_judge_responder(), model="rules")
+    else:
+        client = get_client(args.provider)
+    agreement, detail = evaluate_agreement(client)
+    pairs = judge_both_orders(client)
+    checks = {
+        "single notices": agreement,
+        "pairs, reviewer preference": label_agreement(pairs),
+        "pairs, position bias": position_bias(pairs),
+    }
+    if args.own_author:
+        checks["pairs, self-preference"] = self_preference(pairs, args.own_author)
+    rows = [
+        {"check": check, "metric": metric, "value": round(float(value), 4)}
+        for check, values in checks.items()
+        for metric, value in values.items()
+    ]
+    print(to_markdown(pd.DataFrame(rows)))
+    if args.show_misses:
+        misses = detail.loc[detail["label"] != detail["verdict"]]
+        print()
+        print(to_markdown(misses[["id", "category", "label", "verdict"]]))
+    return 0
+
+
 def _llm_budget(args: argparse.Namespace) -> int:
     from credit_risk.llm.cache import BudgetedClient, ResponseCache, load_budgets
     from credit_risk.llm.client import LLMClient, MockLLM, UsageLog, get_client
@@ -813,6 +853,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--show-misses", action="store_true")
     p.set_defaults(func=_notice_attacks)
+
+    p = sub.add_parser("judge-eval", help="agreement and bias checks of a notice judge")
+    p.add_argument("--provider", default="rules", help="rules, mock or openai")
+    p.add_argument("--own-author", default=None, help="author sharing the judge model")
+    p.add_argument("--show-misses", action="store_true")
+    p.set_defaults(func=_judge_eval)
 
     p = sub.add_parser(
         "llm-budget", help="notice generation under a cached, budgeted client"

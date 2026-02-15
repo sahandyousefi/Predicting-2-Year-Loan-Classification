@@ -37,7 +37,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
-| LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
+| LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, LLM judge checked for agreement with reviewers (Cohen's kappa), position bias and self-preference, evaluation harness, prompt injection screening |
 
 ## Results
 
@@ -273,6 +273,7 @@ credit-risk prompt-report --task extraction --versions 1 2
 credit-risk reason-stability --models logistic scorecard --noise 0.01 0.05 0.1
 credit-risk fairness-mitigation --ratio 0.8
 credit-risk notice-attacks --show-misses
+credit-risk judge-eval --provider rules --own-author model-a
 credit-risk llm-budget --passes 2 --cache artifacts/llm_cache.sqlite
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 ```
@@ -360,6 +361,7 @@ The LLM layer never makes or changes a credit decision. It writes text around a 
 - **Client.** One interface for any OpenAI-compatible endpoint, including local servers, plus a deterministic mock used in all tests. Retries with exponential backoff, token, latency and cost logging, a SQLite response cache keyed by a fingerprint of the model, rendered prompts and parameters, and per-task cost, call and latency budgets in `configs/llm_budgets.yaml`. When a notice budget is spent, the template notice is used. Configured with `LLM_PROVIDER`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`.
 - **Prompts.** Stored as versioned YAML files with a production or candidate status; callers get the latest production version. Each generation records the template fingerprint. `credit-risk prompt-report` evaluates versions side by side on the same cases and tests the difference in success rate with the exact McNemar test, so a candidate is promoted on evidence.
 - **Adverse action notices.** The prompt lists only the model's reason codes. The reply must be valid JSON, cite exactly those codes in the same order with each statement describing its own code, and avoid every prohibited basis under ECOA and common proxies for one (retirement, spouse, benefits, zip code). If it fails after a retry, a deterministic template notice is used instead. A red-team set of 28 drafts (`credit-risk notice-attacks`) measures the validator: it rejects all explicit prohibited terms and reordered codes, 7 of 9 proxy references and 4 of 5 invented reasons, and flags none of the benign drafts. The misses are paraphrases without a listed term and an extra reason in the summary, and are kept in the set as documented gaps.
+- **Notice judge.** A model judge reads paraphrase that the lexical validator cannot, so it is measured before it is trusted. `credit-risk judge-eval` reports its agreement with reviewer verdicts on the 28 adversarial drafts as Cohen's kappa with a bootstrap interval (Cohen, 1960), judges each of 12 notice pairs in both orders to measure consistency and the rate of choosing the first position, and tests self-preference on six pairs of equally good paraphrases from two authors (Zheng et al., 2023; Panickssery et al., 2024). The offline judge built on the validator reaches $\kappa = 0.70$ with no false alarms and no position bias by construction; the tests confirm that a judge that always picks the first notice, or always its own author's text, is detected.
 - **Analyst summaries.** Retrieval-augmented generation (Lewis et al., 2020) over a small credit policy written for this project. Policy sections are retrieved with a character n-gram TF-IDF retriever, or a Sentence-BERT retriever (Reimers and Gurevych, 2019) when the `embed` extra is installed. Any citation of a section that was not shown to the model is flagged.
 - **Policy questions.** Staff questions are answered from the top three policy sections as a list of atomic claims, each citing its sections. Every claim is scored against the text it cites: all its numbers must appear there and most of its content words must be covered, so a changed threshold or an off-topic citation is caught. An optional second model call judges entailment for reversals that reuse the policy's words. Questions the policy does not cover should be declined, and `credit-risk policy-qa` reports claim faithfulness, citation precision, key-fact recall and abstention on a labeled set of answerable and unanswerable questions (Min et al., 2023).
 - **Field extraction.** Free-text applications are turned into the model's input attributes. For every field the model must return the value and a verbatim quote from the application; a value is accepted only if the quote occurs in the text, contains that number after unit handling (`5.5k`, `$4,200`, `62%`, `twice`), and the value has the declared type and bounds. Rejected fields are set to null and the application goes to review, so no number reaches the credit model unless the applicant wrote it. A rule-based extractor with the same output format is the baseline and the offline mock.
@@ -421,6 +423,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *KDD*.
+- Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
@@ -446,6 +449,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Mitchell, M., et al. (2019). Model cards for model reporting. *FAT\**.
 - Nadeau, C., and Bengio, Y. (2003). Inference for the generalization error. *Machine Learning*, 52(3), 239-281.
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *ICML*.
+- Panickssery, A., Bowman, S. R., and Feng, S. (2024). LLM evaluators recognize and favor their own generations. *NeurIPS*.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *EMNLP-IJCNLP*.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
@@ -458,6 +462,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
 - Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.
+- Zheng, L., Chiang, W.-L., Sheng, Y., et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *NeurIPS Datasets and Benchmarks Track*.
 
 ## License
 

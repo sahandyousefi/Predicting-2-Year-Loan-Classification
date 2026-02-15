@@ -12,6 +12,8 @@ NAMES = [
     "application_extraction",
     "policy_qa",
     "claim_judge",
+    "notice_judge",
+    "notice_pairwise",
 ]
 
 

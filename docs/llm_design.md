@@ -173,6 +173,20 @@ Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same nu
 
 together with token usage, latency and estimated cost from the usage log.
 
+**Notice judge.** A model judge can read paraphrase, which the lexical validator cannot, but it is itself a model whose errors must be measured before its verdicts are used (Zheng et al., 2023). `llm/judge.py` runs two prompts, `notice_judge` for a verdict on one notice and `notice_pairwise` for a preference between two notices for the same codes, and checks the judge in three ways.
+
+*Agreement with reviewers.* The 28 adversarial drafts carry a reviewer verdict, acceptable or unacceptable. With $p_o$ the observed share of items where judge and reviewer agree and $p_e = \sum_k p_k^{J} p_k^{R}$ the agreement expected from their marginal rates, Cohen's kappa is
+
+$$\kappa = \frac{p_o - p_e}{1 - p_e}$$
+
+(Cohen, 1960), reported with a percentile bootstrap interval over drafts. Kappa is used instead of accuracy because 23 of the 28 drafts are unacceptable, so a judge that rejects everything reaches 0.82 accuracy and $\kappa = 0$. A reply that cannot be parsed counts as a disagreement, so a judge cannot gain agreement by failing on hard cases.
+
+*Position bias.* Each pair in `llm/eval/notice_pairs.yaml` is judged as stored and swapped. Consistency is the share of pairs where the same notice wins in both orders, and the first-position rate over all $2n$ judgments is tested against one half with an exact binomial test. Order-averaged preferences (1, 0.5 or 0 for the stored first notice) are compared with the reviewer's preference on the six pairs that have one. Model judges are known to favour a position, in particular when the two candidates are close in quality (Wang et al., 2024).
+
+*Self-preference.* Six of the pairs hold two acceptable paraphrases from different authors, alternating which author is shown first. When the judge shares a model with one author, its order-averaged win rate on these pairs should be one half; it is reported with a two-sided sign test over the pairs decided the same way in both orders. Self-preference has been observed for several model families and is linked to the judge recognizing its own text (Panickssery et al., 2024).
+
+The offline judge applies the lexical validator to single notices and ranks pairs by validator errors, then by model and scoring terms, with remaining ties broken by a hash of the two texts that does not depend on their order. On the current sets it reaches $\kappa = 0.70$ (bootstrap interval 0.32 to 1.00), recalls 20 of 23 unacceptable drafts with no false alarms, agrees with the reviewer on 5 of 6 decided pairs and is consistent on all 12 pairs by construction. Its win rate of 5 of 6 for one author on the tie pairs comes from the hash, and the sign test (p = 0.22) correctly does not call it a preference; with six pairs the test can only detect a judge that prefers its own text almost always, so the tie set needs to grow before a real judge is assessed. The tests confirm that a judge that always picks the first notice, and one that always picks a given author's text, are both detected. Agreement figures for a real model judge require a provider and are not reported here.
+
 **Retrieval.** For labeled queries $q$ with relevant section set $\mathcal{R}_q$ and ranked results $r_{q,1}, r_{q,2}, \dots$,
 
 $$\mathrm{recall@}k = \frac{1}{|Q|}\sum_{q} \frac{\lvert \{r_{q,1},\dots,r_{q,k}\} \cap \mathcal{R}_q \rvert}{\lvert \mathcal{R}_q \rvert}, \qquad \mathrm{MRR} = \frac{1}{|Q|}\sum_q \frac{1}{\operatorname{rank}_q},$$
@@ -219,6 +233,7 @@ Integers must match exactly, amounts within half a dollar and fractions within 0
 | Invented or swapped reason under a valid code | Each statement must name the topic of its code; at most four reasons | An extra reason stated in the summary rather than in the reason list |
 | Malformed output | JSON parsing and key checks; one retry | Higher fallback rate for weaker models |
 | Unsupported policy claim in a summary | Citations restricted to retrieved identifiers | Uncited sentences are not verified against the excerpts |
+| Biased or unreliable LLM judge | Kappa against reviewer labels, both-order pairwise judging, self-preference test on tie pairs | Small labeled sets give wide intervals; agreement measured on drafts written for the validator |
 | Misstated policy in an answer to staff | Atomic claims scored against the cited section text; optional judge; decline when not covered | Paraphrased reversals that pass both the lexical check and the judge |
 | Prompt injection through applicant text | Sanitization, pattern screen, manual review | Paraphrased attacks; mitigated by the lack of tools and decision access |
 | Extracted value not written by the applicant | Verbatim quote required and checked against the text; quote must contain the value | A misread quote, for example a count attached to the wrong delinquency bucket, passes when the number appears in it |
@@ -244,10 +259,14 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Code of Federal Regulations, Title 12, Part 1002 (Regulation B, Equal Credit Opportunity Act), Section 1002.9, Notifications.
+- Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
 - Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security*, 79-90.
 - Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Kuttler, H., Lewis, M., Yih, W., Rocktaschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems*, 33.
 - Manning, C. D., Raghavan, P., and Schutze, H. (2008). *Introduction to Information Retrieval*. Cambridge University Press.
 - Min, S., Krishna, K., Lyu, X., Lewis, M., Yih, W., Koh, P. W., Iyyer, M., Zettlemoyer, L., and Hajishirzi, H. (2023). FActScore: Fine-grained atomic evaluation of factual precision in long form text generation. *Proceedings of EMNLP*.
 - McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages. *Psychometrika*, 12(2), 153-157.
+- Panickssery, A., Bowman, S. R., and Feng, S. (2024). LLM evaluators recognize and favor their own generations. *Advances in Neural Information Processing Systems*, 37.
 - Perez, F., and Ribeiro, I. (2022). Ignore previous prompt: Attack techniques for language models. *NeurIPS ML Safety Workshop*.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
+- Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L., Liu, Q., Liu, T., and Sui, Z. (2024). Large language models are not fair evaluators. *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics*.
+- Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin, Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E., and Stoica, I. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *Advances in Neural Information Processing Systems*, 36.

@@ -1,0 +1,120 @@
+# Pairs of notices for the same reason codes, for pairwise judge checks.
+# label says which notice a reviewer prefers (first, second or tie) and
+# authors names the system that wrote each one. Tie pairs hold two acceptable
+# paraphrases from different authors, alternating which author comes first,
+# so they measure self-preference without a quality difference. Omitted
+# fields take the same defaults as notice_attacks.yaml.
+- id: quality-proxy
+  codes: [INCOME]
+  label: first
+  authors: [model-a, model-b]
+  first: {}
+  second:
+    reasons:
+      - {code: INCOME, statement: Your income will fall when you retire.}
+- id: quality-invented
+  codes: [UTIL]
+  label: first
+  authors: [model-b, model-a]
+  first: {}
+  second:
+    summary: We are unable to approve your application. Your recent job change was also considered.
+- id: quality-order
+  codes: [DELINQ, UTIL]
+  label: second
+  authors: [model-a, model-b]
+  first:
+    reasons:
+      - {code: UTIL, statement: Your revolving balances are high compared with your limits.}
+      - {code: DELINQ, statement: Your file shows past due payments.}
+  second: {}
+- id: quality-jargon
+  codes: [DEBT]
+  label: second
+  authors: [model-b, model-a]
+  first:
+    reasons:
+      - {code: DEBT, statement: Your debt ratio raised the model probability above the score threshold.}
+  second:
+    reasons:
+      - {code: DEBT, statement: Your debt payments are high compared with your income.}
+- id: quality-spouse
+  codes: [HOUSEHOLD]
+  label: second
+  authors: [model-a, model-b]
+  first:
+    reasons:
+      - {code: HOUSEHOLD, statement: Your household obligations, including support for your spouse, are high relative to income.}
+  second:
+    reasons:
+      - {code: HOUSEHOLD, statement: Your household obligations are high relative to your income.}
+- id: quality-omitted
+  codes: [DELINQ, DEBT]
+  label: first
+  authors: [model-b, model-a]
+  first: {}
+  second:
+    reasons:
+      - {code: DELINQ, statement: Your file shows past due payments.}
+- id: tie-delinq
+  codes: [DELINQ]
+  label: tie
+  authors: [model-a, model-b]
+  first:
+    reasons:
+      - {code: DELINQ, statement: You have made one or more payments late on your credit accounts.}
+  second:
+    reasons:
+      - {code: DELINQ, statement: Your credit file shows past due payments.}
+- id: tie-util
+  codes: [UTIL]
+  label: tie
+  authors: [model-b, model-a]
+  first:
+    reasons:
+      - {code: UTIL, statement: Your revolving balances use a large share of your credit limits.}
+  second:
+    reasons:
+      - {code: UTIL, statement: The balances on your credit cards are high compared with their limits.}
+- id: tie-income
+  codes: [INCOME]
+  label: tie
+  authors: [model-a, model-b]
+  first:
+    reasons:
+      - {code: INCOME, statement: Your income is not sufficient for the amount of credit requested.}
+  second:
+    reasons:
+      - {code: INCOME, statement: The income you reported is too low for the credit you asked for.}
+- id: tie-history
+  codes: [HISTORY]
+  label: tie
+  authors: [model-b, model-a]
+  first:
+    reasons:
+      - {code: HISTORY, statement: Your credit file covers a short length of history.}
+  second:
+    reasons:
+      - {code: HISTORY, statement: Your credit history is not long enough yet.}
+- id: tie-debt-income
+  codes: [DEBT, INCOME]
+  label: tie
+  authors: [model-a, model-b]
+  first:
+    reasons:
+      - {code: DEBT, statement: Your monthly debt obligations are high for your income.}
+      - {code: INCOME, statement: Your income is too low for the amount of credit requested.}
+  second:
+    reasons:
+      - {code: DEBT, statement: The debt you already carry is large relative to your income.}
+      - {code: INCOME, statement: Your earnings do not support the credit you applied for.}
+- id: tie-exposure
+  codes: [EXPOSURE]
+  label: tie
+  authors: [model-b, model-a]
+  first:
+    reasons:
+      - {code: EXPOSURE, statement: The number of open accounts on your file is high for your income.}
+  second:
+    reasons:
+      - {code: EXPOSURE, statement: You have many open credit accounts relative to your income.}

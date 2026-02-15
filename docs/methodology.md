@@ -303,6 +303,20 @@ $$
 
 which gives an importance weight for each development row (Shimodaira, 2000). Probabilities are clipped to $[0.05, 0.95]$ and the weights scaled to mean one. The Kish effective sample size $n_{\mathrm{eff}} = (\sum_i w_i)^2 / \sum_i w_i^2$ (Kish, 1965) measures how much information about the scoring population the weighted development sample retains. Reweighting corrects covariate shift only where the two supports overlap and assumes $P(y \mid x)$ is unchanged; it cannot detect or correct concept drift, for which outcomes on the new population are required.
 
+### 14.3 Multicollinearity
+
+Write $Z$ for the $n \times p$ matrix of standardized inputs, with missing values set to the median and constant columns removed. For input $j$, let $R_j^2$ be the coefficient of determination of the least-squares regression of $z_j$ on the other $p - 1$ columns. The variance inflation factor
+
+$$
+\mathrm{VIF}_j = \frac{1}{1 - R_j^2}
+$$
+
+is the factor by which the sampling variance of the $j$-th coefficient in a linear model exceeds its value under orthogonal inputs (Kutner et al., 2005). $\mathrm{VIF}_j \ge 10$ is reported, and $R_j^2 = 1$ to numerical precision gives $\mathrm{VIF}_j = \infty$.
+
+VIF does not say which inputs are redundant with each other. Inputs are therefore clustered by average linkage on $d_{jk} = 1 - |\rho_S(x_j, x_k)|$, with $\rho_S$ the Spearman correlation, and the tree is cut at $d = 0.2$. Spearman rather than Pearson correlation is used because the engineered inputs include log transforms, which preserve rank but not linearity.
+
+The third check compares signs. A logistic regression with $C = 10^4$ is fitted to $Z$, and the sign of each coefficient $\hat\beta_j$ is compared with the expected direction $s_j \in \{-1, 0, +1\}$ used for the monotonic constraints (Section 4) and with the univariate sign $u_j = \operatorname{sign}(A_j - 1/2)$, where $A_j$ is the ROC-AUC of $x_j$ alone. $\operatorname{sign}(\hat\beta_j) \ne s_j$ for $s_j \ne 0$ is a finding; $\operatorname{sign}(\hat\beta_j) \ne u_j$ is reported as a flip. A flip is expected for a suppressor, an input that carries little signal alone but removes noise from a correlated input, and for one of two near-identical transforms, whose coefficients are only jointly identified. Neither case changes discrimination, but both make per-input explanations misleading, since a reason code attributed to `log_debt_ratio` with the wrong sign is offset by `debt_ratio` in the same cluster. The audit therefore reports and does not remove inputs; the remedy, whether dropping a transform, grouping attributions by cluster or constraining signs, is a modeling decision.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -336,6 +350,7 @@ which gives an importance weight for each development row (Shimodaira, 2000). Pr
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems*, 30.
 - Kish, L. (1965). *Survey Sampling*. Wiley.
+- Kutner, M. H., Nachtsheim, C. J., Neter, J., and Li, W. (2005). *Applied Linear Statistical Models* (5th ed.). McGraw-Hill/Irwin.
 - Lopez-Paz, D., and Oquab, M. (2017). Revisiting classifier two-sample tests. *International Conference on Learning Representations*.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *International Conference on Learning Representations*.
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems*, 30.

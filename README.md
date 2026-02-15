@@ -34,7 +34,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
-| Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights |
+| Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
@@ -210,7 +210,7 @@ flowchart LR
 │   │                               stress testing, PIT and TTC calibration
 │   ├── serving/                    batch scoring, FastAPI service
 │   ├── reporting/                  validation figures, HTML validation report
-│   ├── validation/                 leakage audit, adversarial validation
+│   ├── validation/                 leakage audit, adversarial validation, collinearity
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
 │                                   consistency, guardrails, evaluation
 ├── scripts/release.py              release checks and changelog notes
@@ -246,6 +246,7 @@ credit-risk compare --models logistic hist_gbm mlp stacked
 credit-risk compare --models logistic hist_gbm --n-boot 1000
 credit-risk score applicants.csv scored.csv --model artifacts/model.joblib
 credit-risk drift reference.csv current.csv --fail-on-drift
+credit-risk collinearity --vif-threshold 10 --corr-threshold 0.8
 credit-risk challenge holdout.csv --champion prod.joblib --challenger new.joblib
 credit-risk text-ablation --signals 0 0.5 1 --dims 8 16
 credit-risk oot data.csv --cutoff 2020-07 --shift 1.0
@@ -308,6 +309,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Leakage audit.** `credit-risk leakage-audit` runs three screens on the development split before any model is fitted (Kaufman et al., 2012). Each input is scored alone by its oriented ROC-AUC, $\max(A, 1 - A)$, on the rows where it is present; no single bureau attribute should approach perfect separation of two-year delinquency, so an AUC of 0.9 or more is reported as a probable target proxy. Column names are matched against terms for information recorded after the outcome (charge-off, recovery, collection, status). Test rows that are exact copies of a training row, or lie within a distance $\varepsilon$ of one after centring on the training median and scaling by the interquartile range, are counted, since they make holdout metrics optimistic; identical inputs with conflicting labels are counted as a measure of irreducible noise. The split uses the training seed and test size, so the figures describe the holdout that is actually reported. The command exits with status 1 under `--fail-on-finding`, which makes it usable as a pipeline gate.
 
 **Adversarial validation.** PSI compares one input at a time and misses shifts in the joint distribution. `credit-risk adversarial reference.csv current.csv` labels development rows 0 and scoring rows 1 and fits a shallow, regularized gradient boosting classifier by stratified cross-validation (a classifier two-sample test; Lopez-Paz and Oquab, 2017). An out-of-fold AUC whose DeLong interval excludes 0.5 and that reaches 0.55 is reported as a material shift; the floor keeps large samples from flagging differences too small to matter. The inputs behind the shift are ranked by the mean drop in fold AUC when each is permuted. The out-of-fold probabilities $p(x)$ give density-ratio weights $w(x) = \frac{p(x)}{1-p(x)} \cdot \frac{n_{\mathrm{ref}}}{n_{\mathrm{cur}}}$ for the development rows (Shimodaira, 2000), which can reweight validation metrics towards the scoring population; their Kish effective sample size shows how much of the development sample still supports conclusions about it. A low effective sample size means the scoring population has moved outside the development support and reweighting cannot substitute for new data.
+
+**Multicollinearity.** Several engineered inputs are monotone transforms or ratios of the base attributes, which leaves ranking performance unchanged but makes individual coefficients and reason codes unstable. `credit-risk collinearity` reports three diagnostics on the engineered feature set. The variance inflation factor $\mathrm{VIF}_j = 1/(1 - R_j^2)$ uses the $R^2$ of the regression of input $j$ on all other inputs; values of 10 or more ($R_j^2 \ge 0.9$) are flagged (Kutner et al., 2005), and an exact linear combination has an infinite VIF. Inputs are grouped by average-linkage clustering on the distance $1 - |\rho_S|$, with $\rho_S$ the Spearman correlation, cut at $|\rho_S| = 0.8$. Finally a near-unpenalized logistic regression on standardized inputs is compared with the expected direction of risk used for the monotonic constraints, and with the sign of each input taken alone; a coefficient whose sign differs from its univariate sign is the usual symptom of a suppressor or a redundant transform. On synthetic data the audit groups each raw attribute with its log transform and finds `log_debt_ratio` with a negative coefficient next to `debt_ratio`, so the coefficients of the linear models should be read by correlation cluster, not one input at a time. The findings are reported rather than acted on, since a high VIF affects interpretation and reason codes, not discrimination.
 
 **Out-of-time validation.** `credit-risk oot` fits the model on application months before a cut-off, keeps a random in-time holdout, and reports AUC with DeLong confidence intervals, Gini, KS and Brier score on the holdout and on all later months, together with the default rate, mean PD and AUC per month and the PSI of the score between development and out-of-time samples. Since the benchmark has no dates, `data/vintage.py` assigns synthetic months: at random when the drift parameter is zero, which makes the out-of-time sample exchangeable with the holdout, or ordered by a noisy rank of revolving utilization when it is positive, which imitates gradual population drift.
 
@@ -412,6 +415,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *NeurIPS*.
 - Kish, L. (1965). *Survey Sampling*. Wiley.
+- Kutner, M. H., Nachtsheim, C. J., Neter, J., and Li, W. (2005). *Applied Linear Statistical Models* (5th ed.). McGraw-Hill/Irwin.
 - Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS*.
 - Lopez-Paz, D., and Oquab, M. (2017). Revisiting classifier two-sample tests. *International Conference on Learning Representations*.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *ICLR*.

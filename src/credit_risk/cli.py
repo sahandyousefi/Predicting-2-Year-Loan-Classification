@@ -57,6 +57,24 @@ def _leakage_audit(args: argparse.Namespace) -> int:
     return 1 if args.fail_on_finding and not audit.ok else 0
 
 
+def _collinearity(args: argparse.Namespace) -> int:
+    from credit_risk.data.io import load_dataset
+    from credit_risk.features.engineering import build_xy
+    from credit_risk.validation.collinearity import audit_collinearity
+
+    cfg = load_config(args.config)
+    X, y = build_xy(load_dataset(args.data or cfg.data.path))
+    audit = audit_collinearity(
+        X, y, vif_threshold=args.vif_threshold, corr_threshold=args.corr_threshold
+    )
+    text = audit.to_markdown()
+    if args.output:
+        with open(args.output, "w") as fh:
+            fh.write(text)
+    print(text)
+    return 1 if args.fail_on_finding and not audit.ok else 0
+
+
 def _synthesize(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
 
@@ -808,6 +826,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", default=None, help="write the Markdown report")
     p.add_argument("--fail-on-finding", action="store_true")
     p.set_defaults(func=_leakage_audit)
+
+    p = sub.add_parser("collinearity", help="VIF, correlation clusters and signs")
+    p.add_argument("--config", default=None)
+    p.add_argument("--data", default=None, help="overrides data.path")
+    p.add_argument("--vif-threshold", type=float, default=10.0)
+    p.add_argument("--corr-threshold", type=float, default=0.8)
+    p.add_argument("--output", default=None, help="write the Markdown report")
+    p.add_argument("--fail-on-finding", action="store_true")
+    p.set_defaults(func=_collinearity)
 
     p = sub.add_parser("synthesize", help="write a synthetic dataset")
     p.add_argument("output")

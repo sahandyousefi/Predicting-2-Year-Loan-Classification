@@ -506,6 +506,58 @@ def _judge_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _commentary(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.schema import FEATURES, TARGET
+    from credit_risk.features.engineering import add_engineered_features
+    from credit_risk.llm.client import get_client
+    from credit_risk.llm.commentary import (
+        draft_commentary,
+        monitoring_tables,
+        performance_table,
+    )
+    from credit_risk.models.persistence import load_bundle
+    from credit_risk.monitoring.drift import drift_report, psi
+
+    ref = load_dataset(args.reference, require_target=False)
+    cur = load_dataset(args.current, require_target=False)
+    drift = drift_report(ref, cur, FEATURES)
+    performance = None
+    if args.model:
+        bundle = load_bundle(args.model)
+
+        def score(frame: pd.DataFrame):
+            X = add_engineered_features(frame)[bundle.features]
+            return bundle.model.predict_proba(X)[:, 1]
+
+        p_ref, p_cur = score(ref), score(cur)
+        row = {
+            "feature": "score",
+            "psi": round(psi(p_ref, p_cur), 4),
+            "reference_mean": float(p_ref.mean()),
+            "current_mean": float(p_cur.mean()),
+        }
+        drift = pd.concat([drift, pd.DataFrame([row])], ignore_index=True)
+        performance = performance_table(
+            ref.get(TARGET),
+            p_ref,
+            cur.get(TARGET),
+            p_cur,
+        )
+    tables, alerts = monitoring_tables(drift, performance)
+    client = None if args.provider == "rules" else get_client(args.provider)
+    result = draft_commentary(tables, alerts, client)
+    for sentence in result.sentences:
+        print(f"{sentence['text']}  [{', '.join(sentence['sources'])}]")
+    status = "template" if result.fallback_used or client is None else "model draft"
+    print(f"\n{status}, verified; alerts: {', '.join(alerts) or 'none'}")
+    for error in result.errors:
+        print(f"rejected draft: {error}")
+    return 0
+
+
 def _llm_budget(args: argparse.Namespace) -> int:
     from credit_risk.llm.cache import BudgetedClient, ResponseCache, load_budgets
     from credit_risk.llm.client import LLMClient, MockLLM, UsageLog, get_client
@@ -859,6 +911,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--own-author", default=None, help="author sharing the judge model")
     p.add_argument("--show-misses", action="store_true")
     p.set_defaults(func=_judge_eval)
+
+    p = sub.add_parser("commentary", help="verified monitoring commentary")
+    p.add_argument("reference")
+    p.add_argument("current")
+    p.add_argument("--model", default=None, help="adds score PSI and performance")
+    p.add_argument("--provider", default="rules", help="rules, mock or openai")
+    p.set_defaults(func=_commentary)
 
     p = sub.add_parser(
         "llm-budget", help="notice generation under a cached, budgeted client"

@@ -58,6 +58,15 @@ flowchart TB
         CC -->|consistent| X
         CC -->|material difference| MR
     end
+
+    subgraph Monitoring["Monitoring commentary"]
+        D[(Drift and performance tables)] --> MP[Prompt monitoring_commentary v1]
+        MP --> C4[LLM client]
+        C4 --> V4{Cited cells exist, every number equals a cited cell, alerts covered}
+        D --> T4[Template commentary]
+        V4 -->|pass| M1[Commentary]
+        V4 -->|fail after retry| T4
+    end
 ```
 
 Every arrow into the LLM client carries only content the system produced or screened. Raw attribute values are not placed in the notice prompt; the model sees reason codes and their fixed descriptions.
@@ -156,6 +165,12 @@ An accepted extraction shows that the applicant wrote a value, not that it is tr
 
 The bureau is the system of record. The reconciled model inputs take the bureau value when one exists and the stated value only to fill a gap, so a misstatement or an extraction error cannot change the PD of an applicant with a complete bureau file. The same comparison catches the residual risk of Section 3.8, a correct number attached to the wrong field, when the field it lands in is on file.
 
+### 3.10 Monitoring commentary
+
+Monitoring reports are read for their commentary, and a commentary that misstates a PSI or an AUC is worse than none. `llm.commentary` gives the model the drift table (PSI, reference and current mean per input and for the score), a summary table with the number of inputs above each PSI threshold, and a performance table (mean PD, default rate and ROC-AUC for the reference and current samples, NaN where outcomes are not yet known). Every numeric cell is shown with an identifier `<table>.<row>.<column>`, and the reply must be a list of sentences, each with the identifiers of the cells it uses.
+
+A draft is published only if three checks pass. Every cited identifier exists. Every number written in a sentence equals one of the cells that sentence cites, up to the rounding implied by the digits written: a number written with $d$ decimals, $\hat v$, matches a cell $v$ when $|\hat v - v| \le \frac{1}{2} 10^{-d}$, and a percentage matches when $|\hat v - 100v| \le \frac{1}{2}10^{-d}$. Digits inside identifiers such as `late_30_59` are not read as numbers. Finally, every input with a PSI of 0.25 or more is named. The prompt forbids derived numbers, and the check enforces it: a difference or a ratio does not equal any cited cell and is rejected, as is a correct number attributed to the wrong cell. After a failed retry the template commentary is used. It is built from the same cells and checked by the same function, so a defect in the template raises an error instead of reaching a report. The check verifies numbers and coverage, not the qualitative wording; a sentence that calls a significant shift minor would pass, which is why the template and the prompt restrict commentary to stating values and leave interpretation to the reviewer.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.
@@ -234,6 +249,7 @@ Integers must match exactly, amounts within half a dollar and fractions within 0
 | Malformed output | JSON parsing and key checks; one retry | Higher fallback rate for weaker models |
 | Unsupported policy claim in a summary | Citations restricted to retrieved identifiers | Uncited sentences are not verified against the excerpts |
 | Biased or unreliable LLM judge | Kappa against reviewer labels, both-order pairwise judging, self-preference test on tie pairs | Small labeled sets give wide intervals; agreement measured on drafts written for the validator |
+| Wrong or derived number in monitoring commentary | Every number must equal a cited table cell up to the rounding written; all alerts must be named; template fallback | Qualitative wording, such as calling a large shift minor, is not checked |
 | Misstated policy in an answer to staff | Atomic claims scored against the cited section text; optional judge; decline when not covered | Paraphrased reversals that pass both the lexical check and the judge |
 | Prompt injection through applicant text | Sanitization, pattern screen, manual review | Paraphrased attacks; mitigated by the lack of tools and decision access |
 | Extracted value not written by the applicant | Verbatim quote required and checked against the text; quote must contain the value | A misread quote, for example a count attached to the wrong delinquency bucket, passes when the number appears in it |

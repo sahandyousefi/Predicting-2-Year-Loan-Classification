@@ -14,6 +14,7 @@ NAMES = [
     "claim_judge",
     "notice_judge",
     "notice_pairwise",
+    "monitoring_commentary",
 ]
 
 

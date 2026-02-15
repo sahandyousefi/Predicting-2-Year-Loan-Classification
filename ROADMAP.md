@@ -86,7 +86,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 17: LLM applications IV
 
-- [ ] 17.2 Monitoring commentary drafted from drift and performance tables, with every number in the text checked against its source table
 - [ ] 17.3 JSON schema validation with a bounded repair loop for structured outputs, and repair statistics per task and provider
 
 ## Phase 18: Operations
@@ -180,3 +179,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-15: 16.4 Spline-based generalized additive model as an interpretable benchmark, with shape functions and a comparison against the scorecard and gradient boosting
 - [x] 2026-02-15: 16.5 Validation checklist generated from a run, organized by conceptual soundness, outcomes analysis and ongoing monitoring, with each item linked to its evidence
 - [x] 2026-02-15: 17.1 LLM judge for notice quality, with agreement against a labeled set (Cohen's kappa), position-bias and self-preference checks
+- [x] 2026-02-15: 17.2 Monitoring commentary drafted from drift and performance tables, with every number in the text checked against its source table

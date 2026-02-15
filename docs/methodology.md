@@ -331,6 +331,26 @@ VIF does not say which inputs are redundant with each other. Inputs are therefor
 
 The third check compares signs. A logistic regression with $C = 10^4$ is fitted to $Z$, and the sign of each coefficient $\hat\beta_j$ is compared with the expected direction $s_j \in \{-1, 0, +1\}$ used for the monotonic constraints (Section 4) and with the univariate sign $u_j = \operatorname{sign}(A_j - 1/2)$, where $A_j$ is the ROC-AUC of $x_j$ alone. $\operatorname{sign}(\hat\beta_j) \ne s_j$ for $s_j \ne 0$ is a finding; $\operatorname{sign}(\hat\beta_j) \ne u_j$ is reported as a flip. A flip is expected for a suppressor, an input that carries little signal alone but removes noise from a correlated input, and for one of two near-identical transforms, whose coefficients are only jointly identified. Neither case changes discrimination, but both make per-input explanations misleading, since a reason code attributed to `log_debt_ratio` with the wrong sign is offset by `debt_ratio` in the same cluster. The audit therefore reports and does not remove inputs; the remedy, whether dropping a transform, grouping attributions by cluster or constraining signs, is a modeling decision.
 
+### 14.4 Validation checklist
+
+Supervisory guidance divides model validation into the evaluation of conceptual soundness, outcomes analysis and ongoing monitoring (Board of Governors of the Federal Reserve System, 2011). `validation/checklist.py` builds one checklist per training run from the saved bundle, the development sample, the holdout written at training and, when available, a recent sample of applications without outcomes. Every item maps a computed statistic to a status through a fixed threshold and stores the statistic's table, so the checklist is reproducible and each status can be traced.
+
+| Element | Item | Statistic | Status rule (defaults) |
+|---|---|---|---|
+| Conceptual soundness | CS-1 | Schema errors and warnings | fail on any error, warn on any warning |
+| | CS-2 | Leakage audit (Section 14.1) | fail on any finding |
+| | CS-3 | VIF, clusters and signs (Section 14.3) | warn on any finding |
+| | CS-4 | Largest step of the partial dependence of PD against the expected direction $s_j$ | warn above 0.005 |
+| Outcomes analysis | OA-1 | Holdout AUC with 95% DeLong interval | pass if the lower bound $\ge 0.65$, warn if only the estimate is, else fail |
+| | OA-2 | Cross-validated AUC minus holdout AUC | warn above 0.03 |
+| | OA-3 | Hosmer-Lemeshow p-value and ECE | warn if $p < 0.05$ or ECE $> 0.05$ |
+| | OA-4 | One-sided binomial test per rating grade (Section 13.1) | warn on any rejection at 5% |
+| Ongoing monitoring | OM-1 | PSI of the score, development against current | warn at 0.1, fail at 0.25 |
+| | OM-2 | Largest input PSI | warn at 0.1, fail at 0.25 |
+| | OM-3 | Data hash and commit in the run fingerprint | warn on a mismatch or missing commit |
+
+CS-4 evaluates the model, not the data: inputs are moved one at a time on a quantile grid and the engineered features are rebuilt from the moved raw input, so the partial dependence shows the net effect of all terms derived from it. An unconstrained model can follow the expected direction on average and still contain a step against it, which is the case CS-4 is designed to surface; for the linear models it is the observable consequence of the sign problems that CS-3 detects. When no scoring sample is given, OM-1 and OM-2 compare development with the holdout, which only confirms that the split was random. The thresholds are conventions, and a validator may set others; the checklist records the values, so changing a threshold changes a status without hiding the statistic.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -340,6 +360,7 @@ The third check compares signs. A logistic regression with $C = 10^4$ is fitted 
 - Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
 - Basel Committee on Banking Supervision (2006). *International Convergence of Capital Measurement and Capital Standards: A Revised Framework*. Bank for International Settlements.
 - Bellotti, T., and Crook, J. (2009). Credit scoring with macroeconomic variables using survival analysis. *Journal of the Operational Research Society*, 60(12), 1699-1707.
+- Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
 - Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review*, 78(1), 1-3.
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.

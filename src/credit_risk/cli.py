@@ -595,6 +595,37 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _checklist(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.models.persistence import load_bundle
+    from credit_risk.validation.checklist import ChecklistThresholds, build_checklist
+
+    cfg = load_config(args.config)
+    model = Path(args.model)
+    holdout = Path(args.holdout) if args.holdout else model.with_name("holdout.csv")
+    metrics = model.with_name("metrics.json")
+    checklist = build_checklist(
+        load_bundle(model),
+        load_dataset(args.data or cfg.data.path),
+        load_dataset(holdout),
+        scoring=load_dataset(args.scoring, require_target=False)
+        if args.scoring
+        else None,
+        run_info=json.loads(metrics.read_text()) if metrics.exists() else None,
+        thresholds=ChecklistThresholds(
+            min_auc=args.min_auc,
+            test_size=cfg.data.test_size,
+            seed=cfg.data.random_state,
+        ),
+    )
+    path = checklist.write(args.output_dir)
+    print(checklist.to_markdown())
+    print(f"wrote {path}")
+    return 1 if args.fail_on_fail and checklist.status == "fail" else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="credit-risk")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -850,6 +881,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--note", default=None, help="text shown under the title")
     p.add_argument("--output", default="artifacts/validation_report.html")
     p.set_defaults(func=_report)
+
+    p = sub.add_parser("checklist", help="validation checklist from a saved run")
+    p.add_argument("--model", default="artifacts/model.joblib")
+    p.add_argument("--config", default=None)
+    p.add_argument("--data", default=None, help="development data, overrides config")
+    p.add_argument("--holdout", default=None, help="defaults to holdout.csv by model")
+    p.add_argument("--scoring", default=None, help="recent applications, no target")
+    p.add_argument("--min-auc", type=float, default=0.65)
+    p.add_argument("--output-dir", default="artifacts/checklist")
+    p.add_argument("--fail-on-fail", action="store_true")
+    p.set_defaults(func=_checklist)
 
     p = sub.add_parser("validate", help="check a CSV against the schema")
     p.add_argument("data")

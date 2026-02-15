@@ -34,7 +34,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
-| Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk |
+| Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence |
 | Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, evaluation harness, prompt injection screening |
@@ -222,7 +222,8 @@ flowchart LR
 │   │                               stress testing, PIT and TTC calibration
 │   ├── serving/                    batch scoring, FastAPI service
 │   ├── reporting/                  validation figures, HTML validation report
-│   ├── validation/                 leakage audit, adversarial validation, collinearity
+│   ├── validation/                 leakage audit, adversarial validation, collinearity,
+│   │                               validation checklist
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
 │                                   consistency, guardrails, evaluation
 ├── scripts/release.py              release checks and changelog notes
@@ -252,6 +253,7 @@ Download the dataset as described in `data/README.md`, then:
 credit-risk validate "data/Credit Risk Benchmark Dataset.csv"
 credit-risk train --config configs/default.yaml
 credit-risk report --model artifacts/model.joblib --data artifacts/holdout.csv
+credit-risk checklist --model artifacts/model.joblib --scoring applicants.csv
 credit-risk compare --models logistic scorecard hist_gbm xgboost lightgbm
 credit-risk compare --models hist_gbm xgboost lightgbm --monotone
 credit-risk compare --models logistic hist_gbm mlp stacked
@@ -330,6 +332,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Out-of-time validation.** `credit-risk oot` fits the model on application months before a cut-off, keeps a random in-time holdout, and reports AUC with DeLong confidence intervals, Gini, KS and Brier score on the holdout and on all later months, together with the default rate, mean PD and AUC per month and the PSI of the score between development and out-of-time samples. Since the benchmark has no dates, `data/vintage.py` assigns synthetic months: at random when the drift parameter is zero, which makes the out-of-time sample exchangeable with the holdout, or ordered by a noisy rank of revolving utilization when it is positive, which imitates gradual population drift.
 
 **Validation report.** `credit-risk train` saves the raw held-out rows as `holdout.csv` next to the model bundle, and `credit-risk report` turns the bundle and that sample into one HTML file with embedded figures. It covers the run fingerprint and cross-validated AUC, discrimination metrics with bootstrap intervals, calibration including a calibration-in-the-large test, outcomes at the stored cut-off against the break-even PD and the empirical profit optimum, approval rates by age band with four-fifths flags, and the PSI of every input and of the score against the training background sample. Any labeled out-of-sample file, such as a later vintage, can replace the holdout.
+
+**Validation checklist.** `credit-risk checklist` turns a saved run into the checklist a model validator works through, organized by the three elements of validation in the supervisory guidance on model risk management (Board of Governors of the Federal Reserve System, 2011). Conceptual soundness covers schema checks, the leakage audit, multicollinearity and whether the partial dependence of each input with an expected direction moves the right way. Outcomes analysis covers the holdout AUC with its DeLong interval, the gap to the cross-validated AUC, Hosmer-Lemeshow and ECE calibration, and one-sided binomial tests by rating grade. Ongoing monitoring covers the PSI of the score and of every input against a recent scoring sample, and whether the development data still match the hash recorded at training. Each item is computed, not asserted: it receives `pass`, `warn`, `fail` or `not run` against thresholds in `ChecklistThresholds`, and links to the table or report it was judged on, all written to one directory with `checklist.md` and `checklist.json`. A `warn` calls for a reviewer's judgment and only a breached threshold is a `fail`, which `--fail-on-fail` turns into a non-zero exit code.
 
 **Champion-challenger.** A candidate model replaces the production model only after a paired comparison on the same labeled out-of-sample applicants, each model at its own cut-off. Promotion requires three conditions: the DeLong lower confidence bound of $\mathrm{AUC}_{1}-\mathrm{AUC}_{0}$ above $-\delta_{\mathrm{AUC}}$ (non-inferiority), the paired bootstrap upper bound of the Brier score difference below $\delta_{B}$, and the bootstrap lower bound of the profit difference per applicant above zero. The swap-set table reports the bad rate of applicants the challenger would newly approve (swap-in) and newly decline (swap-out), which is how a policy change is usually explained to credit committees.
 
@@ -414,6 +418,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
 - Basel Committee on Banking Supervision (2006). *International Convergence of Capital Measurement and Capital Standards: A Revised Framework*. Bank for International Settlements.
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
+- Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *KDD*.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.

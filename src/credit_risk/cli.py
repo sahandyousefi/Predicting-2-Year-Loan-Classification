@@ -659,6 +659,46 @@ def _prompt_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _repair_stats(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.judge import rule_judge_responder
+    from credit_risk.llm.prompt_report import echo_notice_responder
+    from credit_risk.llm.structured import (
+        FaultInjectingLLM,
+        judge_requests,
+        notice_requests,
+        repair_study,
+    )
+
+    if args.provider == "rules":
+        base: dict[str, LLMClient] = {
+            "adverse_action": MockLLM(echo_notice_responder, model="offline"),
+            "notice_judge": MockLLM(rule_judge_responder(), model="offline"),
+        }
+    else:
+        shared = get_client(args.provider)
+        base = {"adverse_action": shared, "notice_judge": shared}
+    clients: dict[str, LLMClient] = {
+        task: FaultInjectingLLM(client, args.fault_rate, seed=args.seed + i)
+        if args.fault_rate > 0
+        else client
+        for i, (task, client) in enumerate(base.items())
+    }
+    requests = {
+        "adverse_action": notice_requests() * args.repeat,
+        "notice_judge": judge_requests() * args.repeat,
+    }
+    stats = repair_study(clients, requests, args.max_repairs)
+    table = stats.table()
+    if args.output:
+        table.to_csv(args.output, index=False)
+    print(to_markdown(table.round(3)))
+    print()
+    print(to_markdown(stats.error_kinds()))
+    return 0
+
+
 def _report(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -972,6 +1012,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--output", default=None)
     p.set_defaults(func=_prompt_report)
+
+    p = sub.add_parser(
+        "repair-stats", help="schema validation and repair rates of LLM outputs"
+    )
+    p.add_argument("--provider", default="rules")
+    p.add_argument("--max-repairs", type=int, default=2)
+    p.add_argument(
+        "--fault-rate", type=float, default=0.0, help="simulated faults per call"
+    )
+    p.add_argument("--repeat", type=int, default=1, help="repeat the case sets")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None, help="CSV for the statistics table")
+    p.set_defaults(func=_repair_stats)
 
     p = sub.add_parser("report", help="HTML validation report for a saved model")
     p.add_argument("--model", default="artifacts/model.joblib")

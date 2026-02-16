@@ -8,6 +8,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - Leakage and integrity audit (`credit-risk leakage-audit`): single-feature AUC screen, post-outcome column names, exact and near-duplicate rows shared by the training and test samples, and label conflicts.
 - Adversarial validation (`credit-risk adversarial`): a cross-validated domain classifier with a DeLong interval, permutation drivers of the shift, density-ratio weights for the development sample and their effective sample size.
+- Schema validation of structured LLM outputs with salvage of wrapped objects, a bounded repair loop and repair statistics by task and provider (`credit-risk repair-stats`).
 
 ### Fixed
 

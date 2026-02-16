@@ -1,0 +1,21 @@
+name: json_repair
+version: 1
+description: Ask for a corrected JSON object after a reply failed schema validation.
+system: |
+  Unused. The repair message is sent with the system message of the original
+  task, so the task instructions stay in force.
+user: |
+  Original request:
+  $request
+
+  Your previous reply could not be used. It is shown indented below.
+  $reply
+
+  Problems found:
+  $errors
+
+  Required JSON Schema: $schema
+
+  Reply again with one JSON object only. It must satisfy the schema and
+  answer the original request. Do not add keys, comments or text outside
+  the object.

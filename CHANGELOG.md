@@ -9,6 +9,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Leakage and integrity audit (`credit-risk leakage-audit`): single-feature AUC screen, post-outcome column names, exact and near-duplicate rows shared by the training and test samples, and label conflicts.
 - Adversarial validation (`credit-risk adversarial`): a cross-validated domain classifier with a DeLong interval, permutation drivers of the shift, density-ratio weights for the development sample and their effective sample size.
 - Schema validation of structured LLM outputs with salvage of wrapped objects, a bounded repair loop and repair statistics by task and provider (`credit-risk repair-stats`).
+- Latency and throughput benchmark of the scoring API, the batch scorer and each scoring stage (`credit-risk benchmark`).
+
+### Changed
+
+- Batch scoring of 10,000 rows is about 20 times faster: reason codes are selected for all rows with one stable sort instead of a per-row loop. Equal contributions are now ordered by reason code.
 
 ### Fixed
 

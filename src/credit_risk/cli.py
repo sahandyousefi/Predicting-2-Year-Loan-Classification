@@ -699,6 +699,39 @@ def _repair_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def _benchmark(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.models.persistence import load_bundle
+    from credit_risk.serving.app_logic import demo_bundle
+    from credit_risk.serving.benchmark import (
+        benchmark_api,
+        benchmark_batch,
+        profile_stages,
+    )
+
+    bundle = load_bundle(args.model) if args.model else demo_bundle()
+    api = benchmark_api(
+        bundle if args.url is None else None,
+        n_requests=args.requests,
+        batch_sizes=args.batch_sizes,
+        url=args.url,
+        concurrency=args.concurrency,
+    )
+    batch = benchmark_batch(bundle, args.rows, repeats=args.repeats)
+    stages = profile_stages(bundle, n=max(args.rows), repeats=args.repeats)
+    tables = {"api": api, "batch": batch, "stages": stages}
+    for name, table in tables.items():
+        print(f"\n{name}\n")
+        print(to_markdown(table.round(3)))
+        if args.output_dir:
+            out = Path(args.output_dir)
+            out.mkdir(parents=True, exist_ok=True)
+            table.to_csv(out / f"benchmark_{name}.csv", index=False)
+    return 0
+
+
 def _report(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -1025,6 +1058,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None, help="CSV for the statistics table")
     p.set_defaults(func=_repair_stats)
+
+    p = sub.add_parser("benchmark", help="latency and throughput of scoring")
+    p.add_argument("--model", default=None, help="bundle; a synthetic demo if absent")
+    p.add_argument("--url", default=None, help="running API instead of in process")
+    p.add_argument("--requests", type=int, default=200)
+    p.add_argument("--concurrency", type=int, default=1, help="only with --url")
+    p.add_argument("--batch-sizes", type=int, nargs="+", default=[10, 100])
+    p.add_argument("--rows", type=int, nargs="+", default=[100, 1000, 10000])
+    p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_benchmark)
 
     p = sub.add_parser("report", help="HTML validation report for a saved model")
     p.add_argument("--model", default="artifacts/model.joblib")

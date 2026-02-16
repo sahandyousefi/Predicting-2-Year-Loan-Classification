@@ -41,3 +41,22 @@ def test_high_risk_applicant_cites_delinquency(credit_df):
     risky["late_severity"] = X["late_severity"].max()
     codes = [r.code for r in reason_codes(explain(model, risky, X))[0]]
     assert codes[0] == "DELINQ"
+
+
+def test_ties_are_ordered_by_code_and_row_results_match_single_rows():
+    values = pd.DataFrame(
+        {
+            "rev_util": [0.3, 0.1],
+            "monthly_inc": [0.3, 0.2],
+            "dependents": [0.3, -0.1],
+            "age": [0.1, 0.4],
+        }
+    )
+    attr = Attribution(values, 0.0)
+    both = reason_codes(attr, max_reasons=2)
+    assert [r.code for r in both[0]] == ["HOUSEHOLD", "INCOME"]
+    assert [r.code for r in both[1]] == ["HISTORY", "INCOME"]
+    for i in range(2):
+        single = reason_codes(Attribution(values.iloc[[i]], 0.0), max_reasons=2)
+        assert single[0] == both[i]
+    assert all(isinstance(r.contribution, float) for rs in both for r in rs)

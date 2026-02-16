@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
+import numpy as np
 import pandas as pd
 
 from credit_risk.explain.shap_explain import Attribution
@@ -63,16 +64,24 @@ def reason_codes(
     applicant are eligible, which matches the purpose of an adverse action
     notice (Regulation B requires up to four principal reasons). Eligibility
     is decided on the reported, rounded contribution, so a reason is never
-    listed with a contribution of zero.
+    listed with a contribution of zero. Equal reported contributions are
+    ordered by reason code.
     """
     grouped = group_attributions(attr).round(4)
+    codes = grouped.columns.to_numpy()
+    values = grouped.to_numpy(dtype=float)
+    # Stable sort of all rows at once; a per-row pandas loop dominated batch
+    # scoring time. Ties keep column order.
+    order = np.argsort(-values, axis=1, kind="stable")[:, :max_reasons]
     out = []
-    for _, row in grouped.iterrows():
-        positive = row[row > min_contribution].sort_values(ascending=False)
+    for row, idx in zip(values, order):
         out.append(
             [
-                ReasonCode(code, REASON_TEXT.get(code, code), float(v))
-                for code, v in positive.head(max_reasons).items()
+                ReasonCode(
+                    str(codes[j]), REASON_TEXT.get(codes[j], codes[j]), float(row[j])
+                )
+                for j in idx
+                if row[j] > min_contribution
             ]
         )
     return out

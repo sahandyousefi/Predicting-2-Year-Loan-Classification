@@ -9,6 +9,7 @@ This file tracks the development plan for the credit risk project. The notebook 
 ├── app/streamlit_app.py          single-applicant scoring app
 ├── configs/default.yaml          model, split and cost parameters
 ├── configs/llm_budgets.yaml      budgets per LLM task
+├── configs/monitoring.yaml       alert limits of the monitoring job
 ├── data/README.md                dataset source and download steps
 ├── docs/                         methodology, LLM design, model card
 ├── notebooks/                    exploration and validation figure notebooks
@@ -90,6 +91,28 @@ This file tracks the development plan for the credit risk project. The notebook 
 ## Phase 18: Operations
 
 
+## Phase 19: Expected credit loss and risk parameters
+
+- [ ] 19.1 Lifetime PD term structure from the discrete-time survival model, with 12-month and lifetime PD per applicant
+- [ ] 19.2 IFRS 9 style staging with a significant increase in credit risk rule on synthetic origination and reporting PDs, and 12-month against lifetime expected credit loss
+- [ ] 19.3 Two-stage LGD model on synthetic recoveries: cure probability and loss given no cure, with downturn LGD under the systematic factor
+- [ ] 19.4 Long-run average default rate and a margin of conservatism for the PD calibration, with the effect on IRB capital
+- [ ] 19.5 Comparison of Platt, isotonic and beta calibration with cross-validated selection and the effect on the cut-off
+
+## Phase 20: LLM applications V
+
+- [ ] 20.1 Hybrid policy retrieval: BM25 and dense scores combined by reciprocal rank fusion, evaluated with recall@k and MRR against the current retriever
+- [ ] 20.2 PII redaction of applicant text before any prompt, with recall and precision on synthetic applications containing names, addresses and account numbers
+- [ ] 20.3 Selective extraction: per-field confidence from agreement across prompt versions, coverage against accuracy curves and an abstention threshold
+- [ ] 20.4 Read-only analyst assistant with an allowlist of tools (score, explain, policy lookup), an audit log of every call and scripted evaluation tasks
+- [ ] 20.5 Mutation-based injection set (paraphrase, encoding, delimiter and language changes) to measure guardrail detection beyond the fixed examples
+
+## Phase 21: Engineering II
+
+- [ ] 21.1 Local model registry with stages (staging, production, archived) keyed by bundle hash, used by the API and the monitoring job
+- [ ] 21.2 Signed bundle manifests with an HMAC key from the environment, closing the replacement gap of hash-only checks
+- [ ] 21.3 Reproducibility check: retraining on the same data, configuration and seed gives the same predictions and coefficients within tolerance
+- [ ] 21.4 Versioned API request schema with backward-compatibility tests against stored example payloads
 
 ## Completed
 

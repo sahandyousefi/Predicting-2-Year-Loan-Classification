@@ -754,6 +754,32 @@ def _verify_bundle(args: argparse.Namespace) -> int:
     return 0
 
 
+def _monitor(args: argparse.Namespace) -> int:
+    from credit_risk.data.io import load_dataset
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.models.persistence import load_bundle
+    from credit_risk.monitoring.job import STATUS_ORDER, AlertThresholds, run_monitoring
+
+    thresholds = (
+        AlertThresholds.from_yaml(args.thresholds)
+        if args.thresholds
+        else AlertThresholds()
+    )
+    report = run_monitoring(
+        load_bundle(args.model),
+        load_dataset(args.reference, require_target=False),
+        load_dataset(args.current, require_target=False),
+        thresholds,
+    )
+    print(to_markdown(report.table().round(4)))
+    print(f"\noverall status: {report.status}")
+    if args.output_dir:
+        print(f"wrote {report.write(args.output_dir)}")
+    if args.fail_on == "none":
+        return 0
+    return 1 if STATUS_ORDER[report.status] >= STATUS_ORDER[args.fail_on] else 0
+
+
 def _report(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -1098,6 +1124,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--allow-version", action="store_true", help="accept another minor version"
     )
     p.set_defaults(func=_verify_bundle)
+
+    p = sub.add_parser("monitor", help="drift, calibration and alert report")
+    p.add_argument("reference", help="sample with outcomes, usually the holdout")
+    p.add_argument("current")
+    p.add_argument("--model", default="artifacts/model.joblib")
+    p.add_argument("--thresholds", default=None, help="YAML of amber and red limits")
+    p.add_argument("--output-dir", default=None)
+    p.add_argument("--fail-on", choices=["amber", "red", "none"], default="red")
+    p.set_defaults(func=_monitor)
 
     p = sub.add_parser("report", help="HTML validation report for a saved model")
     p.add_argument("--model", default="artifacts/model.joblib")

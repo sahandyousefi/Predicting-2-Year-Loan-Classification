@@ -1,0 +1,44 @@
+name: Monitoring
+
+on:
+  schedule:
+    # Mondays at 06:17 UTC
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e .
+      # The job runs on synthetic samples so that it works without the
+      # benchmark data. In production the current sample comes from the
+      # scoring database and the bundle and holdout from the model registry.
+      - name: Prepare model and samples
+        run: |
+          credit-risk synthesize data/reference.csv --n 6000 --seed 0
+          credit-risk train --data data/reference.csv --output-dir artifacts > /dev/null
+          credit-risk synthesize data/current.csv --n 3000 --seed "$GITHUB_RUN_NUMBER"
+      - name: Verify bundle
+        run: credit-risk verify-bundle artifacts/model.joblib
+      - name: Monitor
+        run: >
+          credit-risk monitor artifacts/holdout.csv data/current.csv
+          --model artifacts/model.joblib
+          --thresholds configs/monitoring.yaml
+          --output-dir artifacts/monitoring
+          --fail-on red
+      - name: Job summary
+        if: always()
+        run: cat artifacts/monitoring/monitoring.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monitoring-report
+          path: artifacts/monitoring

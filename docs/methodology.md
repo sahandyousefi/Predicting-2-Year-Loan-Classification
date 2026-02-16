@@ -351,6 +351,24 @@ Supervisory guidance divides model validation into the evaluation of conceptual 
 
 CS-4 evaluates the model, not the data: inputs are moved one at a time on a quantile grid and the engineered features are rebuilt from the moved raw input, so the partial dependence shows the net effect of all terms derived from it. An unconstrained model can follow the expected direction on average and still contain a step against it, which is the case CS-4 is designed to surface; for the linear models it is the observable consequence of the sign problems that CS-3 detects. When no scoring sample is given, OM-1 and OM-2 compare development with the holdout, which only confirms that the split was random. The thresholds are conventions, and a validator may set others; the checklist records the values, so changing a threshold changes a status without hiding the statistic.
 
+### 14.5 Scheduled monitoring
+
+The checklist is built once per training run; the monitoring job of `monitoring/job.py` runs on a schedule after deployment. It compares a current sample with the holdout of the development run for one bundle and grades each check green, amber or red against two limits in `configs/monitoring.yaml`, or `not run` when the data are missing. The overall status is the worst grade among the checks that ran.
+
+| Area | Check | Statistic | Amber, red |
+| --- | --- | --- | --- |
+| Stability | Largest input PSI | $\max_j \mathrm{PSI}_j$ | 0.10, 0.25 |
+| Stability | Score PSI | PSI of $\hat p$ | 0.10, 0.25 |
+| Stability | Approval rate change | $\lvert a_{\mathrm{cur}}(t) - a_{\mathrm{ref}}(t)\rvert$ at the stored cut-off $t$ | 0.05, 0.10 |
+| Calibration | Excess ECE | $\mathrm{ECE} - \mathbb{E}[\mathrm{ECE} \mid y \sim \mathrm{Bernoulli}(\hat p)]$ | 0.01, 0.03 |
+| Calibration | Observed to expected | $\lvert \bar y / \bar{\hat p} - 1 \rvert$ | 0.20, 0.40 |
+| Calibration | Hosmer-Lemeshow | p-value, lower is worse | 0.01, 0.001 |
+| Discrimination | AUC drop | $\mathrm{AUC}_{\mathrm{ref}} - \mathrm{AUC}_{\mathrm{cur}}$ | 0.03, 0.05 |
+
+ECE is biased upward in finite samples: with ten bins of 300 applicants and default rates near one half, sampling noise alone gives an ECE of about 0.02 for a perfectly calibrated model, so a fixed ECE limit would raise alerts on small samples and miss them on large ones. The job therefore simulates outcomes from the PDs themselves 200 times and grades the excess of the observed ECE over the mean of the simulated values, the noise floor for that sample. The Hosmer-Lemeshow test has the opposite problem: its power grows with the sample size, so at a few thousand rows it rejects departures too small to matter (Paul et al., 2013). Its limits are therefore stricter than the usual 5%, and materiality is judged by the excess ECE and the observed to expected ratio. On 100 synthetic current samples of 3,000 rows from the development population, with the logistic model trained on 4,800 rows of that population, the job graded 94 samples green, 6 amber and none red; under the conventional limits of 0.05 and 0.01 the same samples gave 79 green, 15 amber and 6 red, all six from the Hosmer-Lemeshow test reacting to a small misspecification of the logistic model. Calibration and discrimination need outcomes, which arrive only after the two-year performance window, and are run only when the current sample holds at least 30 defaults and 30 non-defaults; until then the stability checks are the early warning. In the tests a shift in one input is graded red by its PSI and named in the detail, and a change in the default rate with unchanged inputs passes every stability check and is caught by the calibration checks, which is the case that makes outcome-based checks necessary.
+
+`credit-risk monitor` writes `monitoring.md`, `monitoring.json` and the drift and reliability tables, and exits with status 1 when the overall status reaches `--fail-on` (red by default). The workflow `.github/workflows/monitoring.yml` runs it weekly and on demand after verifying the bundle's integrity, adds the report to the job summary and keeps it as an artifact. In this repository it runs on synthetic samples, since the benchmark data are not stored; a production job would read the current sample from the scoring database and the bundle and holdout from the model registry.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -394,6 +412,7 @@ CS-4 evaluates the model, not the data: inputs are moved one at a time on a quan
 - Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., Katz, R., Himmelfarb, J., Bansal, N., and Lee, S.-I. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56-67.
 - Nadeau, C., and Bengio, Y. (2003). Inference for the generalization error. *Machine Learning*, 52(3), 239-281.
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *Proceedings of the 22nd International Conference on Machine Learning*, 625-632.
+- Paul, P., Pennell, M. L., and Lemeshow, S. (2013). Standardizing the power of the Hosmer-Lemeshow goodness of fit test in large data sets. *Statistics in Medicine*, 32(1), 67-80.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.

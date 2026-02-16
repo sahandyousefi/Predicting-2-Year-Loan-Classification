@@ -11,6 +11,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Schema validation of structured LLM outputs with salvage of wrapped objects, a bounded repair loop and repair statistics by task and provider (`credit-risk repair-stats`).
 - Latency and throughput benchmark of the scoring API, the batch scorer and each scoring stage (`credit-risk benchmark`).
 - Integrity checks for model bundles: a manifest with the file hash, package version, input schema fingerprint and features, verified on every load before unpickling (`credit-risk verify-bundle`).
+- Monitoring job (`credit-risk monitor`) that grades input and score PSI, approval rate change, excess ECE, the observed to expected default ratio, Hosmer-Lemeshow and the AUC drop against amber and red limits in `configs/monitoring.yaml`, with a weekly GitHub Actions workflow.
 
 ### Changed
 

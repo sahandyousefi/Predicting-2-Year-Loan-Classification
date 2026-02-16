@@ -1,0 +1,18 @@
+# Amber and red limits of the monitoring job (credit-risk monitor).
+# Each pair is [amber, red]. PSI limits follow the usual 0.1 and 0.25 reading.
+input_psi: [0.10, 0.25]
+score_psi: [0.10, 0.25]
+# Absolute change in the share approved at the stored cut-off.
+approval_rate_change: [0.05, 0.10]
+# Expected calibration error over ten equal-count bins, in excess of the mean
+# ECE of outcomes simulated from the PDs (the noise floor of the sample size).
+ece_excess: [0.01, 0.03]
+# Limits on |observed default rate / mean PD - 1|.
+oe_ratio_deviation: [0.20, 0.40]
+# Hosmer-Lemeshow p-value; lower is worse.
+hl_pvalue: [0.01, 0.001]
+# Fall in ROC-AUC from the reference sample.
+auc_drop: [0.03, 0.05]
+# Defaults and non-defaults needed in the current sample before calibration
+# and discrimination are checked.
+min_outcomes: 30

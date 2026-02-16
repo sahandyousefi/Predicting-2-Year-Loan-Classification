@@ -35,7 +35,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
 | Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence |
-| Monitoring | PSI and characteristic stability, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
+| Monitoring | PSI and characteristic stability, scheduled monitoring job with amber and red alerts on drift, calibration and discrimination, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, LLM judge checked for agreement with reviewers (Cohen's kappa), position bias and self-preference, monitoring commentary with every number checked against its source table, schema validation with a bounded repair loop, evaluation harness, prompt injection screening |
 
@@ -199,9 +199,11 @@ flowchart LR
 
 ```
 .
+├── .github/workflows/              CI, release and weekly monitoring workflows
 ├── app/streamlit_app.py            single-applicant scoring app
 ├── configs/default.yaml            split, model and cost parameters
 ├── configs/llm_budgets.yaml        cost, call and latency budgets per LLM task
+├── configs/monitoring.yaml         amber and red limits of the monitoring job
 ├── data/README.md                  dataset source, dictionary and validation rules
 ├── docs/                           methodology, LLM design, model card
 ├── notebooks/                      exploration notebook, validation figures on synthetic data
@@ -213,11 +215,11 @@ flowchart LR
 │   ├── features/                   engineered features, WoE binning
 │   ├── models/                     pipelines, scorecard, spline GAM, MLP, stacking, registry, tuning,
 │   │                               conformal, prior shift, reject inference, survival,
-│   │                               persistence
+│   │                               persistence with integrity manifests
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, cost
 │   │                               sensitivity, comparison
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, counterfactuals, fairness
-│   ├── monitoring/                 drift, experiment tracking
+│   ├── monitoring/                 drift, monitoring job, experiment tracking
 │   ├── portfolio/                  rating scale, IRB capital, loss simulation,
 │   │                               stress testing, PIT and TTC calibration
 │   ├── serving/                    batch scoring, FastAPI service, latency benchmark
@@ -225,7 +227,7 @@ flowchart LR
 │   ├── validation/                 leakage audit, adversarial validation, collinearity,
 │   │                               validation checklist
 │   └── llm/                        client, prompts, notices, retrieval, extraction, bureau
-│                                   consistency, guardrails, evaluation
+│                                   consistency, structured outputs, guardrails, evaluation
 ├── scripts/release.py              release checks and changelog notes
 ├── tests/                          unit and integration tests on synthetic data
 ├── CHANGELOG.md
@@ -279,6 +281,7 @@ credit-risk llm-budget --passes 2 --cache artifacts/llm_cache.sqlite
 credit-risk repair-stats --fault-rate 0.3 --max-repairs 2 --repeat 25
 credit-risk benchmark --requests 300 --batch-sizes 10 100 1000
 credit-risk verify-bundle artifacts/model.joblib
+credit-risk monitor artifacts/holdout.csv current.csv --thresholds configs/monitoring.yaml
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 ```
 
@@ -326,7 +329,7 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 
 **Fairness.** Age is a model input and a protected basis. The fairness report gives approval rates, disparate impact against the most-approved band (four-fifths rule) and the difference in approval rates among borrowers who did not default (equal opportunity), with 62 and over as a separate band. `explain/fairness_mitigation.py` then prices each fairness constraint: group-specific cut-offs that lift every band to a four-fifths or equal opportunity floor with the smallest change, cut-offs that equalize approval or non-defaulter approval rates (Hardt et al., 2016), and reweighing of the training data so that age band and outcome are independent (Kamiran and Calders, 2012). Cut-offs are set on a calibration sample, and the cost of each constraint is the fall in profit per applicant on a separate test sample. Group-specific cut-offs apply different standards by age, so the output is evidence for a policy discussion, not a deployable rule.
 
-**Monitoring.** The Population Stability Index $\sum_i (a_i - e_i)\ln(a_i/e_i)$ is computed per input and on the score; values above 0.25 are flagged. Every training run records hashes of the configuration and data, library versions and the git commit.
+**Monitoring.** The Population Stability Index $\sum_i (a_i - e_i)\ln(a_i/e_i)$ is computed per input and on the score; values above 0.25 are flagged. Every training run records hashes of the configuration and data, library versions and the git commit. `credit-risk monitor holdout.csv current.csv` combines input and score PSI, the change in the approval rate at the stored cut-off, calibration (ECE in excess of its noise floor at the sample size, the observed to expected default ratio and Hosmer-Lemeshow) and the fall in AUC into one report, grades each check green, amber or red against the limits in `configs/monitoring.yaml`, and exits non-zero on red. Outcome-based checks run only once the current sample has enough defaults. A scheduled GitHub Actions workflow runs the job weekly on synthetic samples and publishes the report as the job summary.
 
 **Leakage audit.** `credit-risk leakage-audit` runs three screens on the development split before any model is fitted (Kaufman et al., 2012). Each input is scored alone by its oriented ROC-AUC, $\max(A, 1 - A)$, on the rows where it is present; no single bureau attribute should approach perfect separation of two-year delinquency, so an AUC of 0.9 or more is reported as a probable target proxy. Column names are matched against terms for information recorded after the outcome (charge-off, recovery, collection, status). Test rows that are exact copies of a training row, or lie within a distance $\varepsilon$ of one after centring on the training median and scaling by the interquartile range, are counted, since they make holdout metrics optimistic; identical inputs with conflicting labels are counted as a measure of irreducible noise. The split uses the training seed and test size, so the figures describe the holdout that is actually reported. The command exits with status 1 under `--fail-on-finding`, which makes it usable as a pipeline gate.
 

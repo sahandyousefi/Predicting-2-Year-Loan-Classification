@@ -732,6 +732,28 @@ def _benchmark(args: argparse.Namespace) -> int:
     return 0
 
 
+def _verify_bundle(args: argparse.Namespace) -> int:
+    from credit_risk.models.persistence import (
+        BundleIntegrityError,
+        load_bundle,
+        manifest_path,
+    )
+
+    try:
+        bundle = load_bundle(args.model, allow_version_mismatch=args.allow_version)
+    except BundleIntegrityError as exc:
+        print(f"failed: {exc}")
+        return 1
+    manifest = json.loads(manifest_path(args.model).read_text())
+    print(f"ok: sha256 {manifest['sha256'][:16]}, {manifest['size_bytes']} bytes")
+    print(
+        f"package {bundle.package_version}, schema v{bundle.schema_version} "
+        f"({bundle.schema_fingerprint}), {len(bundle.features)} features, "
+        f"threshold {bundle.threshold:.4f}"
+    )
+    return 0
+
+
 def _report(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -1069,6 +1091,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--repeats", type=int, default=5)
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_benchmark)
+
+    p = sub.add_parser("verify-bundle", help="integrity checks of a model bundle")
+    p.add_argument("model")
+    p.add_argument(
+        "--allow-version", action="store_true", help="accept another minor version"
+    )
+    p.set_defaults(func=_verify_bundle)
 
     p = sub.add_parser("report", help="HTML validation report for a saved model")
     p.add_argument("--model", default="artifacts/model.joblib")

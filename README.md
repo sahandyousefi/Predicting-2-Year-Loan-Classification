@@ -278,6 +278,7 @@ credit-risk commentary reference.csv current.csv --model artifacts/model.joblib
 credit-risk llm-budget --passes 2 --cache artifacts/llm_cache.sqlite
 credit-risk repair-stats --fault-rate 0.3 --max-repairs 2 --repeat 25
 credit-risk benchmark --requests 300 --batch-sizes 10 100 1000
+credit-risk verify-bundle artifacts/model.joblib
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 ```
 
@@ -387,6 +388,8 @@ curl -X POST localhost:8000/score -H "Content-Type: application/json" -d '{
 The response contains the PD, the decision at the stored cut-off and, for declines, the reason codes. `/score/batch`, `/health` and `/version` are also available. `make docker-build docker-run` runs the same service in a container with the model mounted from `artifacts/`.
 
 `docker compose up --build` (or `make compose-up`) starts the API on port 8000 and the Streamlit app on port 8501. Both images are stages of one Dockerfile and read the same model bundle from a named volume. A one-shot `train` service fills that volume first: it fits on a synthetic sample unless `TRAIN_DATA` points to a file under `./data`, which is mounted read-only at `data/source`, and it does nothing when a model is already present. The API and the app start only after it exits successfully, so neither serves without a model. The app uses the offline mock LLM unless `LLM_PROVIDER` and the provider variables are set in the calling shell; keys are passed through from the environment and never written to the compose file.
+
+**Bundle integrity.** A model is saved as a bundle (pipeline, cut-off, feature list and explanation background) with a manifest beside it, `model.joblib.manifest.json`, that records the SHA-256 hash and size of the file, the package version, the input schema version with a fingerprint of the column specification, and the feature list. Loading checks the hash and size before the file is unpickled, since unpickling runs code; it then requires the same major and minor package version, the current schema fingerprint, features the pipeline produces, a background with exactly those columns and a cut-off in (0, 1), and a manifest that agrees with the bundle. Any failure raises `BundleIntegrityError`, so the API, the batch scorer and the app refuse a corrupted or incompatible model instead of scoring with it. `credit-risk verify-bundle artifacts/model.joblib` runs the same checks. The hash detects corruption and unrecorded changes; protection against deliberate replacement of both files needs a signed manifest or hashes kept in a separate registry.
 
 **Latency and throughput.** `credit-risk benchmark` times single and batch requests to the API, `score_frame` on frames of increasing size, and each stage of batch scoring, and reports the mean and the 50th, 90th, 95th and 99th percentile latency after discarded warm-up calls, with throughput in rows per second of wall-clock time. By default the API is called in process through the FastAPI test client, which times validation, scoring, attribution and serialization but not the network; `--url` with `--concurrency` sends requests to a running server from a thread pool. The figures below come from one run in a two-vCPU Linux container with the logistic demonstration model and synthetic applicants, and are only comparable with other runs on the same machine.
 

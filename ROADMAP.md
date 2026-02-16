@@ -89,7 +89,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 18: Operations
 
-- [ ] 18.2 Integrity checks for model bundles: content hashes, input schema version and package version on load
 - [ ] 18.3 Scheduled monitoring job combining drift, calibration and alert thresholds in one report
 
 
@@ -180,3 +179,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-15: 17.2 Monitoring commentary drafted from drift and performance tables, with every number in the text checked against its source table
 - [x] 2026-02-16: 17.3 JSON schema validation with a bounded repair loop for structured outputs, and repair statistics per task and provider
 - [x] 2026-02-16: 18.1 Latency and throughput benchmark of the scoring API and the batch scorer
+- [x] 2026-02-16: 18.2 Integrity checks for model bundles: content hashes, input schema version and package version on load

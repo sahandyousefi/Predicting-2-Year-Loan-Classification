@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -24,6 +26,20 @@ COLUMN_SPEC: dict[str, dict[str, tuple[float, float]]] = {
 }
 
 FEATURES = list(COLUMN_SPEC)
+
+# Raise when the input contract changes: a column, its meaning or its bounds.
+SCHEMA_VERSION = 1
+
+
+def schema_fingerprint() -> str:
+    """Hash of the target name and column specification.
+
+    Stored with every model bundle, so a bundle trained under different
+    columns or bounds is detected on load even if the version was not raised.
+    """
+    spec = {"target": TARGET, "columns": COLUMN_SPEC, "version": SCHEMA_VERSION}
+    text = json.dumps(spec, sort_keys=True, default=list)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 @dataclass

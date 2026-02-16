@@ -10,9 +10,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Adversarial validation (`credit-risk adversarial`): a cross-validated domain classifier with a DeLong interval, permutation drivers of the shift, density-ratio weights for the development sample and their effective sample size.
 - Schema validation of structured LLM outputs with salvage of wrapped objects, a bounded repair loop and repair statistics by task and provider (`credit-risk repair-stats`).
 - Latency and throughput benchmark of the scoring API, the batch scorer and each scoring stage (`credit-risk benchmark`).
+- Integrity checks for model bundles: a manifest with the file hash, package version, input schema fingerprint and features, verified on every load before unpickling (`credit-risk verify-bundle`).
 
 ### Changed
 
+- `load_bundle` refuses a bundle without a manifest unless called with `verify=False`. Bundles saved by earlier versions must be saved again or loaded explicitly as trusted.
 - Batch scoring of 10,000 rows is about 20 times faster: reason codes are selected for all rows with one stable sort instead of a per-row loop. Equal contributions are now ordered by reason code.
 
 ### Fixed

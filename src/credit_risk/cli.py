@@ -594,6 +594,46 @@ def _moc(args: argparse.Namespace) -> int:
     return 0
 
 
+def _calibration_select(args: argparse.Namespace) -> int:
+    from sklearn.model_selection import train_test_split
+
+    from credit_risk.config import CostConfig
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.calibration_selection import (
+        cross_validate_calibrators,
+        decision_effect,
+        select_calibrator,
+    )
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.features.engineering import build_xy
+    from credit_risk.models.registry import build_model
+
+    frame = make_synthetic(
+        SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
+    )
+    X, y = build_xy(frame)
+    X_tr, X_rest, y_tr, y_rest = train_test_split(
+        X, y, test_size=0.5, stratify=y, random_state=args.seed
+    )
+    X_cal, X_te, y_cal, y_te = train_test_split(
+        X_rest, y_rest, test_size=0.5, stratify=y_rest, random_state=args.seed
+    )
+    model = build_model(args.model).fit(X_tr, y_tr)
+    p_cal = model.predict_proba(X_cal)[:, 1]
+    p_te = model.predict_proba(X_te)[:, 1]
+    cv = cross_validate_calibrators(p_cal, y_cal, seed=args.seed)
+    print(to_markdown(cv.round(4)))
+    print(f"\nSelected by cross-validated log loss: {select_calibrator(cv)}\n")
+    cost = CostConfig(lgd=args.lgd, margin=args.margin)
+    effect = decision_effect(p_cal, y_cal, p_te, y_te, cost)
+    print(f"Break-even cut-off: {effect.attrs['cutoff']:.4f}")
+    print(f"Test default rate: {effect.attrs['observed_rate']:.4f}\n")
+    print(to_markdown(effect.round(4)))
+    if args.output:
+        effect.to_csv(args.output, index=False)
+    return 0
+
+
 def _reason_stability(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -1247,6 +1287,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_moc)
+
+    p = sub.add_parser(
+        "calibration-select",
+        help="Platt, isotonic and beta calibration, selection and cut-off effect",
+    )
+    p.add_argument("--model", default="logistic")
+    p.add_argument("--n", type=int, default=12000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument("--lgd", type=float, default=0.45)
+    p.add_argument("--margin", type=float, default=0.08)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_calibration_select)
 
     p = sub.add_parser(
         "reason-stability", help="stability of reason codes to noise and refits"

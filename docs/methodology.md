@@ -441,6 +441,21 @@ with $s$ the sample standard deviation of the yearly rates, $r_1$ their lag-one 
 
 The adequacy of the bound is checked by simulation. A long series of yearly default rates is drawn from the one-factor model with the cyclical factor of Section 13.5, the true LRADR is the mean of the conditional PDs over the path, and every contiguous window of 5, 10 and 20 years is treated as an observation period. Coverage is the share of windows whose upper bound reaches the true rate. With an eight-year cycle, windows of at least one cycle give coverage at or above the nominal level, while 5-year windows fall short even with the autocorrelation adjustment: a window that sits in one phase of the cycle is biased, not just noisy. The simulation therefore supports the division of the margin, with $\mathrm{MoC}_C$ for sampling error and a separate $\mathrm{MoC}_A$ when the observation period does not cover a full cycle with a downturn.
 
+### 15.5 Choice of calibration map
+
+Section 5 corrects scores with Platt scaling or isotonic regression; this section chooses between them and a third family. For a score $p \in (0, 1)$ the maps are
+
+$$
+\text{Platt: } \operatorname{logit} q = a \operatorname{logit} p + c, \qquad
+\text{beta: } \operatorname{logit} q = a \ln p - b \ln(1 - p) + c, \quad a, b \ge 0,
+$$
+
+and isotonic regression, the non-decreasing step function that minimizes the squared error to the outcomes (Zadrozny and Elkan, 2002). Platt scaling here acts on the log-odds of the score, as is usual for probabilistic classifiers, rather than on a raw margin as in Platt (1999). Beta calibration (Kull et al., 2017) reduces to it when $a = b$ and to the identity when $a = b = 1$ and $c = 0$, and with $a \ne b$ it can stretch one tail of the score without the other. Its parameters are fitted by logistic regression on the two features $\ln p$ and $-\ln(1 - p)$; if a coefficient comes out negative, which would make the map non-monotone, that feature is removed and the model refitted.
+
+The calibration sample is split into five stratified folds. Each map is fitted on four and predicts the fifth, and the out-of-fold predictions are scored by log loss, Brier score and ECE. Selection uses log loss: it is strictly proper, so the true probabilities minimize it in expectation, and it penalizes confident errors in the tails, where cut-offs and capital are most sensitive. Isotonic regression, with as many free parameters as distinct steps, tends to fit the calibration folds better than it predicts the held-out fold on samples of a few thousand, which cross-validation exposes.
+
+A miscalibrated PD changes decisions only through the cut-off. With margin $m$ and $\mathrm{LGD}$ the rule approves when $q < m/(m + \mathrm{LGD})$, so each map is refitted on the whole calibration sample and the approval rate, bad rate among approved applicants and realized profit per applicant are reported on an independent test sample. Since the three maps are monotone, they rank applicants almost identically, and differences in profit come from where each places the cut-off on the score scale. For a well-specified logistic model, balanced class weights shift every log-odds by about $\operatorname{logit} 0.5 - \operatorname{logit}\pi$ (Section 5); both Platt and beta calibration contain that shift, so on such scores they agree, and beta calibration only pays off when the distortion is asymmetric.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -481,6 +496,7 @@ The adequacy of the bound is checked by simulation. A long series of yearly defa
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems*, 30.
 - Kish, L. (1965). *Survey Sampling*. Wiley.
+- Kull, M., Silva Filho, T., and Flach, P. (2017). Beta calibration: A well-founded and easily implemented improvement on logistic calibration for binary classifiers. *Proceedings of the 20th International Conference on Artificial Intelligence and Statistics (AISTATS)*, PMLR 54, 623-631.
 - Kutner, M. H., Nachtsheim, C. J., Neter, J., and Li, W. (2005). *Applied Linear Statistical Models* (5th ed.). McGraw-Hill/Irwin.
 - Lopez-Paz, D., and Oquab, M. (2017). Revisiting classifier two-sample tests. *International Conference on Learning Representations*.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *International Conference on Learning Representations*.

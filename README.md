@@ -28,7 +28,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Features | Ratio features, a weighted delinquency severity score, log transforms, Weight of Evidence binning with Information Value, dense embeddings of loan-purpose text (LSA or Sentence-BERT) |
 | Models | L1 logistic regression, WoE scorecard with points scaling, histogram gradient boosting, XGBoost, LightGBM, optional monotonic constraints on the boosting models, PyTorch MLP with piecewise linear encoding of numerical inputs, penalized spline GAM with shape functions and effective degrees of freedom, non-negative stacked ensemble on out-of-fold predictions, discrete-time hazard model for time to default |
 | Tuning | Optuna (TPE) with nested cross-validation to separate selection from evaluation |
-| Evaluation | ROC-AUC, Gini, KS, PR-AUC, lift and gain tables, DeLong test, Brier score, ECE, Hosmer-Lemeshow, stratified bootstrap intervals for every reported metric, out-of-time validation by application month |
+| Evaluation | ROC-AUC, Gini, KS, PR-AUC, lift and gain tables, DeLong test, Brier score, ECE, Hosmer-Lemeshow, Platt, isotonic and beta calibration selected by cross-validated log loss, stratified bootstrap intervals for every reported metric, out-of-time validation by application month |
 | Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, sensitivity grid and tornado analysis of the cut-off to those assumptions, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse, stability of reason codes under input noise and model refits |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
@@ -152,6 +152,19 @@ Twenty years of default rates from a portfolio that starts with 5,000 accounts a
 | Capital change, calibration to average plus MoC | +9.6% |
 
 Over 400 simulated years, a 90% upper bound from every 5-year window covers the true long-run rate in 84.8% of windows with the autocorrelation adjustment and 79.0% without it; from 10- and 20-year windows the adjusted bound covers in every window and the unadjusted bound in about 95%. A window shorter than one cycle can lie entirely in a benign phase, which no estimation-error margin corrects; that is a data deficiency for MoC category A. Reproduce with `credit-risk moc`.
+
+### Calibration map and cut-off (synthetic data)
+
+12,000 synthetic applicants with a 15% default rate, split into training, calibration and test samples of 50%, 25% and 25%. The model is the package's L1 logistic regression, fitted with balanced class weights, so its raw scores overstate PD. Each map is selected by 5-fold cross-validated log loss on the calibration sample, then refitted on all of it, and applicants on the test sample are approved when the calibrated PD is below the break-even PD of 0.151 (margin 8%, LGD 45%).
+
+| Map | Test log loss | ECE | Mean PD | Approval rate | Bad rate, approved | Profit per applicant |
+| --- | --- | --- | --- | --- | --- | --- |
+| None | 0.559 | 0.272 | 0.418 | 4.3% | 1.5% | 0.0031 |
+| Platt | 0.346 | 0.013 | 0.149 | 72.5% | 8.0% | 0.0273 |
+| Isotonic | 0.362 | 0.022 | 0.148 | 76.2% | 8.4% | 0.0270 |
+| Beta | 0.346 | 0.013 | 0.149 | 72.1% | 7.8% | 0.0278 |
+
+The test default rate is 14.7%. Cross-validation selects Platt scaling (out-of-fold log loss 0.3380, against 0.3385 for beta and 0.3472 for isotonic). Without calibration the break-even rule declines almost everyone, because class weighting moves the score to a 50% prior. Platt and beta calibration agree closely here, as the distortion from class weighting is close to a shift of log-odds, which both families contain; isotonic regression costs some log loss through its steps and approves more applicants at a higher bad rate. Reproduce with `credit-risk calibration-select`.
 
 ### Field extraction (synthetic applications)
 
@@ -365,6 +378,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 
 **Calibration.** Probabilities are checked with the Brier score, expected calibration error and the Hosmer-Lemeshow test, and corrected with Platt scaling or isotonic regression on held-out data (Niculescu-Mizil and Caruana, 2005). Because the benchmark default rate is far above that of a real portfolio, PDs are mapped to a target rate $\pi'$ by the log-odds shift $\operatorname{logit}\hat p' = \operatorname{logit}\hat p + \operatorname{logit}\pi' - \operatorname{logit}\pi_w$, where $\pi_w$ is the effective rate of the weighted training sample (Saerens et al., 2002). If $\pi'$ is unknown it is estimated from unlabeled scores by EM. `credit-risk score --target-rate` adds the adjusted PD to the output; decisions are unchanged because the ranking is.
 
+**Choice of calibration map.** `evaluation/calibration_selection.py` compares Platt scaling, isotonic regression and beta calibration, $\operatorname{logit} q = a \ln p - b \ln(1 - p) + c$ with $a, b \ge 0$ (Kull et al., 2017), which contains the identity and can correct scores that are too extreme on one side only. The map with the lowest cross-validated log loss on the calibration sample is selected, since log loss is strictly proper and penalizes the overfitting of flexible maps on held-out folds. The effect is measured at the break-even cut-off: approval rate, bad rate among approved applicants and profit per applicant on a test sample (`credit-risk calibration-select`).
+
 **Cut-off.** Approving a loan earns margin $m$ with probability $1-\mathrm{PD}$ and loses $\mathrm{LGD}$ with probability $\mathrm{PD}$, so with calibrated PDs the break-even cut-off is $\mathrm{PD}^* = m/(m+\mathrm{LGD})$. The package also searches the empirical profit curve, since PDs are never perfectly calibrated. LGD, EAD and margin are set in `configs/default.yaml` and are assumptions, not estimates. `evaluation/sensitivity.py` therefore re-optimizes the cut-off over a grid of LGD, margin and EAD values and reports the regret of keeping the base cut-off at each point, together with a one-at-a-time tornado table that separates the profit change at the current cut-off from the change after re-optimizing. EAD scales profit without moving the cut-off, since gains and losses are both proportional to it.
 
 **Reject inference.** Outcomes exist only for approved applicants. `models/reject_inference.py` implements the approved-only baseline, inverse-probability reweighting with a fitted approval model, fuzzy augmentation, hard cut-off augmentation and parceling with an inflation factor, and `data/through_the_door.py` generates a population in which the outcomes of rejects are known, so each method can be scored against the truth. Every method depends on an assumption about the rejects that the data cannot test (Hand and Henley, 1993).
@@ -526,6 +541,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *NeurIPS*.
 - Kish, L. (1965). *Survey Sampling*. Wiley.
+- Kull, M., Silva Filho, T., and Flach, P. (2017). Beta calibration: A well-founded and easily implemented improvement on logistic calibration for binary classifiers. *Proceedings of the 20th International Conference on Artificial Intelligence and Statistics (AISTATS)*, PMLR 54, 623-631.
 - Kutner, M. H., Nachtsheim, C. J., Neter, J., and Li, W. (2005). *Applied Linear Statistical Models* (5th ed.). McGraw-Hill/Irwin.
 - Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS*.
 - Lopez-Paz, D., and Oquab, M. (2017). Revisiting classifier two-sample tests. *International Conference on Learning Representations*.
@@ -538,6 +554,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *ICML*.
 - Panickssery, A., Bowman, S. R., and Feng, S. (2024). LLM evaluators recognize and favor their own generations. *NeurIPS*.
 - Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
+- Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *EMNLP-IJCNLP*.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
@@ -550,6 +567,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
 - Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.
+- Zadrozny, B., and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *Proceedings of the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 694-699.
 - Zheng, L., Chiang, W.-L., Sheng, Y., et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *NeurIPS Datasets and Benchmarks Track*.
 
 ## License

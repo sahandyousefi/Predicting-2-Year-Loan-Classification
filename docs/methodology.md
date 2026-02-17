@@ -427,6 +427,20 @@ Default and recovery rates move together over the cycle (Frye, 2000; Altman et a
 
 In the simulation both stages load on the factor, $\pi$ through $+c_c z$ and $\mu$ through $-c_l z$, and the true expected LGD of the portfolio at the mean factor of the downturn years is the benchmark for all three. The long-run default-weighted average already exceeds the year-weighted average, because downturn years contribute more defaults; the year-weighted figure is reported to make that weighting choice visible.
 
+### 15.4 Long-run default rate and margin of conservatism
+
+IRB PDs are calibrated to the long-run average default rate (LRADR). With yearly default rates $\mathrm{DR}_1, \dots, \mathrm{DR}_T$ and obligor counts $N_t$ there are two candidates, the arithmetic mean $\overline{\mathrm{DR}} = T^{-1}\sum_t \mathrm{DR}_t$ and the pooled rate $\sum_t N_t\,\mathrm{DR}_t / \sum_t N_t$. The EBA guidelines require the arithmetic mean (EBA, 2017), which gives every year the same weight; the pooled rate gives more weight to years of high volume, and a growing portfolio whose recent years are benign would be calibrated too low. Both are reported.
+
+The best estimate is then increased by a margin of conservatism $\mathrm{MoC} = \mathrm{MoC}_A + \mathrm{MoC}_B + \mathrm{MoC}_C$ for data deficiencies, methodological deficiencies and general estimation error (EBA, 2017). Categories A and B depend on deficiencies that only the modeller can identify, such as a window that misses a downturn or a change of default definition, and are inputs. Category C is quantified as
+
+$$
+\mathrm{MoC}_C = t_{T_{\mathrm{eff}} - 1,\,\gamma}\,\frac{s}{\sqrt{T_{\mathrm{eff}}}}, \qquad T_{\mathrm{eff}} = T\,\frac{1 - r_1}{1 + r_1},
+$$
+
+with $s$ the sample standard deviation of the yearly rates, $r_1$ their lag-one autocorrelation (floored at 0 and capped at 0.9) and $\gamma$ the confidence level, 90% by default. The correction is the variance inflation of the mean of an AR(1) process; without it, a series that moves slowly with the cycle looks more informative than it is. The calibrated PDs are $\operatorname{expit}(\operatorname{logit}\hat p_i + c)$ with $c$ chosen so that their mean equals $\overline{\mathrm{DR}} + \mathrm{MoC}$, and the change in IRB capital (Section 13.2) against calibration to $\overline{\mathrm{DR}}$ alone shows what the margin costs.
+
+The adequacy of the bound is checked by simulation. A long series of yearly default rates is drawn from the one-factor model with the cyclical factor of Section 13.5, the true LRADR is the mean of the conditional PDs over the path, and every contiguous window of 5, 10 and 20 years is treated as an observation period. Coverage is the share of windows whose upper bound reaches the true rate. With an eight-year cycle, windows of at least one cycle give coverage at or above the nominal level, while 5-year windows fall short even with the autocorrelation adjustment: a window that sits in one phase of the cycle is biased, not just noisy. The simulation therefore supports the division of the margin, with $\mathrm{MoC}_C$ for sampling error and a separate $\mathrm{MoC}_A$ when the observation period does not cover a full cycle with a downturn.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -448,6 +462,7 @@ In the simulation both stages load on the factor, $\pi$ through $+c_c z$ and $\m
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
+- European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *Annals of Statistics*, 29(5), 1189-1232.
 - Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
 - Frye, J., and Jacobs, M. (2012). Credit loss and systematic loss given default. *Journal of Credit Risk*, 8(1).

@@ -515,6 +515,85 @@ def _lgd(args: argparse.Namespace) -> int:
     return 0
 
 
+def _moc(args: argparse.Namespace) -> int:
+    import pandas as pd
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.features.engineering import build_xy
+    from credit_risk.portfolio.moc import (
+        MarginOfConservatism,
+        calibration_capital_effect,
+        long_run_default_rate,
+        simulate_default_rates,
+        window_study,
+    )
+
+    history = simulate_default_rates(
+        args.years, args.obligors, growth=args.growth, seed=args.seed
+    )
+    est = long_run_default_rate(
+        history["default_rate"], history["obligors"], confidence=args.confidence
+    )
+    moc = MarginOfConservatism(a=args.moc_a, b=args.moc_b, c=est.moc_c)
+    summary = pd.DataFrame(
+        {
+            "quantity": [
+                "years",
+                "effective years",
+                "pooled default rate",
+                "long-run average default rate",
+                f"upper bound ({est.confidence:.0%})",
+                "MoC A",
+                "MoC B",
+                "MoC C",
+                "calibration target",
+            ],
+            "value": [
+                est.years,
+                est.effective_years,
+                est.pooled,
+                est.arithmetic,
+                est.upper,
+                moc.a,
+                moc.b,
+                moc.c,
+                est.arithmetic + moc.total,
+            ],
+        }
+    )
+    print(to_markdown(summary.round(4)))
+    print()
+
+    train = make_synthetic(SyntheticSpec(n=args.n, seed=args.seed))
+    X, y = build_xy(train)
+    model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000))
+    pd_model = model.fit(X, y).predict_proba(X)[:, 1]
+    targets = {
+        "Long-run average": est.arithmetic,
+        "Long-run average plus MoC": est.arithmetic + moc.total,
+    }
+    if est.pooled is not None:
+        targets["Pooled default rate"] = est.pooled
+    effect = calibration_capital_effect(pd_model, targets, lgd=args.lgd)
+    print(to_markdown(effect.round(4)))
+    print()
+
+    long_path = simulate_default_rates(args.study_years, args.obligors, seed=args.seed)
+    study = window_study(
+        long_path["default_rate"],
+        float(long_path["expected_rate"].mean()),
+        confidence=args.confidence,
+    )
+    print(to_markdown(study.round(4)))
+    if args.output:
+        effect.to_csv(args.output, index=False)
+    return 0
+
+
 def _reason_stability(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -1152,6 +1231,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_lgd)
+
+    p = sub.add_parser(
+        "moc", help="long-run default rate, margin of conservatism and capital"
+    )
+    p.add_argument("--years", type=int, default=20)
+    p.add_argument("--obligors", type=int, default=5000, help="accounts in year one")
+    p.add_argument("--growth", type=float, default=0.05, help="yearly volume growth")
+    p.add_argument("--confidence", type=float, default=0.9)
+    p.add_argument("--moc-a", type=float, default=0.0, help="data deficiencies")
+    p.add_argument("--moc-b", type=float, default=0.0, help="methodology")
+    p.add_argument("--lgd", type=float, default=0.45)
+    p.add_argument("--n", type=int, default=4000, help="accounts to calibrate")
+    p.add_argument("--study-years", type=int, default=400)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_moc)
 
     p = sub.add_parser(
         "reason-stability", help="stability of reason codes to noise and refits"

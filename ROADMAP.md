@@ -93,7 +93,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 19: Expected credit loss and risk parameters
 
-- [ ] 19.4 Long-run average default rate and a margin of conservatism for the PD calibration, with the effect on IRB capital
 - [ ] 19.5 Comparison of Platt, isotonic and beta calibration with cross-validated selection and the effect on the cut-off
 
 ## Phase 20: LLM applications V
@@ -203,3 +202,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-17: 19.1 Lifetime PD term structure from the discrete-time survival model, with 12-month and lifetime PD per applicant
 - [x] 2026-02-17: 19.2 IFRS 9 style staging with a significant increase in credit risk rule on synthetic origination and reporting PDs, and 12-month against lifetime expected credit loss
 - [x] 2026-02-17: 19.3 Two-stage LGD model on synthetic recoveries: cure probability and loss given no cure, with downturn LGD under the systematic factor
+- [x] 2026-02-17: 19.4 Long-run average default rate and a margin of conservatism for the PD calibration, with the effect on IRB capital

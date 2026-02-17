@@ -33,7 +33,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse, stability of reason codes under input noise and model refits |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
-| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration, 12-month, lifetime and forward PD term structure from the hazard model, IFRS 9 style staging with 12-month and lifetime expected credit loss, two-stage LGD (cure and loss given no cure) with downturn LGD by observed downturn years, a macro-conditioned model and the Frye-Jacobs link |
+| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration, 12-month, lifetime and forward PD term structure from the hazard model, IFRS 9 style staging with 12-month and lifetime expected credit loss, two-stage LGD (cure and loss given no cure) with downturn LGD by observed downturn years, a macro-conditioned model and the Frye-Jacobs link, long-run average default rate with a margin of conservatism and its effect on capital |
 | Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence |
 | Monitoring | PSI and characteristic stability, scheduled monitoring job with amber and red alerts on drift, calibration and discrimination, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
@@ -138,6 +138,20 @@ The rule flags 95.6% of the deteriorated accounts as stage 2 or 3, and 95.0% of 
 | Simulator truth at the downturn factor | 0.470 |
 
 On this data the two-stage model is no more accurate than a one-stage fractional logit; its value is that cure and loss severity have separate drivers that can be monitored and stressed separately. Default weighting already raises long-run LGD above the year-weighted average because bad years contribute more defaults. The macro-conditioned model comes closest to the true downturn LGD; Frye-Jacobs at the observed downturn rate understates it, because the simulated recoveries react to the factor more strongly than the one-parameter Frye-Jacobs link implies. Reproduce with `credit-risk lgd`.
+
+### Long-run default rate and margin of conservatism (synthetic data)
+
+Twenty years of default rates from a portfolio that starts with 5,000 accounts and grows 5% a year, with a long-run PD of 3%, asset correlation 0.08 and an eight-year credit cycle. A logistic model fitted on 4,000 synthetic applicants is recalibrated to each target, and IRB capital is computed for other retail exposures with LGD 45%.
+
+| Quantity | Value |
+| --- | --- |
+| Long-run average default rate (arithmetic) | 2.78% |
+| Effective years after the autocorrelation adjustment | 8.7 of 20 |
+| 90% upper bound | 3.49% |
+| MoC C (general estimation error) | 0.71 points |
+| Capital change, calibration to average plus MoC | +9.6% |
+
+Over 400 simulated years, a 90% upper bound from every 5-year window covers the true long-run rate in 84.8% of windows with the autocorrelation adjustment and 79.0% without it; from 10- and 20-year windows the adjusted bound covers in every window and the unadjusted bound in about 95%. A window shorter than one cycle can lie entirely in a benign phase, which no estimation-error margin corrects; that is a data deficiency for MoC category A. Reproduce with `credit-risk moc`.
 
 ### Field extraction (synthetic applications)
 
@@ -258,7 +272,8 @@ flowchart LR
 │   ├── monitoring/                 drift, monitoring job, experiment tracking
 │   ├── portfolio/                  rating scale, IRB capital, loss simulation,
 │   │                               stress testing, PIT and TTC calibration,
-│   │                               PD term structure, staging and expected credit loss
+│   │                               PD term structure, staging and expected credit loss,
+│   │                               long-run default rate and margin of conservatism
 │   ├── serving/                    batch scoring, FastAPI service, latency benchmark
 │   ├── reporting/                  validation figures, HTML validation report
 │   ├── validation/                 leakage audit, adversarial validation, collinearity,
@@ -404,6 +419,8 @@ with the supervisory asset correlation $R$ for the corporate, residential mortga
 
 **LGD.** `models/lgd.py` models realized LGD in two stages, $\mathbb{E}[\mathrm{LGD} \mid x] = \{1 - \pi(x)\}\,\mu(x)$: a logistic regression for the cure probability $\pi$ and a fractional logit (Papke and Wooldridge, 1996) for the expected loss given no cure $\mu$, fitted on non-cured accounts by Bernoulli quasi-likelihood. Recoveries fall when default rates rise (Frye, 2000; Altman et al., 2005), so a downturn LGD is required for capital. The package reports four estimates against the long-run default-weighted LGD: the LGD observed in the years with the highest default rates, the two-stage model refitted with the probit of the annual default rate as a covariate and evaluated at the downturn rate, and the Frye and Jacobs (2012) link $\mathrm{LGD}(\mathrm{DR}) = \Phi[\Phi^{-1}(\mathrm{DR}) - k]/\mathrm{DR}$ with $k = [\Phi^{-1}(\mathrm{PD}) - \Phi^{-1}(\mathrm{PD} \cdot \mathrm{ELGD})]/\sqrt{1 - \rho}$, at the downturn rate and at the 99.9% conditional default rate. `data/recoveries.py` simulates workouts in which both stages load on the systematic factor, so each estimate is compared with the true expected LGD at the downturn factor.
 
+**Long-run default rate and margin of conservatism.** `portfolio/moc.py` estimates the long-run average default rate as the arithmetic mean of yearly rates, reports the pooled rate next to it, and adds a margin of conservatism by the three categories of the EBA guidelines: data deficiencies (A), methodological deficiencies (B) and general estimation error (C) (EBA, 2017). Category C is the distance to a one-sided Student $t$ upper bound. Yearly default rates follow the cycle and are positively autocorrelated, so the standard error uses $T_{\mathrm{eff}} = T(1 - r_1)/(1 + r_1)$ effective years. Categories A and B are inputs set by the modeller. Model PDs are recalibrated to each target by a log-odds shift and the change in IRB capital is reported. A rolling-window study on a long simulated cycle measures the coverage of the bound by window length, with and without the adjustment.
+
 ## LLM decision support
 
 The LLM layer never makes or changes a credit decision. It writes text around a decision the model has already made, and every output is checked before use. [docs/llm_design.md](docs/llm_design.md) gives the architecture, validation rules, evaluation metrics and a failure-mode analysis.
@@ -494,6 +511,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
+- European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
 - Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
 - Frye, J., and Jacobs, M. (2012). Credit loss and systematic loss given default. *Journal of Credit Risk*, 8(1).
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.

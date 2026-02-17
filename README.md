@@ -33,7 +33,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse, stability of reason codes under input noise and model refits |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
-| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration |
+| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration, 12-month, lifetime and forward PD term structure from the hazard model |
 | Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence |
 | Monitoring | PSI and characteristic stability, scheduled monitoring job with amber and red alerts on drift, calibration and discrimination, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
@@ -221,7 +221,8 @@ flowchart LR
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, counterfactuals, fairness
 │   ├── monitoring/                 drift, monitoring job, experiment tracking
 │   ├── portfolio/                  rating scale, IRB capital, loss simulation,
-│   │                               stress testing, PIT and TTC calibration
+│   │                               stress testing, PIT and TTC calibration,
+│   │                               PD term structure
 │   ├── serving/                    batch scoring, FastAPI service, latency benchmark
 │   ├── reporting/                  validation figures, HTML validation report
 │   ├── validation/                 leakage audit, adversarial validation, collinearity,
@@ -361,6 +362,8 @@ with the supervisory asset correlation $R$ for the corporate, residential mortga
 
 **Point-in-time and through-the-cycle PDs.** A through-the-cycle PD is calibrated to the long-run average default rate and changes only when the borrower does; a point-in-time PD also follows the economy. In the one-factor model the second is the first conditioned on the current factor, $\mathrm{PD}^{\mathrm{PIT}}_t = \Phi\{(\Phi^{-1}(\mathrm{PD}^{\mathrm{TTC}}) - \sqrt{R}\,z_t)/\sqrt{1-R}\}$. `data/cycle.py` generates quarterly vintages whose factor follows a noisy sine wave, with known TTC and PIT PDs for every borrower. `portfolio/pit_ttc.py` recentres model PDs on the long-run average default rate, recovers the factor of each vintage from its observed default rate, estimates the asset correlation from the variance of $\Phi^{-1}$ of vintage default rates, and back-tests TTC PDs against PIT PDs built from the previous vintage's factor. On the synthetic cycle the TTC PD is unbiased over the cycle but wrong in most individual vintages, and the lagged PIT PD has a much smaller mean absolute error, because the cycle is persistent.
 
+**PD term structure.** `portfolio/term_structure.py` turns the monthly hazards of the survival model into the curves an expected credit loss calculation needs: survival $S_t = \prod_{s \le t}(1 - h_s)$, cumulative PD $F_t = 1 - S_t$, marginal PD $m_t = S_{t-1} h_t$ and the forward PD $(F_b - F_a)/(1 - F_a)$ of default in $(a, b]$ given survival to $a$. The 12-month PD is $F_{\min(12, M)}$ and the lifetime PD is $F_M$ for remaining term $M$, per account. Maturities beyond the 36 months the model was fitted on hold the hazard of the last fitted month constant, and every row of the annual table records whether it is extrapolated. The mean curve is backtested against Kaplan-Meier within the fitted window. `credit-risk term-structure --max-months 60` prints the annual table and the backtest and writes 12-month and lifetime PDs per account.
+
 ## LLM decision support
 
 The LLM layer never makes or changes a credit decision. It writes text around a decision the model has already made, and every output is checked before use. [docs/llm_design.md](docs/llm_design.md) gives the architecture, validation rules, evaluation metrics and a failure-mode analysis.
@@ -456,6 +459,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Hand, D. J., and Henley, W. E. (1993). Can reject inference ever work? *IMA Journal of Mathematics Applied in Business and Industry*, 5(1), 45-55.
 - Hardt, M., Price, E., and Srebro, N. (2016). Equality of opportunity in supervised learning. *NeurIPS*.
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.
+- International Accounting Standards Board (2014). *IFRS 9 Financial Instruments*. IFRS Foundation.
 - Kamiran, F., and Calders, T. (2012). Data preprocessing techniques for classification without discrimination. *Knowledge and Information Systems*, 33(1), 1-33.
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.

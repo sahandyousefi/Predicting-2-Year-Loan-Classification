@@ -374,6 +374,48 @@ def _survival(args: argparse.Namespace) -> int:
     return 0
 
 
+def _term_structure(args: argparse.Namespace) -> int:
+    import numpy as np
+    import pandas as pd
+
+    from credit_risk.data.survival import (
+        DURATION,
+        EVENT,
+        SurvivalSpec,
+        simulate_survival,
+    )
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.features.engineering import (
+        FEATURE_COLUMNS,
+        add_engineered_features,
+    )
+    from credit_risk.models.survival import DiscreteTimeHazard
+    from credit_risk.portfolio.term_structure import (
+        annual_table,
+        backtest_against_km,
+        term_structure,
+    )
+
+    f = simulate_survival(SurvivalSpec(n=args.n, seed=args.seed)).frame
+    X = add_engineered_features(f)[FEATURE_COLUMNS]
+    model = DiscreteTimeHazard().fit(X, f[DURATION], f[EVENT])
+    ts = term_structure(model, X, args.max_months)
+    print(to_markdown(annual_table(ts).round(4)))
+    print()
+    print(to_markdown(backtest_against_km(ts, f[DURATION], f[EVENT]).round(4)))
+    if args.output:
+        rng = np.random.default_rng(args.seed)
+        term = rng.choice(np.arange(12, args.max_months + 1, 12), size=len(f))
+        pd.DataFrame(
+            {
+                "remaining_term": term,
+                "pd_12m": ts.twelve_month(term),
+                "pd_lifetime": ts.lifetime(term),
+            }
+        ).to_csv(args.output, index=False)
+    return 0
+
+
 def _reason_stability(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -984,6 +1026,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_survival)
+
+    p = sub.add_parser(
+        "term-structure", help="12-month, lifetime and annual PD from the hazard"
+    )
+    p.add_argument("--n", type=int, default=5000)
+    p.add_argument("--max-months", type=int, default=60)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None, help="per-account PDs as CSV")
+    p.set_defaults(func=_term_structure)
 
     p = sub.add_parser(
         "reason-stability", help="stability of reason codes to noise and refits"

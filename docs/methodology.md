@@ -369,6 +369,20 @@ ECE is biased upward in finite samples: with ten bins of 300 applicants and defa
 
 `credit-risk monitor` writes `monitoring.md`, `monitoring.json` and the drift and reliability tables, and exits with status 1 when the overall status reaches `--fail-on` (red by default). The workflow `.github/workflows/monitoring.yml` runs it weekly and on demand after verifying the bundle's integrity, adds the report to the job summary and keeps it as an artifact. In this repository it runs on synthetic samples, since the benchmark data are not stored; a production job would read the current sample from the scoring database and the bundle and holdout from the model registry.
 
+## 15. Expected credit loss and risk parameters
+
+### 15.1 PD term structure
+
+Section 12 estimates the monthly hazard $h_t(x)$. Lifetime expected credit loss needs the timing of default, not only its probability by one horizon. With $S_0 = 1$ and $S_t = \prod_{s \le t} (1 - h_s)$,
+
+$$
+F_t = 1 - S_t, \qquad m_t = S_{t-1} h_t = F_t - F_{t-1}, \qquad \mathrm{PD}_{a,b} = \frac{F_b - F_a}{1 - F_a},
+$$
+
+are the cumulative PD, the marginal PD of default in month $t$ seen from today, and the forward PD of default in $(a, b]$ given survival to month $a$. IFRS 9 measures the loss allowance at 12-month expected credit loss for exposures without a significant increase in credit risk and at lifetime expected credit loss otherwise (IASB, 2014), so each account needs $F_{\min(12, M)}$ and $F_M$ for its remaining contractual term $M$. Both come from one fit, and $\sum_{t \le M} m_t = F_M$ holds by construction, which keeps the 12-month and lifetime figures consistent.
+
+The model is fitted on a 36-month window. For $t > 36$ the hazard of month 36 is carried forward, $h_t = h_{36}$, so that $S_t = S_{36}(1 - h_{36})^{t - 36}$. Flat extrapolation is simple and transparent but assumes that the hazard of a seasoned account no longer changes with age; with a hump-shaped baseline that peaks early, it is likely to overstate PD in later years. Rows of the annual table that rely on extrapolated months are flagged so that they are not read as estimates. Within the window, the portfolio mean of $F_t$ is compared with the Kaplan-Meier estimate (Kaplan and Meier, 1958), which uses no covariates and treats censoring the same way; agreement checks the level of the curve, while Harrell's C in Section 12 checks the ranking.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -400,6 +414,7 @@ ECE is biased upward in finite samples: with ten bins of 300 applicants and defa
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.
 - Hastie, T., and Tibshirani, R. (1990). *Generalized Additive Models*. Chapman and Hall.
 - Hosmer, D. W., and Lemeshow, S. (1980). Goodness of fit tests for the multiple logistic regression model. *Communications in Statistics: Theory and Methods*, 9(10), 1043-1069.
+- International Accounting Standards Board (2014). *IFRS 9 Financial Instruments*. IFRS Foundation.
 - Kamiran, F., and Calders, T. (2012). Data preprocessing techniques for classification without discrimination. *Knowledge and Information Systems*, 33(1), 1-33.
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.

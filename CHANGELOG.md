@@ -12,6 +12,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Latency and throughput benchmark of the scoring API, the batch scorer and each scoring stage (`credit-risk benchmark`).
 - Integrity checks for model bundles: a manifest with the file hash, package version, input schema fingerprint and features, verified on every load before unpickling (`credit-risk verify-bundle`).
 - Monitoring job (`credit-risk monitor`) that grades input and score PSI, approval rate change, excess ECE, the observed to expected default ratio, Hosmer-Lemeshow and the AUC drop against amber and red limits in `configs/monitoring.yaml`, with a weekly GitHub Actions workflow.
+- PD term structure from the discrete-time hazard model: cumulative, marginal and forward PD, 12-month and lifetime PD per account, flat hazard extrapolation beyond the fitted window and a Kaplan-Meier backtest (`credit-risk term-structure`).
 
 ### Changed
 

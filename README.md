@@ -33,7 +33,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse, stability of reason codes under input noise and model refits |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
-| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration, 12-month, lifetime and forward PD term structure from the hazard model, IFRS 9 style staging with 12-month and lifetime expected credit loss |
+| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration, 12-month, lifetime and forward PD term structure from the hazard model, IFRS 9 style staging with 12-month and lifetime expected credit loss, two-stage LGD (cure and loss given no cure) with downturn LGD by observed downturn years, a macro-conditioned model and the Frye-Jacobs link |
 | Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence |
 | Monitoring | PSI and characteristic stability, scheduled monitoring job with amber and red alerts on drift, calibration and discrimination, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
@@ -116,6 +116,28 @@ A synthetic book of 4,000 annuity loans with terms of 24 to 60 months, a 12% int
 | Total | 4,000 | 23,849,857 | 822,666 | 986,573 | 982,595 | 4.1% |
 
 The rule flags 95.6% of the deteriorated accounts as stage 2 or 3, and 95.0% of flagged accounts did deteriorate; the false positives are accounts without deterioration that were 30 days past due. Raising the relative threshold to 3 lowers recall to 81.2% and the allowance by 1.1%. Reproduce with `credit-risk ecl`.
+
+### LGD and downturn LGD (synthetic data)
+
+20 annual default cohorts from a portfolio of 4,000 accounts per year with a long-run PD of 4%, 2,924 defaults in total. A defaulted account cures and loses nothing, or loses a Beta-distributed share of its balance; both the cure probability and the loss given no cure depend on the account and on the systematic factor of its year. Models are fitted on 70% of defaults and scored on the rest.
+
+| Model | MAE | RMSE | $R^2$ | Cure AUC |
+| --- | --- | --- | --- | --- |
+| Long-run mean | 0.329 | 0.359 | 0.000 | |
+| Fractional logit | 0.275 | 0.316 | 0.223 | |
+| Two-stage | 0.274 | 0.316 | 0.224 | 0.690 |
+
+| Estimate | LGD |
+| --- | --- |
+| Long-run, default-weighted | 0.403 |
+| Long-run, year-weighted | 0.358 |
+| Observed in the two worst years | 0.487 |
+| Two-stage model with the annual default rate, at the downturn rate | 0.478 |
+| Frye-Jacobs at the downturn rate | 0.433 |
+| Frye-Jacobs at the 99.9% conditional default rate | 0.514 |
+| Simulator truth at the downturn factor | 0.470 |
+
+On this data the two-stage model is no more accurate than a one-stage fractional logit; its value is that cure and loss severity have separate drivers that can be monitored and stressed separately. Default weighting already raises long-run LGD above the year-weighted average because bad years contribute more defaults. The macro-conditioned model comes closest to the true downturn LGD; Frye-Jacobs at the observed downturn rate understates it, because the simulated recoveries react to the factor more strongly than the one-parameter Frye-Jacobs link implies. Reproduce with `credit-risk lgd`.
 
 ### Field extraction (synthetic applications)
 
@@ -225,10 +247,10 @@ flowchart LR
 │   ├── config.py                   typed YAML configuration
 │   ├── data/                       schema, loader, synthetic generators, vintages,
 │   │                               credit cycles, performance histories, application texts,
-│   │                               loan book at origination and reporting dates
+│   │                               loan book at origination and reporting dates, workouts
 │   ├── features/                   engineered features, WoE binning
 │   ├── models/                     pipelines, scorecard, spline GAM, MLP, stacking, registry, tuning,
-│   │                               conformal, prior shift, reject inference, survival,
+│   │                               conformal, prior shift, reject inference, survival, LGD,
 │   │                               persistence with integrity manifests
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, cost
 │   │                               sensitivity, comparison
@@ -380,6 +402,8 @@ with the supervisory asset correlation $R$ for the corporate, residential mortga
 
 **Staging and expected credit loss.** `portfolio/ecl.py` computes, for an account with $a$ months on book, remaining term $R$ and balance $B$, the discounted expected credit loss over $H$ months, $\mathrm{ECL}_H = \sum_{k=1}^{\min(H,R)} \frac{F_{a+k} - F_{a+k-1}}{S_a}\,\mathrm{LGD}\,\mathrm{EAD}_k\,(1+i)^{-k}$, with the scheduled annuity balance as $\mathrm{EAD}_k$ and the effective interest rate $i$ for discounting. Stage 1 carries 12-month ECL, stage 2 lifetime ECL and stage 3 (90 or more days past due) $\mathrm{LGD} \cdot B$. A significant increase in credit risk compares the lifetime PD over the remaining term, from the attributes at the reporting date, with the PD for the same period expected at origination, both conditional on survival to the reporting date; it requires a ratio of at least 2 and an increase of at least one percentage point, so that low-risk accounts do not move on small absolute changes, and a 30 days past due backstop applies (IASB, 2014). `data/staging.py` builds a loan book with known deterioration, so the rule is checked by its precision and recall, and the stage 2 share and allowance are reported across thresholds.
 
+**LGD.** `models/lgd.py` models realized LGD in two stages, $\mathbb{E}[\mathrm{LGD} \mid x] = \{1 - \pi(x)\}\,\mu(x)$: a logistic regression for the cure probability $\pi$ and a fractional logit (Papke and Wooldridge, 1996) for the expected loss given no cure $\mu$, fitted on non-cured accounts by Bernoulli quasi-likelihood. Recoveries fall when default rates rise (Frye, 2000; Altman et al., 2005), so a downturn LGD is required for capital. The package reports four estimates against the long-run default-weighted LGD: the LGD observed in the years with the highest default rates, the two-stage model refitted with the probit of the annual default rate as a covariate and evaluated at the downturn rate, and the Frye and Jacobs (2012) link $\mathrm{LGD}(\mathrm{DR}) = \Phi[\Phi^{-1}(\mathrm{DR}) - k]/\mathrm{DR}$ with $k = [\Phi^{-1}(\mathrm{PD}) - \Phi^{-1}(\mathrm{PD} \cdot \mathrm{ELGD})]/\sqrt{1 - \rho}$, at the downturn rate and at the 99.9% conditional default rate. `data/recoveries.py` simulates workouts in which both stages load on the systematic factor, so each estimate is compared with the true expected LGD at the downturn factor.
+
 ## LLM decision support
 
 The LLM layer never makes or changes a credit decision. It writes text around a decision the model has already made, and every output is checked before use. [docs/llm_design.md](docs/llm_design.md) gives the architecture, validation rules, evaluation metrics and a failure-mode analysis.
@@ -457,11 +481,12 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *KDD*.
 - Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. *Sociological Methodology*, 13, 61-98.
+- Altman, E. I., Brady, B., Resti, A., and Sironi, A. (2005). The link between default and recovery rates: Theory, empirical evidence, and implications. *Journal of Business*, 78(6), 2203-2228.
 - Banasik, J., Crook, J. N., and Thomas, L. C. (1999). Not if but when will borrowers default. *Journal of the Operational Research Society*, 50(12), 1185-1190.
 - Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
 - Basel Committee on Banking Supervision (2006). *International Convergence of Capital Measurement and Capital Standards: A Revised Framework*. Bank for International Settlements.
-- Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
+- Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *KDD*.
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
@@ -469,8 +494,10 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
-- Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *NeurIPS*.
+- Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
+- Frye, J., and Jacobs, M. (2012). Credit loss and systematic loss given default. *Journal of Credit Risk*, 8(1).
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
+- Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *NeurIPS*.
 - Grinsztajn, L., Oyallon, E., and Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *NeurIPS*.
 - Hand, D. J., and Henley, W. E. (1993). Can reject inference ever work? *IMA Journal of Mathematics Applied in Business and Industry*, 5(1), 45-55.
 - Hardt, M., Price, E., and Srebro, N. (2016). Equality of opportunity in supervised learning. *NeurIPS*.
@@ -486,12 +513,13 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Lopez-Paz, D., and Oquab, M. (2017). Revisiting classifier two-sample tests. *International Conference on Learning Representations*.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *ICLR*.
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *NeurIPS*.
-- Min, S., Krishna, K., Lyu, X., Lewis, M., Yih, W., Koh, P. W., Iyyer, M., Zettlemoyer, L., and Hajishirzi, H. (2023). FActScore: Fine-grained atomic evaluation of factual precision in long form text generation. *EMNLP*.
 - McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages. *Psychometrika*, 12(2), 153-157.
+- Min, S., Krishna, K., Lyu, X., Lewis, M., Yih, W., Koh, P. W., Iyyer, M., Zettlemoyer, L., and Hajishirzi, H. (2023). FActScore: Fine-grained atomic evaluation of factual precision in long form text generation. *EMNLP*.
 - Mitchell, M., et al. (2019). Model cards for model reporting. *FAT\**.
 - Nadeau, C., and Bengio, Y. (2003). Inference for the generalization error. *Machine Learning*, 52(3), 239-281.
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *ICML*.
 - Panickssery, A., Bowman, S. R., and Feng, S. (2024). LLM evaluators recognize and favor their own generations. *NeurIPS*.
+- Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *EMNLP-IJCNLP*.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
@@ -499,8 +527,8 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *FAT\**.
 - Vasicek, O. A. (2002). The distribution of loan portfolio value. *Risk*, 15(12), 160-162.
-- Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.
+- Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
 - Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.

@@ -409,10 +409,29 @@ or 30 or more days past due, and in stage 3 at 90 or more days past due. The def
 
 The thresholds are a policy choice with no unique answer, so the package reports the stage 2 share and the total allowance for several values of $\kappa$. On the synthetic loan book the true deterioration of each account is known, and the same table gives the precision and recall of the stage 2 or 3 flag against it. In this book the allowance changes little with $\kappa$: few accounts change stage, and with a hazard that peaks within the first year and balances that amortize, most of their lifetime loss falls in the next 12 months anyway. The cliff between 12-month and lifetime ECL grows with the remaining term and with hazards that peak later.
 
+### 15.3 Loss given default and downturn LGD
+
+For a defaulted account let $C \in \{0, 1\}$ indicate a cure (return to performing status with no loss) and $L \in [0, 1]$ the loss rate otherwise. Realized LGD is $(1 - C)L$, which has a point mass at zero and a continuous part, a shape that a single linear or logistic regression fits poorly. The two-stage model estimates
+
+$$
+\pi(x) = \Pr(C = 1 \mid x) = \operatorname{expit}(a_c + x^\top b_c), \qquad \mu(x) = \mathbb{E}[L \mid C = 0, x] = \operatorname{expit}(a_l + x^\top b_l),
+$$
+
+and predicts $\{1 - \pi(x)\}\mu(x)$. The first stage is a logistic regression. The second maximizes the Bernoulli quasi-likelihood $\sum_i [L_i \log \mu(x_i) + (1 - L_i)\log\{1 - \mu(x_i)\}]$ over non-cured accounts, which is consistent for $\mu$ whenever the mean is correctly specified, whatever the distribution of $L$ on $[0, 1]$ (Papke and Wooldridge, 1996). The inputs are the log balance at default, months on book, utilization, debt ratio, income and the number of real estate loans. A one-stage fractional logit on realized LGD and the long-run mean are the benchmarks, compared by MAE, RMSE, $R^2$ and mean bias on a holdout, and the cure stage by its AUC.
+
+Default and recovery rates move together over the cycle (Frye, 2000; Altman et al., 2005). Basel requires LGD estimates that reflect economic downturn conditions where these are more conservative than the long-run average (BCBS, 2006). Three estimators are reported, each with a different weakness:
+
+1. *Observed downturn LGD*: the default-weighted mean LGD in the years with the highest default rates (by default the worst 10% of years, at least one). It needs no model but rests on few years and few defaults.
+2. *Macro-conditioned model*: the two-stage model refitted with $\Phi^{-1}(\mathrm{DR}_y)$, the probit of the default rate of the account's year, as an extra input, then evaluated for the whole portfolio at the mean default rate of the downturn years. It uses every year to estimate the sensitivity but assumes that the default rate captures the cycle.
+3. *Frye-Jacobs link*: if loss rate and default rate depend on the same factor in the one-factor model, the LGD conditional on default rate $\mathrm{DR}$ is $\mathrm{LGD}(\mathrm{DR}) = \Phi[\Phi^{-1}(\mathrm{DR}) - k]/\mathrm{DR}$, with $k = [\Phi^{-1}(\mathrm{PD}) - \Phi^{-1}(\mathrm{PD} \cdot \mathrm{ELGD})]/\sqrt{1 - \rho}$ and expected LGD $\mathrm{ELGD}$ (Frye and Jacobs, 2012). It needs only PD, $\rho$ and ELGD, here the long-run default rate, the moment estimate of $\rho$ from Section 13.5 and the default-weighted LGD, and is evaluated at the downturn default rate and at the 99.9% conditional default rate of the IRB formula. Its sensitivity of LGD to the default rate is fixed by those three numbers, not estimated from recoveries.
+
+In the simulation both stages load on the factor, $\pi$ through $+c_c z$ and $\mu$ through $-c_l z$, and the true expected LGD of the portfolio at the mean factor of the downturn years is the benchmark for all three. The long-run default-weighted average already exceeds the year-weighted average, because downturn years contribute more defaults; the year-weighted figure is reported to make that weighting choice visible.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
 - Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. *Sociological Methodology*, 13, 61-98.
+- Altman, E. I., Brady, B., Resti, A., and Sironi, A. (2005). The link between default and recovery rates: Theory, empirical evidence, and implications. *Journal of Business*, 78(6), 2203-2228.
 - Artzner, P., Delbaen, F., Eber, J.-M., and Heath, D. (1999). Coherent measures of risk. *Mathematical Finance*, 9(3), 203-228.
 - Banasik, J., Crook, J. N., and Thomas, L. C. (1999). Not if but when will borrowers default. *Journal of the Operational Research Society*, 50(12), 1185-1190.
 - Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
@@ -431,6 +450,7 @@ The thresholds are a policy choice with no unique answer, so the package reports
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *Annals of Statistics*, 29(5), 1189-1232.
 - Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
+- Frye, J., and Jacobs, M. (2012). Credit loss and systematic loss given default. *Journal of Credit Risk*, 8(1).
 - Goldstein, A., Kapelner, A., Bleich, J., and Pitkin, E. (2015). Peeking inside the black box: Visualizing statistical learning with plots of individual conditional expectation. *Journal of Computational and Graphical Statistics*, 24(1), 44-65.
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *Advances in Neural Information Processing Systems*, 35.
@@ -453,6 +473,7 @@ The thresholds are a policy choice with no unique answer, so the package reports
 - Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., Katz, R., Himmelfarb, J., Bansal, N., and Lee, S.-I. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56-67.
 - Nadeau, C., and Bengio, Y. (2003). Inference for the generalization error. *Machine Learning*, 52(3), 239-281.
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *Proceedings of the 22nd International Conference on Machine Learning*, 625-632.
+- Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
 - Paul, P., Pennell, M. L., and Lemeshow, S. (2013). Standardizing the power of the Hosmer-Lemeshow goodness of fit test in large data sets. *Statistics in Medicine*, 32(1), 67-80.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
@@ -465,8 +486,8 @@ The thresholds are a policy choice with no unique answer, so the package reports
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *Proceedings of the Conference on Fairness, Accountability, and Transparency*, 10-19.
 - Varma, S., and Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics*, 7, 91.
 - Vasicek, O. A. (2002). The distribution of loan portfolio value. *Risk*, 15(12), 160-162.
-- Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.
+- Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Vovk, V., Petej, I., and Fedorova, V. (2015). Large-scale probabilistic predictors with and without guarantees of validity. *Advances in Neural Information Processing Systems*, 28.
 - Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.

@@ -464,6 +464,57 @@ def _ecl(args: argparse.Namespace) -> int:
     return 0
 
 
+def _lgd(args: argparse.Namespace) -> int:
+    import pandas as pd
+    from sklearn.model_selection import train_test_split
+
+    from credit_risk.data.recoveries import (
+        LGD_FEATURES,
+        RecoverySpec,
+        simulate_recoveries,
+    )
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.models.lgd import (
+        compare_lgd_models,
+        downturn_lgd,
+        downturn_years,
+    )
+
+    spec = RecoverySpec(
+        n_years=args.years, obligors_per_year=args.obligors, seed=args.seed
+    )
+    sample = simulate_recoveries(spec)
+    f = sample.frame
+    tr, te = train_test_split(f, test_size=0.3, random_state=args.seed)
+    comparison = compare_lgd_models(
+        tr[LGD_FEATURES],
+        tr["lgd"],
+        tr["cured"],
+        te[LGD_FEATURES],
+        te["lgd"],
+        te["cured"],
+    )
+    print(to_markdown(comparison.round(4)))
+    print()
+    table, context = downturn_lgd(
+        f, LGD_FEATURES, share=args.downturn_share, exposures_per_year=args.obligors
+    )
+    rate = f.groupby("year").size() / args.obligors
+    bad = f["year"].isin(downturn_years(rate, args.downturn_share))
+    z_bad = float(f.loc[bad, "factor"].mean())
+    truth = pd.DataFrame(
+        {
+            "method": ["Simulator truth at downturn factor"],
+            "lgd": [float(sample.true_lgd(z_bad).mean())],
+        }
+    )
+    table = pd.concat([table, truth], ignore_index=True)
+    print(to_markdown(table.round(4)))
+    if args.output:
+        table.to_csv(args.output, index=False)
+    return 0
+
+
 def _reason_stability(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -1093,6 +1144,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None, help="per-account table as CSV")
     p.set_defaults(func=_ecl)
+
+    p = sub.add_parser("lgd", help="two-stage LGD model and downturn LGD")
+    p.add_argument("--years", type=int, default=20)
+    p.add_argument("--obligors", type=int, default=4000, help="accounts per year")
+    p.add_argument("--downturn-share", type=float, default=0.1)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_lgd)
 
     p = sub.add_parser(
         "reason-stability", help="stability of reason codes to noise and refits"

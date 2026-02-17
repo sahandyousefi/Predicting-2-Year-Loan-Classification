@@ -14,6 +14,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Monitoring job (`credit-risk monitor`) that grades input and score PSI, approval rate change, excess ECE, the observed to expected default ratio, Hosmer-Lemeshow and the AUC drop against amber and red limits in `configs/monitoring.yaml`, with a weekly GitHub Actions workflow.
 - PD term structure from the discrete-time hazard model: cumulative, marginal and forward PD, 12-month and lifetime PD per account, flat hazard extrapolation beyond the fitted window and a Kaplan-Meier backtest (`credit-risk term-structure`).
 - IFRS 9 style staging and expected credit loss (`credit-risk ecl`): discounted 12-month and lifetime ECL on amortizing balances, a significant increase in credit risk rule on lifetime PDs over the same remaining period at origination and at the reporting date, a 30 days past due backstop, threshold sensitivity, and a synthetic loan book with known deterioration.
+- Two-stage LGD model (`credit-risk lgd`): cure probability by logistic regression and loss given no cure by fractional logit, compared with a one-stage fractional logit, and downturn LGD from the worst observed years, a model conditioned on the annual default rate and the Frye-Jacobs link, on simulated workouts with a systematic factor.
 
 ### Changed
 

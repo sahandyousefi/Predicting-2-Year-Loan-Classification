@@ -416,6 +416,54 @@ def _term_structure(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ecl(args: argparse.Namespace) -> int:
+    from credit_risk.data.staging import StagingSpec, make_staging_sample
+    from credit_risk.data.survival import (
+        DURATION,
+        EVENT,
+        SurvivalSpec,
+        simulate_survival,
+    )
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.features.engineering import (
+        FEATURE_COLUMNS,
+        add_engineered_features,
+    )
+    from credit_risk.models.survival import DiscreteTimeHazard
+    from credit_risk.portfolio.ecl import (
+        StagingRule,
+        stage_summary,
+        staging_table,
+        threshold_sensitivity,
+    )
+    from credit_risk.portfolio.term_structure import term_structure
+
+    def features(frame):
+        return add_engineered_features(frame)[FEATURE_COLUMNS]
+
+    history = simulate_survival(SurvivalSpec(n=args.n_history, seed=args.seed)).frame
+    model = DiscreteTimeHazard().fit(
+        features(history), history[DURATION], history[EVENT]
+    )
+    book = make_staging_sample(StagingSpec(n=args.n, seed=args.seed))
+    horizon = int(book.loans["term"].max())
+    ts_orig = term_structure(model, features(book.origination), horizon)
+    ts_rep = term_structure(model, features(book.reporting), horizon)
+    rule = StagingRule(relative=args.relative, absolute=args.absolute)
+    table = staging_table(ts_orig, ts_rep, book.loans, args.lgd, rule)
+    money = {"balance": 0, "ecl_12m": 0, "ecl_lifetime": 0, "allowance": 0}
+    print(to_markdown(stage_summary(table).round({**money, "coverage": 4})))
+    print()
+    sens = threshold_sensitivity(
+        ts_orig, ts_rep, book.loans, lgd=args.lgd, absolute=args.absolute
+    )
+    print(to_markdown(sens.round({"allowance": 0}).round(4)))
+    if args.output:
+        loans = book.loans.drop(columns="balance")
+        table.join(loans).to_csv(args.output, index=False)
+    return 0
+
+
 def _reason_stability(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -1035,6 +1083,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None, help="per-account PDs as CSV")
     p.set_defaults(func=_term_structure)
+
+    p = sub.add_parser("ecl", help="IFRS 9 style staging and expected credit loss")
+    p.add_argument("--n", type=int, default=4000, help="accounts in the loan book")
+    p.add_argument("--n-history", type=int, default=6000)
+    p.add_argument("--lgd", type=float, default=0.45)
+    p.add_argument("--relative", type=float, default=2.0)
+    p.add_argument("--absolute", type=float, default=0.01)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None, help="per-account table as CSV")
+    p.set_defaults(func=_ecl)
 
     p = sub.add_parser(
         "reason-stability", help="stability of reason codes to noise and refits"

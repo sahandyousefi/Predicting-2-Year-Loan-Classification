@@ -33,7 +33,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse, stability of reason codes under input noise and model refits |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
-| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration, 12-month, lifetime and forward PD term structure from the hazard model |
+| Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration, 12-month, lifetime and forward PD term structure from the hazard model, IFRS 9 style staging with 12-month and lifetime expected credit loss |
 | Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence |
 | Monitoring | PSI and characteristic stability, scheduled monitoring job with amber and red alerts on drift, calibration and discrimination, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
@@ -103,6 +103,19 @@ When selection depends only on observed attributes, the approved-only model is c
 | Binary, censored as good | 24 | 14,000 | 0.114 | 0.152 | 0.038 | 0.804 |
 
 Ranking is the same for all three, but the binary models are biased in level: dropping accounts censored before month 24 keeps every early default and loses survivors, which overstates PD by about 28%, and counting them as good understates it by about 25%. The hazard model uses each account for the months it was observed and gives 12-month and lifetime PDs from one fit. Reproduce with `credit-risk survival --n 20000 --censor-rate 0.03`.
+
+### Staging and expected credit loss (synthetic data)
+
+A synthetic book of 4,000 annuity loans with terms of 24 to 60 months, a 12% interest rate and random ages, observed at origination and at a reporting date. 15% of accounts deteriorate after origination (higher utilization, new delinquencies, lower income, some in arrears) and 10% improve. PDs come from the hazard model fitted on 6,000 simulated histories, LGD is 45%, and an account moves to stage 2 when its lifetime PD over the remaining term is at least twice, and at least one percentage point above, the PD expected for that period at origination, or when it is 30 or more days past due.
+
+| Stage | Accounts | Balance | 12-month ECL | Lifetime ECL | Allowance | Coverage |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 3,385 | 20,130,693 | 563,987 | 679,198 | 563,987 | 2.8% |
+| 2 | 562 | 3,405,450 | 233,479 | 277,436 | 277,436 | 8.1% |
+| 3 | 53 | 313,714 | 25,200 | 29,939 | 141,171 | 45.0% |
+| Total | 4,000 | 23,849,857 | 822,666 | 986,573 | 982,595 | 4.1% |
+
+The rule flags 95.6% of the deteriorated accounts as stage 2 or 3, and 95.0% of flagged accounts did deteriorate; the false positives are accounts without deterioration that were 30 days past due. Raising the relative threshold to 3 lowers recall to 81.2% and the allowance by 1.1%. Reproduce with `credit-risk ecl`.
 
 ### Field extraction (synthetic applications)
 
@@ -211,7 +224,8 @@ flowchart LR
 │   ├── cli.py                      credit-risk command
 │   ├── config.py                   typed YAML configuration
 │   ├── data/                       schema, loader, synthetic generators, vintages,
-│   │                               credit cycles, performance histories, application texts
+│   │                               credit cycles, performance histories, application texts,
+│   │                               loan book at origination and reporting dates
 │   ├── features/                   engineered features, WoE binning
 │   ├── models/                     pipelines, scorecard, spline GAM, MLP, stacking, registry, tuning,
 │   │                               conformal, prior shift, reject inference, survival,
@@ -222,7 +236,7 @@ flowchart LR
 │   ├── monitoring/                 drift, monitoring job, experiment tracking
 │   ├── portfolio/                  rating scale, IRB capital, loss simulation,
 │   │                               stress testing, PIT and TTC calibration,
-│   │                               PD term structure
+│   │                               PD term structure, staging and expected credit loss
 │   ├── serving/                    batch scoring, FastAPI service, latency benchmark
 │   ├── reporting/                  validation figures, HTML validation report
 │   ├── validation/                 leakage audit, adversarial validation, collinearity,
@@ -363,6 +377,8 @@ with the supervisory asset correlation $R$ for the corporate, residential mortga
 **Point-in-time and through-the-cycle PDs.** A through-the-cycle PD is calibrated to the long-run average default rate and changes only when the borrower does; a point-in-time PD also follows the economy. In the one-factor model the second is the first conditioned on the current factor, $\mathrm{PD}^{\mathrm{PIT}}_t = \Phi\{(\Phi^{-1}(\mathrm{PD}^{\mathrm{TTC}}) - \sqrt{R}\,z_t)/\sqrt{1-R}\}$. `data/cycle.py` generates quarterly vintages whose factor follows a noisy sine wave, with known TTC and PIT PDs for every borrower. `portfolio/pit_ttc.py` recentres model PDs on the long-run average default rate, recovers the factor of each vintage from its observed default rate, estimates the asset correlation from the variance of $\Phi^{-1}$ of vintage default rates, and back-tests TTC PDs against PIT PDs built from the previous vintage's factor. On the synthetic cycle the TTC PD is unbiased over the cycle but wrong in most individual vintages, and the lagged PIT PD has a much smaller mean absolute error, because the cycle is persistent.
 
 **PD term structure.** `portfolio/term_structure.py` turns the monthly hazards of the survival model into the curves an expected credit loss calculation needs: survival $S_t = \prod_{s \le t}(1 - h_s)$, cumulative PD $F_t = 1 - S_t$, marginal PD $m_t = S_{t-1} h_t$ and the forward PD $(F_b - F_a)/(1 - F_a)$ of default in $(a, b]$ given survival to $a$. The 12-month PD is $F_{\min(12, M)}$ and the lifetime PD is $F_M$ for remaining term $M$, per account. Maturities beyond the 36 months the model was fitted on hold the hazard of the last fitted month constant, and every row of the annual table records whether it is extrapolated. The mean curve is backtested against Kaplan-Meier within the fitted window. `credit-risk term-structure --max-months 60` prints the annual table and the backtest and writes 12-month and lifetime PDs per account.
+
+**Staging and expected credit loss.** `portfolio/ecl.py` computes, for an account with $a$ months on book, remaining term $R$ and balance $B$, the discounted expected credit loss over $H$ months, $\mathrm{ECL}_H = \sum_{k=1}^{\min(H,R)} \frac{F_{a+k} - F_{a+k-1}}{S_a}\,\mathrm{LGD}\,\mathrm{EAD}_k\,(1+i)^{-k}$, with the scheduled annuity balance as $\mathrm{EAD}_k$ and the effective interest rate $i$ for discounting. Stage 1 carries 12-month ECL, stage 2 lifetime ECL and stage 3 (90 or more days past due) $\mathrm{LGD} \cdot B$. A significant increase in credit risk compares the lifetime PD over the remaining term, from the attributes at the reporting date, with the PD for the same period expected at origination, both conditional on survival to the reporting date; it requires a ratio of at least 2 and an increase of at least one percentage point, so that low-risk accounts do not move on small absolute changes, and a 30 days past due backstop applies (IASB, 2014). `data/staging.py` builds a loan book with known deterioration, so the rule is checked by its precision and recall, and the stage 2 share and allowance are reported across thresholds.
 
 ## LLM decision support
 

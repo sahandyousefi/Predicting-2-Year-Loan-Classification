@@ -383,6 +383,32 @@ are the cumulative PD, the marginal PD of default in month $t$ seen from today, 
 
 The model is fitted on a 36-month window. For $t > 36$ the hazard of month 36 is carried forward, $h_t = h_{36}$, so that $S_t = S_{36}(1 - h_{36})^{t - 36}$. Flat extrapolation is simple and transparent but assumes that the hazard of a seasoned account no longer changes with age; with a hump-shaped baseline that peaks early, it is likely to overstate PD in later years. Rows of the annual table that rely on extrapolated months are flagged so that they are not read as estimates. Within the window, the portfolio mean of $F_t$ is compared with the Kaplan-Meier estimate (Kaplan and Meier, 1958), which uses no covariates and treats censoring the same way; agreement checks the level of the curve, while Harrell's C in Section 12 checks the ranking.
 
+### 15.2 Staging and expected credit loss
+
+Consider an account with $a$ months on book at the reporting date, remaining term $R$, balance $B$, monthly effective interest rate $i$ and loss given default $\mathrm{LGD}$. Conditional on survival to the reporting date, the probability of default in the $k$-th month after it is $q_k = (F_{a+k} - F_{a+k-1})/S_a$, where $F$ and $S$ are evaluated with the attributes observed at the reporting date. For an annuity loan the exposure at the start of month $k$ is the scheduled balance
+
+$$
+\mathrm{EAD}_k = B\,\frac{(1+i)^R - (1+i)^{k-1}}{(1+i)^R - 1},
+$$
+
+and the expected credit loss over $H$ months is
+
+$$
+\mathrm{ECL}_H = \mathrm{LGD} \sum_{k=1}^{\min(H, R)} q_k\,\mathrm{EAD}_k\,(1+i)^{-k}.
+$$
+
+The allowance is $\mathrm{ECL}_{12}$ in stage 1, $\mathrm{ECL}_R$ in stage 2 and $\mathrm{LGD} \cdot B$ in stage 3. Discounting at the effective interest rate and taking the expected shortfall over the remaining contractual term follow IFRS 9 (IASB, 2014); prepayment is ignored, which overstates exposure for accounts likely to repay early, and LGD is a constant here and is modeled in Section 15.3.
+
+The standard asks whether the risk of default over the expected life has increased significantly since initial recognition. The comparison must be over the same period: the PD for months $a+1, \dots, a+R$ seen from the reporting date, $\mathrm{PD}^{\mathrm{now}} = \sum_{k \le R} q_k$, against the PD of the same months expected at origination, computed in the same way from the origination attributes. Comparing the current lifetime PD with the full-term PD at origination would mix the passage of time with a change in risk. An account is in stage 2 when
+
+$$
+\mathrm{PD}^{\mathrm{now}} \ge \kappa\,\mathrm{PD}^{\mathrm{orig}} \quad\text{and}\quad \mathrm{PD}^{\mathrm{now}} - \mathrm{PD}^{\mathrm{orig}} \ge \delta,
+$$
+
+or 30 or more days past due, and in stage 3 at 90 or more days past due. The defaults are $\kappa = 2$ and $\delta = 0.01$. A relative criterion alone moves very low-risk accounts on immaterial changes; an absolute criterion alone is too strict for high-risk accounts, so both are required.
+
+The thresholds are a policy choice with no unique answer, so the package reports the stage 2 share and the total allowance for several values of $\kappa$. On the synthetic loan book the true deterioration of each account is known, and the same table gives the precision and recall of the stage 2 or 3 flag against it. In this book the allowance changes little with $\kappa$: few accounts change stage, and with a hazard that peaks within the first year and balances that amortize, most of their lifetime loss falls in the next 12 months anyway. The cliff between 12-month and lifetime ECL grows with the remaining term and with hazards that peak later.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.

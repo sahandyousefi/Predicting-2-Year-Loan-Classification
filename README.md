@@ -177,6 +177,20 @@ The test default rate is 14.7%. Cross-validation selects Platt scaling (out-of-f
 
 The baseline is exact on the phrasings it covers and misses the rest, so its errors are all omissions; per field, accuracy ranges from 0.68 (age) to 1.00 (purpose). The quote check makes fabricated values impossible to accept, but not a correct number assigned to the wrong field, which the tests show with a deliberately misattributing mock. Reproduce with `credit-risk extract-eval --n 500 --provider rules`, or `--provider openai` with the `LLM_*` variables set.
 
+### Selective extraction (synthetic applications)
+
+500 generated applications, extracted $K$ times by simulated runs that alternate prompt versions. Each run is the rule-based extractor with independent errors: every field is dropped, or for counts replaced by another count with its quote, with probability 0.1. A field is used when the share of runs returning the consensus value reaches a threshold. The threshold is the lowest whose one-sided 95% Clopper-Pearson lower bound on accuracy is at least 0.99 on the first 250 applications, and it is applied to the other 250.
+
+| Runs $K$ | Threshold | Coverage | Accuracy | Errors |
+| --- | --- | --- | --- | --- |
+| 1, no abstention | | 0.723 | 0.972 | 48 |
+| 1 | none qualifies | 0 | | 0 |
+| 2 | 1 | 0.631 | 0.998 | 3 |
+| 3 | 2/3 | 0.757 | 0.997 | 5 |
+| 5 | 1/5 | 0.775 | 0.999 | 2 |
+
+Coverage is the share of stated fields answered and accuracy the share of answered fields that are correct. Agreement removes most of the simulated errors because they are independent between runs, and with more runs a plurality vote recovers fields that a single run dropped, so coverage approaches the 0.775 the error-free rules reach on these applications. Fields that every run misses, the phrasings outside the rules, stay missing at any threshold: agreement cannot detect an error shared by all runs. The error process is simulated, so the table shows the mechanism and the threshold rule, not the gain for a real model; with a provider, `--provider openai --versions 1 2` gives the same table from the two prompt versions. Reproduce with `credit-risk selective-extract --runs 3`.
+
 ### Personal data redaction (synthetic applications)
 
 500 generated applications with one sentence per entity type inserted with probability 0.5; 20% of these sentences use a form the rules do not cover, and 30% of applications contain a decoy sentence without personal data. Recall counts an entity as removed only if every character is replaced.
@@ -380,6 +394,7 @@ credit-risk monitor artifacts/holdout.csv current.csv --thresholds configs/monit
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 credit-risk retrieval-eval --k 3
 credit-risk pii-eval --n 500 --hard-rate 0.2
+credit-risk selective-extract --runs 3 --target 0.99
 ```
 
 `credit-risk synthesize data/synthetic.csv` writes a synthetic sample, which is enough to run every command without the real data.
@@ -481,6 +496,7 @@ The LLM layer never makes or changes a credit decision. It writes text around a 
 - **Analyst summaries.** Retrieval-augmented generation (Lewis et al., 2020) over a small credit policy written for this project. Policy sections are retrieved with a character n-gram TF-IDF retriever, Okapi BM25 (Robertson and Zaragoza, 2009), a dense retriever (latent semantic analysis offline, Sentence-BERT (Reimers and Gurevych, 2019) with the `embed` extra) or a hybrid that fuses their rankings by reciprocal rank fusion (Cormack et al., 2009). Any citation of a section that was not shown to the model is flagged.
 - **Policy questions.** Staff questions are answered from the top three policy sections as a list of atomic claims, each citing its sections. Every claim is scored against the text it cites: all its numbers must appear there and most of its content words must be covered, so a changed threshold or an off-topic citation is caught. An optional second model call judges entailment for reversals that reuse the policy's words. Questions the policy does not cover should be declined, and `credit-risk policy-qa` reports claim faithfulness, citation precision, key-fact recall and abstention on a labeled set of answerable and unanswerable questions (Min et al., 2023).
 - **Field extraction.** Free-text applications are turned into the model's input attributes. For every field the model must return the value and a verbatim quote from the application; a value is accepted only if the quote occurs in the text, contains that number after unit handling (`5.5k`, `$4,200`, `62%`, `twice`), and the value has the declared type and bounds. Rejected fields are set to null and the application goes to review, so no number reaches the credit model unless the applicant wrote it. A rule-based extractor with the same output format is the baseline and the offline mock.
+- **Selective extraction.** Each application is extracted with several prompt versions, and each field gets the consensus value and the share of runs that agree with it (Wang et al., 2023). Fields below a confidence threshold are not used and go to review. The threshold is the lowest whose Clopper-Pearson lower bound on accuracy, on a calibration split, reaches a target such as 0.99, and coverage against accuracy is reported on held-out applications (Geifman and El-Yaniv, 2017).
 - **Personal data.** Names, street addresses, email addresses, phone numbers, social security numbers and account numbers in application text are replaced by typed placeholders before the extraction prompt is built, and quotes are validated against the redacted text. `credit-risk pii-eval` measures recall and precision by entity type on synthetic applications with known spans.
 - **Bureau consistency.** Extracted fields are compared with the bureau record. A difference beyond tolerance in the direction that flatters the applicant (income above the bureau value, debt, utilization or delinquencies below it, or a different age) is a material finding with a reason code and sends the application to review. Model inputs always take the bureau value when one exists.
 - **Evaluation.** A fixed set of reason code combinations measures format compliance, grounding, hallucination and fallback rates for any provider. Retrieval is measured with recall@k and MRR on labeled queries, split into queries that reuse the policy wording and paraphrases, with paired bootstrap intervals for the MRR difference between retrievers.
@@ -554,6 +570,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *KDD*.
+- Clopper, C. J., and Pearson, E. S. (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. *Biometrika*, 26(4), 404-413.
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
 - Cormack, G. V., Clarke, C. L. A., and Buettcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. *Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval*, 758-759.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
@@ -563,6 +580,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
 - Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
 - Frye, J., and Jacobs, M. (2012). Credit loss and systematic loss given default. *Journal of Credit Risk*, 8(1).
+- Geifman, Y., and El-Yaniv, R. (2017). Selective classification for deep neural networks. *Advances in Neural Information Processing Systems*, 30.
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *NeurIPS*.
 - Grinsztajn, L., Oyallon, E., and Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *NeurIPS*.
@@ -600,6 +618,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.
 - Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
+- Wang, X., Wei, J., Schuurmans, D., Le, Q., Chi, E., Narang, S., Chowdhery, A., and Zhou, D. (2023). Self-consistency improves chain of thought reasoning in language models. *International Conference on Learning Representations*.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
 - Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.
 - Zadrozny, B., and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *Proceedings of the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 694-699.

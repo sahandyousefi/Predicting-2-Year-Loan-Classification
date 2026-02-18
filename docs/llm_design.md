@@ -190,6 +190,22 @@ Application text can contain the applicant's name, address, contact details, soc
 
 Detection is rule based. Structured identifiers are matched by pattern: email addresses, North American phone numbers with separators, social security numbers in the 3-2-4 form, card numbers in groups of four, unformatted digit runs of eight or more, and shorter numbers introduced as an account, routing or member number. Street addresses need a house number, capitalized street words and a street suffix, with optional unit, city, state and ZIP code. Names need a cue ("my name is", "regards,", a title such as "Mr.") followed by capitalized words. Where spans overlap, the longer one is kept. The patterns exclude what the extractor needs: amounts with a currency sign or thousands separator, numbers of up to seven digits, ages, percentages and counts. Rules were chosen over a statistical named entity recognizer because their behaviour on figures is predictable and testable, which matters more here than recall on unusual forms; a recognizer can be added as a second detector without changing the interface.
 
+### 3.13 Selective extraction
+
+Validation in Section 3.8 rejects a value the applicant did not write, but it accepts a number the applicant wrote under the wrong field, and it says nothing about how reliable an accepted field is. `llm.selective` estimates that reliability from agreement between runs. Each application is extracted by $K$ runs $j = 1, \dots, K$, which differ in prompt version or client, giving validated values $v_{fj}$ for field $f$ (null if not stated or rejected). The consensus $\hat v_f$ is the most frequent non-null value, with ties broken by run order, and its confidence is
+
+$$c_f = \frac{1}{K} \sum_{j=1}^{K} \mathbf{1}\{v_{fj} = \hat v_f\},$$
+
+so a null counts against the consensus. This is the self-consistency idea of Wang et al. (2023) applied field by field. A field is used when $c_f \ge \tau$; otherwise the extractor abstains and the field goes to review.
+
+The threshold controls a trade-off between coverage, the share of stated fields answered, and selective accuracy, the share of answered fields that are correct (Geifman and El-Yaniv, 2017). It is chosen on a calibration split as the lowest attainable $\tau$ for which the one-sided $1 - \alpha$ Clopper-Pearson lower bound on the accuracy of answered fields is at least a target $a^\ast$ (Clopper and Pearson, 1934):
+
+$$\tau^\ast = \min\{\tau : \mathrm{Beta}^{-1}(\alpha;\, k_\tau,\, n_\tau - k_\tau + 1) \ge a^\ast\},$$
+
+where $n_\tau$ fields are answered at $\tau$ and $k_\tau$ of them are correct. Using the bound rather than the observed accuracy keeps a threshold from being chosen on a few lucky answers. Fields are not independent within an application, so the bound is approximate. The threshold is then applied to held-out applications.
+
+Agreement can only detect errors that differ between runs. An error that every run makes, such as a phrasing that no prompt handles or a systematic misreading, yields full agreement on a wrong value or a shared null. Runs should therefore differ in more than their random seed: different prompt versions, and where possible different models.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.
@@ -266,6 +282,18 @@ Integers must match exactly, amounts within half a dollar and fractions within 0
 
 **Prompt versions.** `credit-risk prompt-report --task notices|extraction --versions 1 2` runs every version on the same cases with the same client and reports the task metrics, prompt tokens per call, cost and fingerprint of each. Because the outcomes are paired by case, the difference in success rate between a version and the baseline is tested with the exact McNemar test (McNemar, 1947), which uses only the discordant cases: with $b$ cases where only the baseline succeeds and $c$ where only the other version does, $b \sim \mathrm{Binomial}(b + c, 1/2)$ under the null hypothesis of equal success rates. With eight notice cases the smallest attainable p-value is $2 \cdot 2^{-8} \approx 0.008$, reached only if one version wins on every case, so the notice set is a regression check and the 200-application extraction set is the one with power to separate versions. The offline baselines ignore the prompt, so they give identical quality for both versions and show only the token cost of the longer candidate prompts; quality differences require a real provider.
 
+**Selective extraction.** Offline, each run is the rule-based extractor with independent errors seeded by the prompt text: with probability $p$ a field is dropped or, for counts, replaced by another count with its quote, which passes validation. `credit-risk selective-extract` extracts 500 applications, chooses $\tau^\ast$ for $a^\ast = 0.99$ and $\alpha = 0.05$ on the first 250 and reports coverage and accuracy on the other 250. With $p = 0.1$:
+
+| Runs $K$ | $\tau^\ast$ | Coverage | Accuracy |
+| --- | --- | --- | --- |
+| 1, no abstention | | 0.723 | 0.972 |
+| 1 | none | 0 | |
+| 2 | 1 | 0.631 | 0.998 |
+| 3 | 2/3 | 0.757 | 0.997 |
+| 5 | 1/5 | 0.775 | 0.999 |
+
+A single run cannot be certified at 0.99 because all its answers have the same confidence. Two runs certify only unanimous fields and lose coverage to fields either run dropped; three or more runs recover them by plurality, and coverage approaches the 0.775 of the error-free rules on the evaluation half, which is the ceiling set by phrasings outside the rules. The simulated errors are independent by construction, which is the most favourable case for agreement; for a real model the same harness measures how far its errors are shared between prompt versions.
+
 **Redaction.** `data/synthetic_pii.py` inserts one sentence per entity type into synthetic applications, each with probability 0.5, and records the character span of the entity. A share of 20% of the sentences uses a form outside the rules (a lower-case name without a cue, a phone number separated by spaces, a member number introduced in other words, an email address written out), and 30% of applications get a decoy sentence with no personal data (a company name after "my employer is", "I am Self Employed", an eight-digit quote number, a year). A gold entity counts as recalled when placeholders cover all of its characters, whatever their type; a predicted span is a true positive when it overlaps a gold entity. The leak rate is the share of applications in which some entity survives. `credit-risk pii-eval` reports these by type, splits recall into rule forms and other forms, and runs the extraction evaluation on the same texts with and without redaction.
 
 | Entity | Entities | Recall | Recall, rule forms | Recall, other forms | Precision |
@@ -296,6 +324,7 @@ On 500 applications the rules recall every entity written in a form they cover a
 | Misstated policy in an answer to staff | Atomic claims scored against the cited section text; optional judge; decline when not covered | Paraphrased reversals that pass both the lexical check and the judge |
 | Prompt injection through applicant text | Sanitization, pattern screen, manual review | Paraphrased attacks; mitigated by the lack of tools and decision access |
 | Extracted value not written by the applicant | Verbatim quote required and checked against the text; quote must contain the value | A misread quote, for example a count attached to the wrong delinquency bucket, passes when the number appears in it |
+| Unreliable accepted field | Agreement across prompt versions, abstention below a threshold certified on a calibration split | Errors shared by every run receive full confidence |
 | Misstated or misattributed field | Comparison with the bureau record; bureau values take precedence in model inputs | Fields without a bureau counterpart, such as the loan purpose, are not verified |
 | Silent prompt drift | Versioned prompt files and fingerprints on every output | None when fingerprints are monitored |
 | Provider outage or rate limit | Exponential backoff; template notices need no LLM | Summaries are unavailable during an outage |
@@ -317,10 +346,12 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 ## References
 
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
+- Clopper, C. J., and Pearson, E. S. (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. *Biometrika*, 26(4), 404-413.
 - Code of Federal Regulations, Title 12, Part 1002 (Regulation B, Equal Credit Opportunity Act), Section 1002.9, Notifications.
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
 - Cormack, G. V., Clarke, C. L. A., and Buettcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. *Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval*, 758-759.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
+- Geifman, Y., and El-Yaniv, R. (2017). Selective classification for deep neural networks. *Advances in Neural Information Processing Systems*, 30.
 - Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security*, 79-90.
 - Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Kuttler, H., Lewis, M., Yih, W., Rocktaschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems*, 33.
 - Manning, C. D., Raghavan, P., and Schutze, H. (2008). *Introduction to Information Retrieval*. Cambridge University Press.
@@ -331,4 +362,5 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
 - Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4), 333-389.
 - Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L., Liu, Q., Liu, T., and Sui, Z. (2024). Large language models are not fair evaluators. *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics*.
+- Wang, X., Wei, J., Schuurmans, D., Le, Q., Chi, E., Narang, S., Chowdhery, A., and Zhou, D. (2023). Self-consistency improves chain of thought reasoning in language models. *International Conference on Learning Representations*.
 - Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin, Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E., and Stoica, I. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *Advances in Neural Information Processing Systems*, 36.

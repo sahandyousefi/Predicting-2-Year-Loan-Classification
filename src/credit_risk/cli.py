@@ -914,6 +914,34 @@ def _pii_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _selective_extract(args: argparse.Namespace) -> int:
+    from credit_risk.data.synthetic_applications import make_applications
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import MockLLM, get_client
+    from credit_risk.llm.selective import Run, noisy_rule_responder, selective_study
+
+    sample = make_applications(args.n, seed=args.seed)
+    if args.provider == "rules":
+        runs: list[Run] = [
+            (MockLLM(noisy_rule_responder(args.error_rate, seed=i)), 1 + i % 2)
+            for i in range(args.runs)
+        ]
+    else:
+        client = get_client(args.provider)
+        runs = [(client, v) for v in args.versions]
+    table, summary = selective_study(
+        runs, sample.texts, sample.gold, target=args.target, alpha=args.alpha
+    )
+    print(to_markdown(table.round(4)))
+    print(
+        " ".join(
+            f"{k}={v:.4f}" if isinstance(v, float) else f"{k}={v}"
+            for k, v in summary.items()
+        )
+    )
+    return 0
+
+
 def _consistency(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -1454,6 +1482,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_pii_eval)
+
+    p = sub.add_parser(
+        "selective-extract", help="extraction with abstention by run agreement"
+    )
+    p.add_argument("--n", type=int, default=500)
+    p.add_argument("--runs", type=int, default=3, help="simulated runs (rules)")
+    p.add_argument("--error-rate", type=float, default=0.1, help="per run (rules)")
+    p.add_argument(
+        "--versions", type=int, nargs="+", default=[1, 2], help="prompt versions"
+    )
+    p.add_argument("--provider", default="rules")
+    p.add_argument("--target", type=float, default=0.99, help="accuracy to certify")
+    p.add_argument("--alpha", type=float, default=0.05)
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=_selective_extract)
 
     p = sub.add_parser("consistency", help="detection of misstated application fields")
     p.add_argument("--n", type=int, default=1000)

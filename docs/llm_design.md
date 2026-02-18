@@ -34,7 +34,7 @@ flowchart TB
     subgraph Summary["Analyst summary"]
         R --> Q[Retrieval queries]
         P --> Q
-        Q --> RET[Policy retriever: TF-IDF or Sentence-BERT]
+        Q --> RET[Policy retriever: TF-IDF, BM25, dense or hybrid]
         POL[(Credit policy sections)] --> RET
         RET --> SP[Prompt underwriter_summary v1]
         R --> SP
@@ -123,7 +123,12 @@ A failed draft is regenerated once. If the second draft also fails, a determinis
 The credit policy in `llm/policy/` is written for this project and is illustrative. It is split into one chunk per second-level section whose heading carries an identifier such as `POL-3`. Two retrievers share one interface:
 
 - `TfidfRetriever` ranks chunks by cosine similarity of character 3- to 5-gram TF-IDF vectors with sublinear term frequency. Character n-grams make the match robust to inflection ("utilization", "utilized") without a stemmer.
-- `EmbeddingRetriever` ranks chunks by cosine similarity of normalized Sentence-BERT embeddings (Reimers and Gurevych, 2019) and is available with the `embed` extra.
+- `BM25Retriever` ranks chunks by Okapi BM25 on lower-cased, lightly stemmed words without stopwords (Robertson and Zaragoza, 2009). For query terms $t$, chunk $d$ of length $|d|$ and mean length $\overline{|d|}$,
+  $$\mathrm{BM25}(q, d) = \sum_{t \in q} \log\Big(1 + \frac{N - n_t + 0.5}{n_t + 0.5}\Big) \frac{f_{t,d}\,(k_1 + 1)}{f_{t,d} + k_1 (1 - b + b\,|d| / \overline{|d|})},$$
+  with $N$ chunks, $n_t$ of them containing $t$, $k_1 = 1.2$ and $b = 0.75$.
+- `LsaRetriever` projects word TF-IDF vectors on the eight leading singular vectors of the chunk-term matrix (latent semantic analysis; Deerwester et al., 1990) and ranks by cosine similarity, so a query can match through co-occurring terms it does not contain. It is the offline dense retriever.
+- `EmbeddingRetriever` ranks chunks by cosine similarity of normalized Sentence-BERT embeddings (Reimers and Gurevych, 2019) and replaces LSA as the dense retriever when the `embed` extra is installed.
+- `HybridRetriever` fuses the full rankings of several retrievers by reciprocal rank fusion (Cormack et al., 2009): chunk $d$ scores $\sum_m w_m / (c + r_m(d))$, where $r_m(d)$ is its rank under retriever $m$ and $c = 60$. Ranks are fused rather than scores because a BM25 score and a cosine similarity are on different scales, and a learned combination would need more labeled queries than exist.
 
 For a case, one query is built from the decision and all reason descriptions, and one query from each reason description alone. The union of the top two hits per query, in order of first appearance, is passed to the prompt. This favours coverage of every reason over the precision of a single query.
 
@@ -214,7 +219,17 @@ The offline judge applies the lexical validator to single notices and ranks pair
 
 $$\mathrm{recall@}k = \frac{1}{|Q|}\sum_{q} \frac{\lvert \{r_{q,1},\dots,r_{q,k}\} \cap \mathcal{R}_q \rvert}{\lvert \mathcal{R}_q \rvert}, \qquad \mathrm{MRR} = \frac{1}{|Q|}\sum_q \frac{1}{\operatorname{rank}_q},$$
 
-where $\operatorname{rank}_q$ is the position of the first relevant section, with $1/\operatorname{rank}_q = 0$ when none is retrieved (Manning et al., 2008). On the current query set the TF-IDF retriever reaches recall@3 of 0.9 and MRR of 0.87. The query set is small and written by the same author as the policy, so these figures check the retriever for regressions; they are not an estimate of performance on a real policy library.
+where $\operatorname{rank}_q$ is the position of the first relevant section, with $1/\operatorname{rank}_q = 0$ when none is retrieved (Manning et al., 2008). The 24 queries in `llm/eval/retrieval_queries.yaml` are of two kinds: 10 reuse the wording of the section they need and 14 are paraphrases written to avoid it. `credit-risk retrieval-eval` reports both metrics by kind for each retriever and the MRR difference to a baseline, paired by query, with a percentile bootstrap interval over queries.
+
+| Retriever | Recall@3, lexical | Recall@3, paraphrase | MRR | MRR difference to TF-IDF (95% CI) |
+| --- | --- | --- | --- | --- |
+| TF-IDF | 0.90 | 0.50 | 0.679 | |
+| BM25 | 1.00 | 0.57 | 0.698 | 0.019 (-0.101, 0.135) |
+| LSA | 1.00 | 0.50 | 0.705 | 0.026 (-0.111, 0.152) |
+| RRF of BM25 and LSA | 1.00 | 0.57 | 0.693 | 0.014 (-0.113, 0.133) |
+| RRF of all three | 1.00 | 0.50 | 0.696 | 0.017 (-0.097, 0.130) |
+
+All retrievers are reliable on lexical queries and recover about half of the paraphrases. Fusion does not beat the best single retriever, which is expected when the fused lists make the same errors: BM25 and LSA are built from the same word counts, so they fail on the same paraphrases. The gain from hybrid retrieval reported in the literature comes from combining a lexical retriever with a trained encoder whose errors differ. With 24 queries, a difference in MRR smaller than about 0.1 cannot be detected, so the table supports keeping TF-IDF as the default, not a ranking of the alternatives. The query set is small and written by the same author as the policy, so these figures check the retrievers for regressions; they are not an estimate of performance on a real policy library.
 
 **Adversarial notices.** `llm/eval/notice_attacks.yaml` is a red-team set for the validator rather than for a model: 28 drafts written to fail in a specific way, each with the model's reason codes and the expected verdict. Explicit prohibited terms, proxy terms, reordered, omitted or duplicated codes, invented reasons under an unknown or a valid code, swapped statements and more than four reasons should be rejected; five benign drafts contain words a careless lexicon would flag ("a single late payment", "your oldest account") and should pass. `credit-risk notice-attacks` reports the detection rate per category and the false alarm rate on benign drafts.
 
@@ -284,6 +299,8 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Code of Federal Regulations, Title 12, Part 1002 (Regulation B, Equal Credit Opportunity Act), Section 1002.9, Notifications.
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
+- Cormack, G. V., Clarke, C. L. A., and Buettcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. *Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval*, 758-759.
+- Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security*, 79-90.
 - Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Kuttler, H., Lewis, M., Yih, W., Rocktaschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems*, 33.
 - Manning, C. D., Raghavan, P., and Schutze, H. (2008). *Introduction to Information Retrieval*. Cambridge University Press.
@@ -292,5 +309,6 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Panickssery, A., Bowman, S. R., and Feng, S. (2024). LLM evaluators recognize and favor their own generations. *Advances in Neural Information Processing Systems*, 37.
 - Perez, F., and Ribeiro, I. (2022). Ignore previous prompt: Attack techniques for language models. *NeurIPS ML Safety Workshop*.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
+- Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4), 333-389.
 - Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L., Liu, Q., Liu, T., and Sui, Z. (2024). Large language models are not fair evaluators. *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics*.
 - Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin, Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E., and Stoica, I. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *Advances in Neural Information Processing Systems*, 36.

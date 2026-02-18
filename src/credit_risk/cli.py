@@ -713,6 +713,28 @@ def _policy_qa(args: argparse.Namespace) -> int:
     return 0
 
 
+def _retrieval_eval(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.retrieval import (
+        compare_retrievers,
+        default_retrievers,
+        load_eval_queries,
+        load_policy_corpus,
+    )
+
+    table = compare_retrievers(
+        default_retrievers(load_policy_corpus()),
+        load_eval_queries(),
+        baseline=args.baseline,
+        k=args.k,
+        n_boot=args.n_boot,
+    )
+    if args.output:
+        table.to_csv(args.output, index=False)
+    print(to_markdown(table.round(3)))
+    return 0
+
+
 def _notice_attacks(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.evaluation import evaluate_notice_attacks
@@ -1336,6 +1358,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--judge", default=None, help="provider for the claim judge")
     p.add_argument("--k", type=int, default=3)
     p.set_defaults(func=_policy_qa)
+
+    p = sub.add_parser(
+        "retrieval-eval", help="lexical, dense and hybrid policy retrieval"
+    )
+    p.add_argument("--k", type=int, default=3)
+    p.add_argument("--baseline", default="tfidf")
+    p.add_argument("--n-boot", type=int, default=2000)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_retrieval_eval)
 
     p = sub.add_parser(
         "notice-attacks", help="adversarial evaluation of the notice validator"

@@ -191,6 +191,20 @@ The baseline is exact on the phrasings it covers and misses the rest, so its err
 
 A misstatement can only be caught if the field is stated and extracted, so detection is bounded by extraction recall: with phrasings the baseline fully covers, the rates rise to between 0.80 and 1.00. The zero false alarm rate holds because honest synthetic applicants state bureau values exactly. Reproduce with `credit-risk consistency --n 1000 --misstatement-rate 0.3`.
 
+### Policy retrieval (illustrative policy)
+
+24 labeled queries over the 11 sections of the project's credit policy: 10 reuse the wording of the section they need and 14 are paraphrases that avoid it ("all my cards are maxed out" for the utilization section). The MRR difference is paired by query against the TF-IDF retriever, with a 95% bootstrap interval over queries.
+
+| Retriever | Recall@3, lexical | Recall@3, paraphrase | Recall@3 | MRR | MRR difference (95% CI) |
+| --- | --- | --- | --- | --- | --- |
+| TF-IDF, character n-grams | 0.90 | 0.50 | 0.67 | 0.679 | baseline |
+| BM25 | 1.00 | 0.57 | 0.75 | 0.698 | 0.019 (-0.101, 0.135) |
+| Dense (LSA, 8 dimensions) | 1.00 | 0.50 | 0.71 | 0.705 | 0.026 (-0.111, 0.152) |
+| Hybrid BM25 and dense, RRF | 1.00 | 0.57 | 0.75 | 0.693 | 0.014 (-0.113, 0.133) |
+| Hybrid of all three, RRF | 1.00 | 0.50 | 0.71 | 0.696 | 0.017 (-0.097, 0.130) |
+
+Every retriever finds the right section for most queries that share its words and for about half of the paraphrases. Fusion does not improve on the best single retriever here, and no difference to the baseline is distinguishable from zero with 24 queries. The paraphrase gap is the case for a trained sentence encoder: with the `embed` extra installed, Sentence-BERT replaces LSA as the dense component. The settings ($k_1 = 1.2$, $b = 0.75$, eight LSA dimensions, $c = 60$) were fixed before evaluation and not tuned on these queries. Reproduce with `credit-risk retrieval-eval`.
+
 ### Reason code stability (synthetic data)
 
 6,000 generated borrowers with a 15% default rate, shuffled and split in half. Models are fitted on the first half, and the reasons of 500 applicants from the second half are recomputed after multiplicative noise on income, utilization and debt ratio (five repeats per level) and after refitting on five bootstrap resamples of the training half. Agreement is with the reasons from the original inputs and the original fit.
@@ -348,6 +362,7 @@ credit-risk benchmark --requests 300 --batch-sizes 10 100 1000
 credit-risk verify-bundle artifacts/model.joblib
 credit-risk monitor artifacts/holdout.csv current.csv --thresholds configs/monitoring.yaml
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
+credit-risk retrieval-eval --k 3
 ```
 
 `credit-risk synthesize data/synthetic.csv` writes a synthetic sample, which is enough to run every command without the real data.
@@ -446,11 +461,11 @@ The LLM layer never makes or changes a credit decision. It writes text around a 
 - **Adverse action notices.** The prompt lists only the model's reason codes. The reply must be valid JSON, cite exactly those codes in the same order with each statement describing its own code, and avoid every prohibited basis under ECOA and common proxies for one (retirement, spouse, benefits, zip code). If it fails after a retry, a deterministic template notice is used instead. A red-team set of 28 drafts (`credit-risk notice-attacks`) measures the validator: it rejects all explicit prohibited terms and reordered codes, 7 of 9 proxy references and 4 of 5 invented reasons, and flags none of the benign drafts. The misses are paraphrases without a listed term and an extra reason in the summary, and are kept in the set as documented gaps.
 - **Notice judge.** A model judge reads paraphrase that the lexical validator cannot, so it is measured before it is trusted. `credit-risk judge-eval` reports its agreement with reviewer verdicts on the 28 adversarial drafts as Cohen's kappa with a bootstrap interval (Cohen, 1960), judges each of 12 notice pairs in both orders to measure consistency and the rate of choosing the first position, and tests self-preference on six pairs of equally good paraphrases from two authors (Zheng et al., 2023; Panickssery et al., 2024). The offline judge built on the validator reaches $\kappa = 0.70$ with no false alarms and no position bias by construction; the tests confirm that a judge that always picks the first notice, or always its own author's text, is detected.
 - **Monitoring commentary.** `credit-risk commentary` drafts the commentary of a monitoring report from the drift table, the score PSI and a performance table. The model sees every cell with an identifier and must cite the cells behind each sentence. A draft is published only if every number in a sentence equals one of its cited cells up to the rounding written, every cited cell exists and every input with a PSI of 0.25 or more is discussed; a derived number such as a difference cannot pass. Otherwise a template commentary built from the same cells, and verified by the same check, is used.
-- **Analyst summaries.** Retrieval-augmented generation (Lewis et al., 2020) over a small credit policy written for this project. Policy sections are retrieved with a character n-gram TF-IDF retriever, or a Sentence-BERT retriever (Reimers and Gurevych, 2019) when the `embed` extra is installed. Any citation of a section that was not shown to the model is flagged.
+- **Analyst summaries.** Retrieval-augmented generation (Lewis et al., 2020) over a small credit policy written for this project. Policy sections are retrieved with a character n-gram TF-IDF retriever, Okapi BM25 (Robertson and Zaragoza, 2009), a dense retriever (latent semantic analysis offline, Sentence-BERT (Reimers and Gurevych, 2019) with the `embed` extra) or a hybrid that fuses their rankings by reciprocal rank fusion (Cormack et al., 2009). Any citation of a section that was not shown to the model is flagged.
 - **Policy questions.** Staff questions are answered from the top three policy sections as a list of atomic claims, each citing its sections. Every claim is scored against the text it cites: all its numbers must appear there and most of its content words must be covered, so a changed threshold or an off-topic citation is caught. An optional second model call judges entailment for reversals that reuse the policy's words. Questions the policy does not cover should be declined, and `credit-risk policy-qa` reports claim faithfulness, citation precision, key-fact recall and abstention on a labeled set of answerable and unanswerable questions (Min et al., 2023).
 - **Field extraction.** Free-text applications are turned into the model's input attributes. For every field the model must return the value and a verbatim quote from the application; a value is accepted only if the quote occurs in the text, contains that number after unit handling (`5.5k`, `$4,200`, `62%`, `twice`), and the value has the declared type and bounds. Rejected fields are set to null and the application goes to review, so no number reaches the credit model unless the applicant wrote it. A rule-based extractor with the same output format is the baseline and the offline mock.
 - **Bureau consistency.** Extracted fields are compared with the bureau record. A difference beyond tolerance in the direction that flatters the applicant (income above the bureau value, debt, utilization or delinquencies below it, or a different age) is a material finding with a reason code and sends the application to review. Model inputs always take the bureau value when one exists.
-- **Evaluation.** A fixed set of reason code combinations measures format compliance, grounding, hallucination and fallback rates for any provider. Retrieval is measured with recall@k and MRR on labeled queries; the TF-IDF retriever reaches recall@3 of 0.9 and MRR of 0.87 on the current set.
+- **Evaluation.** A fixed set of reason code combinations measures format compliance, grounding, hallucination and fallback rates for any provider. Retrieval is measured with recall@k and MRR on labeled queries, split into queries that reuse the policy wording and paraphrases, with paired bootstrap intervals for the MRR difference between retrievers.
 - **Guardrails.** Applicant free text is normalized, stripped of control characters and screened for instruction overrides, role changes, prompt extraction and delimiter attacks. Flagged text goes to manual review. The attack and benign examples in `llm/eval/injection_cases.yaml` serve as a regression set; they are not a measure of robustness against adaptive attacks.
 
 ## Serving
@@ -522,6 +537,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *KDD*.
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
+- Cormack, G. V., Clarke, C. L. A., and Buettcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. *Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval*, 758-759.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
@@ -556,6 +572,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *EMNLP-IJCNLP*.
+- Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4), 333-389.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.

@@ -1,4 +1,5 @@
-# Each query lists the policy sections that answer it.
+# Each query lists the policy sections that answer it. Queries without a kind
+# reuse the wording of their section; paraphrases avoid it.
 - query: When must an application with a 90 day late payment be reviewed by an analyst?
   relevant: [POL-3]
 - query: What is the maximum debt to income ratio for a new loan?
@@ -19,3 +20,46 @@
   relevant: [POL-11]
 - query: Who is eligible to apply?
   relevant: [POL-2]
+# Paraphrased queries with little word overlap with the section they need.
+- query: I missed a payment by more than three months last year, does someone look at my file?
+  relevant: [POL-3]
+  kind: paraphrase
+- query: My monthly obligations are almost half of what I make, can I still borrow?
+  relevant: [POL-5]
+  kind: paraphrase
+- query: Is there a deadline for telling a rejected customer why?
+  relevant: [POL-8]
+  kind: paraphrase
+- query: All my cards are maxed out, what happens to my application?
+  relevant: [POL-4]
+  kind: paraphrase
+- query: Are older customers allowed to be scored lower?
+  relevant: [POL-10]
+  kind: paraphrase
+- query: I run my own company, what proof of earnings do you want?
+  relevant: [POL-6]
+  kind: paraphrase
+- query: Can a credit officer go against the score?
+  relevant: [POL-9]
+  kind: paraphrase
+- query: How do we know the population has changed since the model was built?
+  relevant: [POL-11]
+  kind: paraphrase
+- query: Which products does this document apply to?
+  relevant: [POL-1]
+  kind: paraphrase
+- query: Is a teenager allowed to apply for a loan?
+  relevant: [POL-2]
+  kind: paraphrase
+- query: Who decides the approval threshold and how often is it revisited?
+  relevant: [POL-7]
+  kind: paraphrase
+- query: Can marital status or welfare benefits affect the outcome?
+  relevant: [POL-10]
+  kind: paraphrase
+- query: A borrower has two serious delinquencies, is the decision automatic?
+  relevant: [POL-3]
+  kind: paraphrase
+- query: Probability of default just above the threshold with heavy card usage
+  relevant: [POL-7, POL-4]
+  kind: paraphrase

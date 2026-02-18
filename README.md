@@ -322,7 +322,7 @@ flowchart LR
 │   ├── features/                   engineered features, WoE binning
 │   ├── models/                     pipelines, scorecard, spline GAM, MLP, stacking, registry, tuning,
 │   │                               conformal, prior shift, reject inference, survival, LGD,
-│   │                               persistence with integrity manifests
+│   │                               persistence with integrity manifests, staged bundle registry
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, cost
 │   │                               sensitivity, comparison
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, counterfactuals, fairness
@@ -520,6 +520,15 @@ The response contains the PD, the decision at the stored cut-off and, for declin
 `docker compose up --build` (or `make compose-up`) starts the API on port 8000 and the Streamlit app on port 8501. Both images are stages of one Dockerfile and read the same model bundle from a named volume. A one-shot `train` service fills that volume first: it fits on a synthetic sample unless `TRAIN_DATA` points to a file under `./data`, which is mounted read-only at `data/source`, and it does nothing when a model is already present. The API and the app start only after it exits successfully, so neither serves without a model. The app uses the offline mock LLM unless `LLM_PROVIDER` and the provider variables are set in the calling shell; keys are passed through from the environment and never written to the compose file.
 
 **Bundle integrity.** A model is saved as a bundle (pipeline, cut-off, feature list and explanation background) with a manifest beside it, `model.joblib.manifest.json`, that records the SHA-256 hash and size of the file, the package version, the input schema version with a fingerprint of the column specification, and the feature list. Loading checks the hash and size before the file is unpickled, since unpickling runs code; it then requires the same major and minor package version, the current schema fingerprint, features the pipeline produces, a background with exactly those columns and a cut-off in (0, 1), and a manifest that agrees with the bundle. Any failure raises `BundleIntegrityError`, so the API, the batch scorer and the app refuse a corrupted or incompatible model instead of scoring with it. `credit-risk verify-bundle artifacts/model.joblib` runs the same checks. The hash detects corruption and unrecorded changes; protection against deliberate replacement of both files needs a signed manifest or hashes kept in a separate registry.
+
+**Model registry.** `credit-risk registry` keeps bundles in a local registry keyed by the first 16 hex digits of their SHA-256, so an id always names the same bytes and registering a bundle twice is a no-op. A bundle enters `staging`, can be promoted to `production` and is `archived` when retired; promotion archives the previous production bundle, so exactly one is live, and every transition is recorded with a time and a reason. Loading through the registry compares the file with the full hash held in the index, which lives apart from the bundle and its manifest, before the manifest checks run. With `CREDIT_RISK_REGISTRY` set, the API serves the production bundle and reports its id at `/version`; `credit-risk monitor --registry` monitors the bundle in a given stage and names it in the report, and the weekly monitoring workflow registers and promotes the bundle it trains.
+
+```bash
+id=$(credit-risk registry register artifacts/model.joblib --reason "Q1 refit")
+credit-risk registry promote "$id" --reason "validation report approved"
+credit-risk registry list
+CREDIT_RISK_REGISTRY=artifacts/registry make serve
+```
 
 **Latency and throughput.** `credit-risk benchmark` times single and batch requests to the API, `score_frame` on frames of increasing size, and each stage of batch scoring, and reports the mean and the 50th, 90th, 95th and 99th percentile latency after discarded warm-up calls, with throughput in rows per second of wall-clock time. By default the API is called in process through the FastAPI test client, which times validation, scoring, attribution and serialization but not the network; `--url` with `--concurrency` sends requests to a running server from a thread pool. The figures below come from one run in a two-vCPU Linux container with the logistic demonstration model and synthetic applicants, and are only comparable with other runs on the same machine.
 

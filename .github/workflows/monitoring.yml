@@ -19,18 +19,20 @@ jobs:
         run: pip install -e .
       # The job runs on synthetic samples so that it works without the
       # benchmark data. In production the current sample comes from the
-      # scoring database and the bundle and holdout from the model registry.
+      # scoring database and the registry persists between runs.
       - name: Prepare model and samples
         run: |
           credit-risk synthesize data/reference.csv --n 6000 --seed 0
           credit-risk train --data data/reference.csv --output-dir artifacts > /dev/null
           credit-risk synthesize data/current.csv --n 3000 --seed "$GITHUB_RUN_NUMBER"
+          id=$(credit-risk registry register artifacts/model.joblib --reason "weekly run")
+          credit-risk registry promote "$id" --reason "weekly synthetic refit"
       - name: Verify bundle
         run: credit-risk verify-bundle artifacts/model.joblib
       - name: Monitor
         run: >
           credit-risk monitor artifacts/holdout.csv data/current.csv
-          --model artifacts/model.joblib
+          --registry artifacts/registry
           --thresholds configs/monitoring.yaml
           --output-dir artifacts/monitoring
           --fail-on red

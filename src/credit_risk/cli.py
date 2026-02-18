@@ -1150,6 +1150,29 @@ def _verify_bundle(args: argparse.Namespace) -> int:
     return 0
 
 
+def _registry(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.models.bundle_registry import BundleRegistry, RegistryError
+
+    registry = BundleRegistry(args.root)
+    try:
+        if args.action == "register":
+            print(registry.register(args.target, note=args.reason))
+        elif args.action in ("promote", "archive", "restore"):
+            stage = {"promote": "production", "archive": "archived"}.get(
+                args.action, "staging"
+            )
+            print(registry.transition(args.target, stage, args.reason))
+        elif args.action == "history":
+            print(to_markdown(registry.history()))
+        else:
+            print(to_markdown(registry.table()))
+    except RegistryError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def _monitor(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.evaluation.compare import to_markdown
@@ -1161,12 +1184,21 @@ def _monitor(args: argparse.Namespace) -> int:
         if args.thresholds
         else AlertThresholds()
     )
+    bundle_id = None
+    if args.registry:
+        from credit_risk.models.bundle_registry import BundleRegistry
+
+        bundle_id, bundle = BundleRegistry(args.registry).load(stage=args.stage)
+    else:
+        bundle = load_bundle(args.model)
     report = run_monitoring(
-        load_bundle(args.model),
+        bundle,
         load_dataset(args.reference, require_target=False),
         load_dataset(args.current, require_target=False),
         thresholds,
     )
+    if bundle_id:
+        report.summary["bundle"] = f"{bundle_id} ({args.stage})"
     print(to_markdown(report.table().round(4)))
     print(f"\noverall status: {report.status}")
     if args.output_dir:
@@ -1626,10 +1658,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.set_defaults(func=_verify_bundle)
 
+    p = sub.add_parser("registry", help="register bundles and move them between stages")
+    p.add_argument(
+        "action",
+        choices=["list", "register", "promote", "archive", "restore", "history"],
+    )
+    p.add_argument("target", nargs="?", help="bundle file to register, or bundle id")
+    p.add_argument("--root", default="artifacts/registry")
+    p.add_argument("--reason", default="", help="recorded with the transition")
+    p.set_defaults(func=_registry)
+
     p = sub.add_parser("monitor", help="drift, calibration and alert report")
     p.add_argument("reference", help="sample with outcomes, usually the holdout")
     p.add_argument("current")
     p.add_argument("--model", default="artifacts/model.joblib")
+    p.add_argument("--registry", default=None, help="registry root; overrides --model")
+    p.add_argument("--stage", default="production", help="stage to monitor")
     p.add_argument("--thresholds", default=None, help="YAML of amber and red limits")
     p.add_argument("--output-dir", default=None)
     p.add_argument("--fail-on", choices=["amber", "red", "none"], default="red")

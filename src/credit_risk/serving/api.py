@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import os
-
 import pandas as pd
 from fastapi import FastAPI
 
@@ -9,7 +7,8 @@ from credit_risk import __version__
 from credit_risk.explain.reason_codes import reason_codes
 from credit_risk.explain.shap_explain import explain
 from credit_risk.features.engineering import add_engineered_features
-from credit_risk.models.persistence import ModelBundle, load_bundle
+from credit_risk.models.bundle_registry import bundle_from_environment
+from credit_risk.models.persistence import ModelBundle
 from credit_risk.serving.schemas import (
     Applicant,
     BatchRequest,
@@ -40,12 +39,17 @@ def _score(bundle: ModelBundle, applicants: list[Applicant]) -> list[ScoreRespon
     return results
 
 
-def create_app(bundle: ModelBundle | None = None) -> FastAPI:
-    """Build the scoring service. Without a bundle, it is loaded from
-    ``CREDIT_RISK_MODEL`` (default ``artifacts/model.joblib``)."""
-    bundle = bundle or load_bundle(
-        os.environ.get("CREDIT_RISK_MODEL", "artifacts/model.joblib")
-    )
+def create_app(
+    bundle: ModelBundle | None = None, bundle_id: str | None = None
+) -> FastAPI:
+    """Build the scoring service.
+
+    Without a bundle, the production bundle of the registry in
+    ``CREDIT_RISK_REGISTRY`` is served, or, if that is not set, the file in
+    ``CREDIT_RISK_MODEL`` (default ``artifacts/model.joblib``).
+    """
+    if bundle is None:
+        bundle_id, bundle = bundle_from_environment()
     app = FastAPI(title="Credit Risk Scoring", version=__version__)
 
     @app.get("/health")
@@ -55,6 +59,7 @@ def create_app(bundle: ModelBundle | None = None) -> FastAPI:
     @app.get("/version")
     def version() -> dict[str, object]:
         return {
+            "bundle_id": bundle_id,
             "package_version": bundle.package_version,
             "threshold": bundle.threshold,
             "features": bundle.features,

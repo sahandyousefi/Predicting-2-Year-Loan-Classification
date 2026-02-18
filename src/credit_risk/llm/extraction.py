@@ -11,7 +11,8 @@ quote from the application that supports it. A field is accepted only if
 Fields that fail are set to null and listed, and the application goes to
 manual review. A value can therefore never enter the credit model unless the
 applicant wrote it. Text flagged by the injection screen is not sent to the
-model at all.
+model at all, and names, addresses, contact details and account numbers are
+replaced by placeholders before the prompt is built.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from credit_risk.data.synthetic_text import PURPOSES
 from credit_risk.llm.client import LLMClient
 from credit_risk.llm.guardrails import screen_user_text
 from credit_risk.llm.notices import parse_json
+from credit_risk.llm.pii import redact
 from credit_risk.llm.prompts import load_prompt
 
 MAX_CHARS = 2000
@@ -112,6 +114,7 @@ class ExtractionResult:
     flags: list[str] = field(default_factory=list)
     attempts: int = 0
     prompt_fingerprint: str = ""
+    redactions: dict[str, int] = field(default_factory=dict)
 
     @property
     def needs_review(self) -> bool:
@@ -219,6 +222,7 @@ def extract_fields(
     fields: tuple[FieldSpec, ...] = FIELDS,
     max_attempts: int = 2,
     version: int | None = None,
+    redact_pii: bool = True,
 ) -> ExtractionResult:
     """Extract and validate structured fields from one application.
 
@@ -227,6 +231,9 @@ def extract_fields(
     returned in ``rejected`` for review.
 
     ``version`` selects a prompt version; by default the production one.
+    With ``redact_pii``, personal data is replaced by typed placeholders
+    before the prompt is built, and quotes are checked against the redacted
+    text.
     """
     prompt = load_prompt("application_extraction", version)
     screen = screen_user_text(text, max_chars=MAX_CHARS)
@@ -239,13 +246,19 @@ def extract_fields(
             flags=screen.flags,
             prompt_fingerprint=prompt.fingerprint,
         )
-    system, user = prompt.render(fields=field_list(fields), text=screen.text)
+    text = screen.text
+    counts: dict[str, int] = {}
+    if redact_pii:
+        redaction = redact(text)
+        text = redaction.text
+        counts = {k: v for k, v in redaction.counts.items() if v}
+    system, user = prompt.render(fields=field_list(fields), text=text)
     error = ""
     for attempt in range(1, max_attempts + 1):
         response = client.complete(system, user, temperature=0.0, json_mode=True)
         try:
             values, evidence, rejected = validate_extraction(
-                parse_json(response.text), screen.text, fields
+                parse_json(response.text), text, fields
             )
         except (json.JSONDecodeError, ValueError) as exc:
             error = f"invalid output: {exc}"
@@ -256,6 +269,7 @@ def extract_fields(
             rejected,
             attempts=attempt,
             prompt_fingerprint=prompt.fingerprint,
+            redactions=counts,
         )
     return ExtractionResult(
         dict(empty),
@@ -263,6 +277,7 @@ def extract_fields(
         {"_output": [error]},
         attempts=max_attempts,
         prompt_fingerprint=prompt.fingerprint,
+        redactions=counts,
     )
 
 

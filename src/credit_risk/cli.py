@@ -888,6 +888,32 @@ def _extract_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _pii_eval(args: argparse.Namespace) -> int:
+    from credit_risk.data.synthetic_applications import make_applications
+    from credit_risk.data.synthetic_pii import add_personal_data
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import MockLLM
+    from credit_risk.llm.evaluation import evaluate_extraction
+    from credit_risk.llm.extraction_baseline import rule_based_responder
+    from credit_risk.llm.pii import evaluate_redaction
+
+    apps = make_applications(args.n, seed=args.seed)
+    sample = add_personal_data(
+        apps.texts, args.rate, args.hard_rate, args.decoy_rate, seed=args.seed
+    )
+    table = evaluate_redaction(sample.texts, sample.spans, sample.hard)
+    if args.output:
+        table.to_csv(args.output, index=False)
+    print(to_markdown(table.round(3)))
+    client = MockLLM(rule_based_responder, model="rule-based")
+    for label, redact_pii in (("without redaction", False), ("with redaction", True)):
+        _, summary = evaluate_extraction(
+            client, sample.texts, apps.gold, redact_pii=redact_pii
+        )
+        print(f"field accuracy {label}: {summary['field_accuracy']:.4f}")
+    return 0
+
+
 def _consistency(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -1419,6 +1445,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_extract_eval)
+
+    p = sub.add_parser("pii-eval", help="redaction of personal data in applications")
+    p.add_argument("--n", type=int, default=500)
+    p.add_argument("--rate", type=float, default=0.5, help="per entity type")
+    p.add_argument("--hard-rate", type=float, default=0.2)
+    p.add_argument("--decoy-rate", type=float, default=0.3)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_pii_eval)
 
     p = sub.add_parser("consistency", help="detection of misstated application fields")
     p.add_argument("--n", type=int, default=1000)

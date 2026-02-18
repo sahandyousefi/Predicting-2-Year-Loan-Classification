@@ -37,7 +37,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence |
 | Monitoring | PSI and characteristic stability, scheduled monitoring job with amber and red alerts on drift, calibration and discrimination, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
-| LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, retrieval over credit policy, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, LLM judge checked for agreement with reviewers (Cohen's kappa), position bias and self-preference, monitoring commentary with every number checked against its source table, schema validation with a bounded repair loop, evaluation harness, prompt injection screening |
+| LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, hybrid lexical and dense retrieval over credit policy, redaction of personal data before any prompt, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, LLM judge checked for agreement with reviewers (Cohen's kappa), position bias and self-preference, monitoring commentary with every number checked against its source table, schema validation with a bounded repair loop, evaluation harness, prompt injection screening |
 
 ## Results
 
@@ -176,6 +176,22 @@ The test default rate is 14.7%. Cross-validation selects Platt scaling (out-of-f
 | LLM, prompt v1 | Results to be filled from a run with a configured provider | | | |
 
 The baseline is exact on the phrasings it covers and misses the rest, so its errors are all omissions; per field, accuracy ranges from 0.68 (age) to 1.00 (purpose). The quote check makes fabricated values impossible to accept, but not a correct number assigned to the wrong field, which the tests show with a deliberately misattributing mock. Reproduce with `credit-risk extract-eval --n 500 --provider rules`, or `--provider openai` with the `LLM_*` variables set.
+
+### Personal data redaction (synthetic applications)
+
+500 generated applications with one sentence per entity type inserted with probability 0.5; 20% of these sentences use a form the rules do not cover, and 30% of applications contain a decoy sentence without personal data. Recall counts an entity as removed only if every character is replaced.
+
+| Entity | Recall | Recall, rule forms | Recall, other forms | Precision |
+| --- | --- | --- | --- | --- |
+| Name | 0.824 | 1.000 | 0.000 | 0.710 |
+| Address | 0.769 | 1.000 | 0.000 | 1.000 |
+| Email | 0.781 | 1.000 | 0.000 | 1.000 |
+| Phone | 0.786 | 1.000 | 0.000 | 1.000 |
+| SSN | 0.808 | 1.000 | 0.000 | 1.000 |
+| Account | 0.789 | 1.000 | 0.000 | 0.858 |
+| All | 0.793 | 1.000 | 0.000 | 0.912 |
+
+The rules remove every entity in a form they cover and none of the others, so recall measures the coverage of forms in the generator, not real-world recall; 47.8% of applications still leak at least one entity through the uncovered forms. False positives are decoys such as a company name after "my employer is". Field accuracy of the extractor is 0.7734 with and without redaction, so the rules keep every figure the extractor needs. Reproduce with `credit-risk pii-eval`.
 
 ### Misstatement detection (synthetic applications)
 
@@ -363,6 +379,7 @@ credit-risk verify-bundle artifacts/model.joblib
 credit-risk monitor artifacts/holdout.csv current.csv --thresholds configs/monitoring.yaml
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 credit-risk retrieval-eval --k 3
+credit-risk pii-eval --n 500 --hard-rate 0.2
 ```
 
 `credit-risk synthesize data/synthetic.csv` writes a synthetic sample, which is enough to run every command without the real data.
@@ -464,6 +481,7 @@ The LLM layer never makes or changes a credit decision. It writes text around a 
 - **Analyst summaries.** Retrieval-augmented generation (Lewis et al., 2020) over a small credit policy written for this project. Policy sections are retrieved with a character n-gram TF-IDF retriever, Okapi BM25 (Robertson and Zaragoza, 2009), a dense retriever (latent semantic analysis offline, Sentence-BERT (Reimers and Gurevych, 2019) with the `embed` extra) or a hybrid that fuses their rankings by reciprocal rank fusion (Cormack et al., 2009). Any citation of a section that was not shown to the model is flagged.
 - **Policy questions.** Staff questions are answered from the top three policy sections as a list of atomic claims, each citing its sections. Every claim is scored against the text it cites: all its numbers must appear there and most of its content words must be covered, so a changed threshold or an off-topic citation is caught. An optional second model call judges entailment for reversals that reuse the policy's words. Questions the policy does not cover should be declined, and `credit-risk policy-qa` reports claim faithfulness, citation precision, key-fact recall and abstention on a labeled set of answerable and unanswerable questions (Min et al., 2023).
 - **Field extraction.** Free-text applications are turned into the model's input attributes. For every field the model must return the value and a verbatim quote from the application; a value is accepted only if the quote occurs in the text, contains that number after unit handling (`5.5k`, `$4,200`, `62%`, `twice`), and the value has the declared type and bounds. Rejected fields are set to null and the application goes to review, so no number reaches the credit model unless the applicant wrote it. A rule-based extractor with the same output format is the baseline and the offline mock.
+- **Personal data.** Names, street addresses, email addresses, phone numbers, social security numbers and account numbers in application text are replaced by typed placeholders before the extraction prompt is built, and quotes are validated against the redacted text. `credit-risk pii-eval` measures recall and precision by entity type on synthetic applications with known spans.
 - **Bureau consistency.** Extracted fields are compared with the bureau record. A difference beyond tolerance in the direction that flatters the applicant (income above the bureau value, debt, utilization or delinquencies below it, or a different age) is a material finding with a reason code and sends the application to review. Model inputs always take the bureau value when one exists.
 - **Evaluation.** A fixed set of reason code combinations measures format compliance, grounding, hallucination and fallback rates for any provider. Retrieval is measured with recall@k and MRR on labeled queries, split into queries that reuse the policy wording and paraphrases, with paired bootstrap intervals for the MRR difference between retrievers.
 - **Guardrails.** Applicant free text is normalized, stripped of control characters and screened for instruction overrides, role changes, prompt extraction and delimiter attacks. Flagged text goes to manual review. The attack and benign examples in `llm/eval/injection_cases.yaml` serve as a regression set; they are not a measure of robustness against adaptive attacks.

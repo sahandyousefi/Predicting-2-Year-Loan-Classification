@@ -92,6 +92,7 @@ def evaluate_extraction(
     client: LLMClient,
     texts: list[str],
     gold: list[dict],
+    redact_pii: bool = True,
 ) -> tuple[pd.DataFrame, dict]:
     """Field-level accuracy of application extraction against gold values.
 
@@ -108,7 +109,7 @@ def evaluate_extraction(
     from credit_risk.llm.extraction import FIELDS, extract_fields
 
     wrapped = client if isinstance(client, RetryingClient) else RetryingClient(client)
-    results = [extract_fields(text, wrapped) for text in texts]
+    results = [extract_fields(text, wrapped, redact_pii=redact_pii) for text in texts]
     rows = []
     for spec in FIELDS:
         stated = correct = missed = wrong = absent = halluc = rejected = 0

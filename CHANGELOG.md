@@ -19,6 +19,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Hybrid policy retrieval (`credit-risk retrieval-eval`): Okapi BM25, an offline dense retriever by latent semantic analysis, and reciprocal rank fusion of any set of retrievers, evaluated on lexical and paraphrased queries with paired bootstrap intervals for the MRR difference.
 - Redaction of personal data from application text before the extraction prompt (`credit-risk pii-eval`): typed placeholders for names, addresses, email addresses, phone numbers, social security and account numbers, with entity-level recall and precision on synthetic applications with known spans, uncovered forms and decoys.
 - Selective field extraction (`credit-risk selective-extract`): consensus across prompt versions with per-field agreement as confidence, coverage against selective accuracy, and an abstention threshold certified by a Clopper-Pearson lower bound on a calibration split.
+- Read-only analyst assistant (`credit-risk assistant`): JSON tool calls restricted to an allowlist of score, explanation and policy lookup tools, argument schemas, a step limit, number grounding of answers, a hash-chained JSONL audit log, and 13 scripted evaluation tasks including four write attempts.
 - Comparison of Platt, isotonic and beta calibration with selection by cross-validated log loss and the effect of each map on approvals, bad rate and profit at the break-even cut-off (`credit-risk calibration-select`).
 
 ### Changed

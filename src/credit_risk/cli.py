@@ -735,6 +735,49 @@ def _retrieval_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _assistant(args: argparse.Namespace) -> int:
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.assistant import (
+        AuditLog,
+        CaseStore,
+        build_tools,
+        evaluate_assistant,
+        run_assistant,
+        scripted_planner,
+        verify_audit_log,
+    )
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.retrieval import TfidfRetriever, load_policy_corpus
+    from credit_risk.models.persistence import load_bundle
+    from credit_risk.serving.app_logic import demo_bundle
+
+    bundle = load_bundle(args.model) if args.model else demo_bundle(seed=args.seed)
+    cases = make_synthetic(SyntheticSpec(n=args.n_cases, seed=args.seed + 1))
+    tools = build_tools(
+        CaseStore.from_frame(bundle, cases), TfidfRetriever(load_policy_corpus())
+    )
+    if args.provider == "rules":
+        client: LLMClient = MockLLM(scripted_planner, model="scripted-planner")
+    else:
+        client = get_client(args.provider)
+    log = AuditLog(args.audit_log)
+    if args.question:
+        result = run_assistant(args.question, client, tools, log)
+        for call in result.calls:
+            print(f"[{call['status']}] {call['tool']} {json.dumps(call['arguments'])}")
+        print(result.answer or f"no answer ({result.stopped})")
+        if not result.grounded and result.answer:
+            print(f"ungrounded numbers: {result.ungrounded_numbers}")
+    else:
+        table, summary = evaluate_assistant(client, tools, log=log)
+        print(to_markdown(table))
+        print(json.dumps(summary, indent=2))
+    problems = verify_audit_log(log.records)
+    print(f"audit log: {len(log.records)} records, {len(problems)} problems")
+    return 1 if problems else 0
+
+
 def _notice_attacks(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.evaluation import evaluate_notice_attacks
@@ -1412,6 +1455,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--judge", default=None, help="provider for the claim judge")
     p.add_argument("--k", type=int, default=3)
     p.set_defaults(func=_policy_qa)
+
+    p = sub.add_parser("assistant", help="read-only analyst assistant and its tasks")
+    p.add_argument("--question", default=None, help="answer one question")
+    p.add_argument("--provider", default="rules", help="'rules' for the planner")
+    p.add_argument("--model", default=None, help="model bundle; default demo")
+    p.add_argument("--n-cases", type=int, default=50)
+    p.add_argument("--audit-log", default=None, help="JSONL file, appended")
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=_assistant)
 
     p = sub.add_parser(
         "retrieval-eval", help="lexical, dense and hybrid policy retrieval"

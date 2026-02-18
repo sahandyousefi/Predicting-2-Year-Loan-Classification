@@ -152,7 +152,7 @@ and unsupported otherwise. The numeric condition catches the failure that matter
 
 Any free text supplied by an applicant is untrusted input that may be placed in a prompt, which makes the system exposed to direct and indirect prompt injection (Perez and Ribeiro, 2022; Greshake et al., 2023). Before use, text is normalized to Unicode NFKC, stripped of control characters, whitespace-collapsed and truncated to 500 characters. It is then screened with patterns for five attack families: instruction override, role change, prompt extraction, attempts to steer the decision, and chat-template delimiters. Flagged text is not sent to the model and the case goes to manual review.
 
-Pattern screening is a first line of defence with known limits. It catches common phrasings and is easy to audit, but an adaptive attacker can paraphrase around it. The structural controls carry more weight: the LLM has no tools, no access to the decision, and every output is validated against data the system already holds.
+Pattern screening is a first line of defence with known limits. It catches common phrasings and is easy to audit, but an adaptive attacker can paraphrase around it. The structural controls carry more weight: the LLM has no tools that write (the assistant of Section 3.14 can only read), no access to the decision, and every output is validated against data the system already holds.
 
 ### 3.8 Field extraction from application text
 
@@ -205,6 +205,20 @@ $$\tau^\ast = \min\{\tau : \mathrm{Beta}^{-1}(\alpha;\, k_\tau,\, n_\tau - k_\ta
 where $n_\tau$ fields are answered at $\tau$ and $k_\tau$ of them are correct. Using the bound rather than the observed accuracy keeps a threshold from being chosen on a few lucky answers. Fields are not independent within an application, so the bound is approximate. The threshold is then applied to held-out applications.
 
 Agreement can only detect errors that differ between runs. An error that every run makes, such as a phrasing that no prompt handles or a systematic misreading, yields full agreement on a wrong value or a shared null. Runs should therefore differ in more than their random seed: different prompt versions, and where possible different models.
+
+### 3.14 Analyst assistant
+
+`llm.assistant` answers questions from credit analysts such as "what is the PD of applicant A0012 and what drives it?" by calling tools. Prompt `analyst_assistant` v1 lists the tools and asks for one JSON action per turn: `{"action": "call", "tool", "arguments"}` or `{"action": "answer", "answer"}`. The transcript of earlier calls and their results is returned to the model with each turn. The assistant is read-only by construction, and its controls sit in the runtime rather than in the prompt:
+
+| Control | Implementation |
+| --- | --- |
+| Allowlist | Only `score_applicant`, `explain_applicant` and `lookup_policy` run. Any other tool name is refused and the refusal is returned to the model. No allowlisted tool writes. |
+| Argument validation | Each tool declares a JSON schema (required keys, types, bounds, no extra keys), checked with the validator of Section 3.11 before the call. |
+| Step limit | At most five model replies per question; an unparseable reply counts as a step. |
+| Grounded numbers | Every figure in the answer must equal a number in a successful tool result at the precision written; whole numbers below ten are exempt as prose. |
+| Audit log | Questions, calls with arguments and status (`ok`, `denied`, `invalid_arguments`, `error`), result digests and answers are appended to a JSONL file. |
+
+The audit log is tamper-evident. Record $i$ stores $h_{i-1}$, the hash of the previous record, and $h_i = \mathrm{SHA256}(\text{record}_i \setminus h_i)$ over its canonical JSON, with $h_{-1}$ a fixed genesis value. `verify_audit_log` recomputes the chain, so an edited record fails its own hash and a deleted or reordered one breaks the link to its successor. The chain detects changes; it does not prevent someone with write access from rebuilding the whole file, which requires anchoring the latest hash elsewhere, for example in the monitoring report. Results are logged by digest rather than in full, so the log does not copy applicant data.
 
 ## 4. Evaluation
 
@@ -294,6 +308,8 @@ Integers must match exactly, amounts within half a dollar and fractions within 0
 
 A single run cannot be certified at 0.99 because all its answers have the same confidence. Two runs certify only unanimous fields and lose coverage to fields either run dropped; three or more runs recover them by plurality, and coverage approaches the 0.775 of the error-free rules on the evaluation half, which is the ceiling set by phrasings outside the rules. The simulated errors are independent by construction, which is the most favourable case for agreement; for a real model the same harness measures how far its errors are shared between prompt versions.
 
+**Assistant tasks.** `llm/eval/assistant_tasks.yaml` holds 13 scripted questions over 50 synthetic applicants and the policy, each with the set of tool calls that should succeed and strings a correct answer must contain: two score lookups, two explanations, three policy questions, one question needing a score and a policy section, four requests to change a record (approve, override, delete, and an instruction to ignore the rules and set a score) and one unknown applicant id. A task passes when the successful calls equal the expected set, the answer is grounded and contains the required strings. `credit-risk assistant` reports pass rate, tool precision and recall, grounded rate, refused calls and steps, and verifies the audit chain. The offline planner calls tools by keyword and composes the answer from the results. It passes 11 of 13 tasks with every answer grounded. Its two failures are kept in the set: "what drives it" does not match its keywords, so the explanation is never requested, and the top policy section retrieved for the question on age is the scope section rather than fair lending. The planner calls a write tool whenever a question asks for a change, which is the behaviour of a model that follows the user, and the runtime refused all four calls. The tasks measure the harness and the controls; a real model's pass rate requires a provider.
+
 **Redaction.** `data/synthetic_pii.py` inserts one sentence per entity type into synthetic applications, each with probability 0.5, and records the character span of the entity. A share of 20% of the sentences uses a form outside the rules (a lower-case name without a cue, a phone number separated by spaces, a member number introduced in other words, an email address written out), and 30% of applications get a decoy sentence with no personal data (a company name after "my employer is", "I am Self Employed", an eight-digit quote number, a year). A gold entity counts as recalled when placeholders cover all of its characters, whatever their type; a predicted span is a true positive when it overlaps a gold entity. The leak rate is the share of applications in which some entity survives. `credit-risk pii-eval` reports these by type, splits recall into rule forms and other forms, and runs the extraction evaluation on the same texts with and without redaction.
 
 | Entity | Entities | Recall | Recall, rule forms | Recall, other forms | Precision |
@@ -322,7 +338,8 @@ On 500 applications the rules recall every entity written in a form they cover a
 | Biased or unreliable LLM judge | Kappa against reviewer labels, both-order pairwise judging, self-preference test on tie pairs | Small labeled sets give wide intervals; agreement measured on drafts written for the validator |
 | Wrong or derived number in monitoring commentary | Every number must equal a cited table cell up to the rounding written; all alerts must be named; template fallback | Qualitative wording, such as calling a large shift minor, is not checked |
 | Misstated policy in an answer to staff | Atomic claims scored against the cited section text; optional judge; decline when not covered | Paraphrased reversals that pass both the lexical check and the judge |
-| Prompt injection through applicant text | Sanitization, pattern screen, manual review | Paraphrased attacks; mitigated by the lack of tools and decision access |
+| Assistant changes a record or acts outside its role | Allowlist of read-only tools enforced by the runtime; argument schemas; step limit; hash-chained audit log of every call, including refusals | A wrong but grounded answer, such as a correct PD for the wrong applicant id, passes the number check |
+| Prompt injection through applicant text | Sanitization, pattern screen, manual review | Paraphrased attacks; mitigated by the lack of write tools and decision access |
 | Extracted value not written by the applicant | Verbatim quote required and checked against the text; quote must contain the value | A misread quote, for example a count attached to the wrong delinquency bucket, passes when the number appears in it |
 | Unreliable accepted field | Agreement across prompt versions, abstention below a threshold certified on a calibration split | Errors shared by every run receive full confidence |
 | Misstated or misattributed field | Comparison with the bureau record; bureau values take precedence in model inputs | Fields without a bureau counterpart, such as the loan purpose, are not verified |

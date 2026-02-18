@@ -1133,6 +1133,7 @@ def _verify_bundle(args: argparse.Namespace) -> int:
         BundleIntegrityError,
         load_bundle,
         manifest_path,
+        signing_key,
     )
 
     try:
@@ -1142,11 +1143,29 @@ def _verify_bundle(args: argparse.Namespace) -> int:
         return 1
     manifest = json.loads(manifest_path(args.model).read_text())
     print(f"ok: sha256 {manifest['sha256'][:16]}, {manifest['size_bytes']} bytes")
+    signature = manifest.get("signature")
+    if signing_key() is not None:
+        print(f"signature: valid, key {signature['key_id']}")
+    elif signature:
+        print(f"signature: present (key {signature['key_id']}), not verified: no key")
+    else:
+        print("signature: none")
     print(
         f"package {bundle.package_version}, schema v{bundle.schema_version} "
         f"({bundle.schema_fingerprint}), {len(bundle.features)} features, "
         f"threshold {bundle.threshold:.4f}"
     )
+    return 0
+
+
+def _sign_bundle(args: argparse.Namespace) -> int:
+    from credit_risk.models.persistence import BundleIntegrityError, resign_bundle
+
+    try:
+        print(f"signed with key {resign_bundle(args.model)}")
+    except (BundleIntegrityError, ValueError) as exc:
+        print(f"failed: {exc}")
+        return 1
     return 0
 
 
@@ -1657,6 +1676,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--allow-version", action="store_true", help="accept another minor version"
     )
     p.set_defaults(func=_verify_bundle)
+
+    p = sub.add_parser(
+        "sign-bundle", help="sign a bundle manifest with CREDIT_RISK_SIGNING_KEY"
+    )
+    p.add_argument("model")
+    p.set_defaults(func=_sign_bundle)
 
     p = sub.add_parser("registry", help="register bundles and move them between stages")
     p.add_argument(

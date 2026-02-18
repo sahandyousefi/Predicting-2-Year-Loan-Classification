@@ -22,6 +22,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Read-only analyst assistant (`credit-risk assistant`): JSON tool calls restricted to an allowlist of score, explanation and policy lookup tools, argument schemas, a step limit, number grounding of answers, a hash-chained JSONL audit log, and 13 scripted evaluation tasks including four write attempts.
 - Mutation-based evaluation of the injection screen (`credit-risk injection-mutations`): attacks transformed by paraphrase, character obfuscation, base64, delimiters and translation, benign statements by meaning-preserving operators, with detection by family and Wilson intervals.
 - Local model registry (`credit-risk registry`): bundles keyed by content hash with staging, production and archived stages, a single production bundle, a transition history with reasons, and a load path that checks the file against the hash held in the index. The API serves the production bundle when `CREDIT_RISK_REGISTRY` is set, and `credit-risk monitor --registry` monitors a stage.
+- Signed bundle manifests: HMAC-SHA256 over the canonical manifest with a key from `CREDIT_RISK_SIGNING_KEY`, verified on every load and registration, `CREDIT_RISK_REQUIRE_SIGNED=1` to refuse loading without a key, and `credit-risk sign-bundle` for key rotation.
 - Comparison of Platt, isotonic and beta calibration with selection by cross-validated log loss and the effect of each map on approvals, bad rate and profit at the break-even cut-off (`credit-risk calibration-select`).
 
 ### Changed

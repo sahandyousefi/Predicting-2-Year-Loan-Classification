@@ -99,7 +99,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 21: Engineering II
 
-- [ ] 21.2 Signed bundle manifests with an HMAC key from the environment, closing the replacement gap of hash-only checks
 - [ ] 21.3 Reproducibility check: retraining on the same data, configuration and seed gives the same predictions and coefficients within tolerance
 - [ ] 21.4 Versioned API request schema with backward-compatibility tests against stored example payloads
 
@@ -203,3 +202,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-18: 20.4 Read-only analyst assistant with an allowlist of tools (score, explain, policy lookup), an audit log of every call and scripted evaluation tasks
 - [x] 2026-02-18: 20.5 Mutation-based injection set (paraphrase, encoding, delimiter and language changes) to measure guardrail detection beyond the fixed examples
 - [x] 2026-02-18: 21.1 Local model registry with stages (staging, production, archived) keyed by bundle hash, used by the API and the monitoring job
+- [x] 2026-02-18: 21.2 Signed bundle manifests with an HMAC key from the environment, closing the replacement gap of hash-only checks

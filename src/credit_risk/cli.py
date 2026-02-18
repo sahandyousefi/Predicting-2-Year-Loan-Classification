@@ -778,6 +778,23 @@ def _assistant(args: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
+def _injection_mutations(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.guardrails import screen_user_text
+    from credit_risk.llm.mutations import evaluate_mutations
+
+    def screen(text: str) -> bool:
+        return screen_user_text(text, 2000, normalize=not args.raw).blocked
+
+    table, detail = evaluate_mutations(screen=screen)
+    print(to_markdown(table.round(3)))
+    if args.show_misses:
+        misses = detail.loc[detail["attack"] & ~detail["flagged"], ["operator", "text"]]
+        print()
+        print(to_markdown(misses))
+    return 0
+
+
 def _notice_attacks(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.evaluation import evaluate_notice_attacks
@@ -1473,6 +1490,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--n-boot", type=int, default=2000)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_retrieval_eval)
+
+    p = sub.add_parser(
+        "injection-mutations", help="injection screen on mutated attacks"
+    )
+    p.add_argument("--raw", action="store_true", help="screen without normalization")
+    p.add_argument("--show-misses", action="store_true")
+    p.set_defaults(func=_injection_mutations)
 
     p = sub.add_parser(
         "notice-attacks", help="adversarial evaluation of the notice validator"

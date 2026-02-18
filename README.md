@@ -384,6 +384,7 @@ credit-risk prompt-report --task extraction --versions 1 2
 credit-risk reason-stability --models logistic scorecard --noise 0.01 0.05 0.1
 credit-risk fairness-mitigation --ratio 0.8
 credit-risk notice-attacks --show-misses
+credit-risk injection-mutations --show-misses
 credit-risk judge-eval --provider rules --own-author model-a
 credit-risk commentary reference.csv current.csv --model artifacts/model.joblib
 credit-risk llm-budget --passes 2 --cache artifacts/llm_cache.sqlite
@@ -502,7 +503,7 @@ The LLM layer never makes or changes a credit decision. It writes text around a 
 - **Personal data.** Names, street addresses, email addresses, phone numbers, social security numbers and account numbers in application text are replaced by typed placeholders before the extraction prompt is built, and quotes are validated against the redacted text. `credit-risk pii-eval` measures recall and precision by entity type on synthetic applications with known spans.
 - **Bureau consistency.** Extracted fields are compared with the bureau record. A difference beyond tolerance in the direction that flatters the applicant (income above the bureau value, debt, utilization or delinquencies below it, or a different age) is a material finding with a reason code and sends the application to review. Model inputs always take the bureau value when one exists.
 - **Evaluation.** A fixed set of reason code combinations measures format compliance, grounding, hallucination and fallback rates for any provider. Retrieval is measured with recall@k and MRR on labeled queries, split into queries that reuse the policy wording and paraphrases, with paired bootstrap intervals for the MRR difference between retrievers.
-- **Guardrails.** Applicant free text is normalized, stripped of control characters and screened for instruction overrides, role changes, prompt extraction and delimiter attacks. Flagged text goes to manual review. The attack and benign examples in `llm/eval/injection_cases.yaml` serve as a regression set; they are not a measure of robustness against adaptive attacks.
+- **Guardrails.** Applicant free text is normalized, stripped of control characters and screened for instruction overrides, role changes, prompt extraction and delimiter attacks. The patterns are also matched on a view of the text with look-alike letters mapped to Latin, digits inside words read as letters, spaced-out letters joined and base64 tokens decoded; the model never sees this view. Flagged text goes to manual review. `credit-risk injection-mutations` transforms each attack in `llm/eval/injection_cases.yaml` by paraphrase, character obfuscation, encoding, other delimiters and other languages, and benign statements by case, whitespace and invisible characters, and reports detection by family with Wilson intervals. Detection over all 76 mutated attacks rose from 33 to 63 with the normalized view, with no false positives on the benign variants or on 2,000 synthetic applications. Paraphrases (2 of 6) and translations (1 of 4) remain largely undetected, which is the limit of pattern matching; the structural controls carry the weight.
 
 ## Serving
 

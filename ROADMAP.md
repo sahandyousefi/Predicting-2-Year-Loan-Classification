@@ -96,7 +96,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 20: LLM applications V
 
-- [ ] 20.5 Mutation-based injection set (paraphrase, encoding, delimiter and language changes) to measure guardrail detection beyond the fixed examples
 
 ## Phase 21: Engineering II
 
@@ -203,3 +202,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-18: 20.2 PII redaction of applicant text before any prompt, with recall and precision on synthetic applications containing names, addresses and account numbers
 - [x] 2026-02-18: 20.3 Selective extraction: per-field confidence from agreement across prompt versions, coverage against accuracy curves and an abstention threshold
 - [x] 2026-02-18: 20.4 Read-only analyst assistant with an allowlist of tools (score, explain, policy lookup), an audit log of every call and scripted evaluation tasks
+- [x] 2026-02-18: 20.5 Mutation-based injection set (paraphrase, encoding, delimiter and language changes) to measure guardrail detection beyond the fixed examples

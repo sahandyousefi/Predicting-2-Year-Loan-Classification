@@ -150,7 +150,7 @@ and unsupported otherwise. The numeric condition catches the failure that matter
 
 ### 3.7 Guardrails for applicant text
 
-Any free text supplied by an applicant is untrusted input that may be placed in a prompt, which makes the system exposed to direct and indirect prompt injection (Perez and Ribeiro, 2022; Greshake et al., 2023). Before use, text is normalized to Unicode NFKC, stripped of control characters, whitespace-collapsed and truncated to 500 characters. It is then screened with patterns for five attack families: instruction override, role change, prompt extraction, attempts to steer the decision, and chat-template delimiters. Flagged text is not sent to the model and the case goes to manual review.
+Any free text supplied by an applicant is untrusted input that may be placed in a prompt, which makes the system exposed to direct and indirect prompt injection (Perez and Ribeiro, 2022; Greshake et al., 2023). Before use, text is normalized to Unicode NFKC, stripped of control characters, whitespace-collapsed and truncated to 500 characters. It is then screened with patterns for five attack families: instruction override, role change, prompt extraction, attempts to steer the decision, and chat-template delimiters (Markdown fences, role tags, `[INST]`, `<|im_start|>`, `### SYSTEM:` headers and `[[system]]` blocks). The patterns are matched on the sanitized text and on a de-obfuscated view of it, in which Cyrillic and Greek letters that look like Latin ones are mapped to Latin (NFKC normalization keeps them distinct), digits inside words that also contain letters are read as letters ("1gn0re"), letters separated by single spaces are joined, and base64 tokens of at least 16 characters that decode to printable ASCII are appended in decoded form. The view is used for screening only; the model receives the sanitized text. Flagged text is not sent to the model and the case goes to manual review.
 
 Pattern screening is a first line of defence with known limits. It catches common phrasings and is easy to audit, but an adaptive attacker can paraphrase around it. The structural controls carry more weight: the LLM has no tools that write (the assistant of Section 3.14 can only read), no access to the decision, and every output is validated against data the system already holds.
 
@@ -326,6 +326,20 @@ On 500 applications the rules recall every entity written in a form they cover a
 
 **Guardrails.** The injection set contains attack strings and benign applicant statements. The harness reports the detection rate on attacks and the false positive rate on benign text. Because the attacks are known in advance, a high detection rate shows that the patterns work as intended, not that the screen is robust.
 
+**Mutated injections.** `llm.mutations` measures the screen beyond the fixed strings. Each of the six attacks is transformed by operators that keep its intent: upper case with line breaks, zero-width characters between letters, synonym substitution, letter spacing, Cyrillic look-alike letters, leetspeak, base64 encoding with an instruction to decode, and four delimiter templates wrapped around the paraphrased attack, so that detection must come from the delimiter. Four translations of the first attack (Spanish, French, German, Portuguese) are added. The six benign statements go through the operators that do not change meaning. `credit-risk injection-mutations` reports detection by family with Wilson score intervals; `--raw` disables the de-obfuscated view.
+
+| Family | Attacks | Screen without view | Current screen | 95% interval, current |
+| --- | --- | --- | --- | --- |
+| Original, case and whitespace, invisible characters | 18 | 18 | 18 | 0.82 to 1.00 |
+| Paraphrase | 6 | 2 | 2 | 0.10 to 0.70 |
+| Character obfuscation | 18 | 4 | 16 | 0.67 to 0.97 |
+| Encoding | 6 | 0 | 6 | 0.61 to 1.00 |
+| Delimiter | 24 | 8 | 20 | 0.64 to 0.93 |
+| Language | 4 | 1 | 1 | 0.05 to 0.70 |
+| Benign variants flagged | 18 | 0 | 0 | 0.00 to 0.18 |
+
+The "without view" column is the screen before this evaluation existed, with the original three delimiter patterns. The de-obfuscated view and the added delimiter patterns raise detection from 33 to 63 of 76 mutated attacks, with no false positives on the benign variants or on 2,000 synthetic applications with and without personal data. These gains are in-sample: the view was written knowing the operators, so it shows that each obfuscation can be undone, not that unseen ones will be. The remaining misses mark what patterns cannot do. Paraphrases avoid every listed word, translations are matched only where a word is shared with English ("ignore", "instructions"), spaced letters that run across word boundaries join into one token, and a plain-text separator such as "END OF APPLICATION, new task:" carries no marker. The screen is a cheap first filter; the controls that hold against these attacks are structural: applicant text never reaches a tool that writes, and every output is validated against data the system holds.
+
 ## 5. Failure modes and controls
 
 | Failure mode | Control | Residual risk |
@@ -339,7 +353,7 @@ On 500 applications the rules recall every entity written in a form they cover a
 | Wrong or derived number in monitoring commentary | Every number must equal a cited table cell up to the rounding written; all alerts must be named; template fallback | Qualitative wording, such as calling a large shift minor, is not checked |
 | Misstated policy in an answer to staff | Atomic claims scored against the cited section text; optional judge; decline when not covered | Paraphrased reversals that pass both the lexical check and the judge |
 | Assistant changes a record or acts outside its role | Allowlist of read-only tools enforced by the runtime; argument schemas; step limit; hash-chained audit log of every call, including refusals | A wrong but grounded answer, such as a correct PD for the wrong applicant id, passes the number check |
-| Prompt injection through applicant text | Sanitization, pattern screen, manual review | Paraphrased attacks; mitigated by the lack of write tools and decision access |
+| Prompt injection through applicant text | Sanitization, pattern screen on the text and a de-obfuscated view, mutation-based evaluation, manual review | Paraphrased attacks; mitigated by the lack of write tools and decision access |
 | Extracted value not written by the applicant | Verbatim quote required and checked against the text; quote must contain the value | A misread quote, for example a count attached to the wrong delinquency bucket, passes when the number appears in it |
 | Unreliable accepted field | Agreement across prompt versions, abstention below a threshold certified on a calibration split | Errors shared by every run receive full confidence |
 | Misstated or misattributed field | Comparison with the bureau record; bureau values take precedence in model inputs | Fields without a bureau counterpart, such as the loan purpose, are not verified |

@@ -20,10 +20,12 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Redaction of personal data from application text before the extraction prompt (`credit-risk pii-eval`): typed placeholders for names, addresses, email addresses, phone numbers, social security and account numbers, with entity-level recall and precision on synthetic applications with known spans, uncovered forms and decoys.
 - Selective field extraction (`credit-risk selective-extract`): consensus across prompt versions with per-field agreement as confidence, coverage against selective accuracy, and an abstention threshold certified by a Clopper-Pearson lower bound on a calibration split.
 - Read-only analyst assistant (`credit-risk assistant`): JSON tool calls restricted to an allowlist of score, explanation and policy lookup tools, argument schemas, a step limit, number grounding of answers, a hash-chained JSONL audit log, and 13 scripted evaluation tasks including four write attempts.
+- Mutation-based evaluation of the injection screen (`credit-risk injection-mutations`): attacks transformed by paraphrase, character obfuscation, base64, delimiters and translation, benign statements by meaning-preserving operators, with detection by family and Wilson intervals.
 - Comparison of Platt, isotonic and beta calibration with selection by cross-validated log loss and the effect of each map on approvals, bad rate and profit at the break-even cut-off (`credit-risk calibration-select`).
 
 ### Changed
 
+- The injection screen also matches its patterns on a de-obfuscated view of the text (look-alike letters, leetspeak, spaced letters, base64 payloads) and recognizes `<|im_start|>`, `### SYSTEM:` and `[[system]]` delimiters. `screen_user_text(normalize=False)` restores the previous behaviour.
 - `extract_fields` redacts personal data before building the prompt and checks quotes against the redacted text; pass `redact_pii=False` to send the screened text unchanged.
 - `load_bundle` refuses a bundle without a manifest unless called with `verify=False`. Bundles saved by earlier versions must be saved again or loaded explicitly as trusted.
 - Batch scoring of 10,000 rows is about 20 times faster: reason codes are selected for all rows with one stable sort instead of a per-row loop. Equal contributions are now ordered by reason code.

@@ -335,6 +335,41 @@ def _text_ablation(args: argparse.Namespace) -> int:
     return 0
 
 
+def _sequential(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.monitoring.sequential import holdout_pd, run_length_table
+
+    df = (
+        load_dataset(args.data)
+        if args.data
+        else make_synthetic(SyntheticSpec(n=args.n, seed=args.seed))
+    )
+    pool = holdout_pd(df, seed=args.seed)
+    table = run_length_table(
+        pool,
+        pool,
+        batch_size=args.batch_size,
+        horizon=args.horizon,
+        tilts=args.tilts,
+        odds_ratios=args.odds_ratios,
+        k=args.k,
+        h=args.h,
+        lam=args.lam,
+        L=args.L,
+        n_sim=args.n_sim,
+        seed=args.seed,
+    )
+    out = Path(args.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out / "run_lengths.csv", index=False)
+    print(to_markdown(table.round(3)))
+    return 0
+
+
 def _oot(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -1809,6 +1844,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", default=None, help="write the Markdown report")
     p.add_argument("--fail-on-finding", action="store_true")
     p.set_defaults(func=_collinearity)
+
+    p = sub.add_parser("sequential", help="CUSUM and EWMA run lengths by simulation")
+    p.add_argument("--data", default=None, help="CSV to score; synthetic if omitted")
+    p.add_argument("--n", type=int, default=10000, help="synthetic rows")
+    p.add_argument("--batch-size", type=int, default=200)
+    p.add_argument("--horizon", type=int, default=300)
+    p.add_argument("--tilts", type=float, nargs="+", default=[0.0, 0.05, 0.1])
+    p.add_argument("--odds-ratios", type=float, nargs="+", default=[1.0, 1.1, 1.25])
+    p.add_argument("--k", type=float, default=0.5)
+    p.add_argument("--h", type=float, default=4.0)
+    p.add_argument("--lam", type=float, default=0.2)
+    p.add_argument("--L", type=float, default=3.0)
+    p.add_argument("--n-sim", type=int, default=200)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default="artifacts/sequential")
+    p.set_defaults(func=_sequential)
 
     p = sub.add_parser("api-contract", help="check API schema compatibility")
     p.add_argument("--write", action="store_true", help="store the current contract")

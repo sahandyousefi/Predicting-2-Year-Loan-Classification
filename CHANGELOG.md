@@ -26,6 +26,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Comparison of Platt, isotonic and beta calibration with selection by cross-validated log loss and the effect of each map on approvals, bad rate and profit at the break-even cut-off (`credit-risk calibration-select`).
 - Reproducibility check (`credit-risk reproduce`): repeated training from a fresh read of the data with the configured seed, compared on the data hash, held-out PDs, coefficients and decisions within an absolute tolerance, with the next seed reported for scale.
 - Versioned API schema (1.1) with an `X-Schema-Version` header, a `/schema` endpoint, an optional `application_id` echoed in responses, stored contracts and example payloads per version, and a breaking-change check between versions (`credit-risk api-contract`).
+- Sequential monitoring (`credit-risk sequential`): two-sided CUSUM and EWMA charts on the standardized mean log-odds of each batch and on observed against expected defaults, with run lengths simulated under population and calibration shifts.
 
 ### Changed
 

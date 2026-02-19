@@ -35,8 +35,8 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
 | Portfolio | PD master scale with grade-level binomial and Jeffreys calibration tests, Basel IRB capital and risk-weighted assets, Monte Carlo loss distribution with VaR and expected shortfall, stress scenarios with stressed PD, loss, capital and grade migration, point-in-time and through-the-cycle calibration, 12-month, lifetime and forward PD term structure from the hazard model, IFRS 9 style staging with 12-month and lifetime expected credit loss, two-stage LGD (cure and loss given no cure) with downturn LGD by observed downturn years, a macro-conditioned model and the Frye-Jacobs link, long-run average default rate with a margin of conservatism and its effect on capital |
 | Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence, reproducibility check that retrains from the same data, configuration and seed |
-| Monitoring | PSI and characteristic stability, scheduled monitoring job with amber and red alerts on drift, calibration and discrimination, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
-| Serving | Batch scoring CLI, FastAPI service with request validation, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
+| Monitoring | PSI and characteristic stability, scheduled monitoring job with amber and red alerts on drift, calibration and discrimination, CUSUM and EWMA charts on the score and on observed against expected defaults with simulated run lengths, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
+| Serving | Batch scoring CLI, FastAPI service with request validation and a versioned schema checked for backward compatibility, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
 | LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices, hybrid lexical and dense retrieval over credit policy, redaction of personal data before any prompt, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, consistency checks against bureau data, LLM judge checked for agreement with reviewers (Cohen's kappa), position bias and self-preference, monitoring commentary with every number checked against its source table, schema validation with a bounded repair loop, evaluation harness, prompt injection screening |
 
 ## Results
@@ -267,6 +267,21 @@ The first reason is robust to reporting noise of the size seen in stated income,
 
 The four-fifths floor is the cheapest way to meet the four-fifths rule, but it misses it slightly on the test sample (0.790) because the floor was met exactly on the calibration sample; a margin above 0.8 is needed in practice. Reweighing keeps a single cut-off, so it applies one standard to all applicants, and meets the rule at about 9% of profit. The parity rules remove most of the disparity at 13% to 16% of profit. Reproduce with `credit-risk fairness-mitigation --n 20000`.
 
+### Sequential monitoring (synthetic data)
+
+10,000 generated borrowers; a logistic model fitted on half of them scores the other half, which serves as both the reference sample and the pool from which batches of 200 applicants are drawn. Outcomes are drawn from the model PDs, so the model is calibrated until the shift. A population shift draws applicants with weights $\propto \exp\{\tau\,\mathrm{logit}(p)\}$; a calibration shift multiplies the true default odds by $r$. The charts are the two-sided CUSUM with $k = 0.5$, $h = 4$ and the EWMA with $\lambda = 0.2$, $L = 3$; the shift starts at the first batch, and 300 streams of 500 batches are simulated per scenario. Run lengths are in batches; streams without an alarm count as infinite in the median.
+
+| Shift | Default rate after shift | CUSUM median | EWMA median | Share alarmed, CUSUM / EWMA |
+| --- | --- | --- | --- | --- |
+| None (score) | 0.498 | 125.5 | 384 | 0.95 / 0.59 |
+| $\tau = 0.05$ | 0.509 | 9 | 11 | 1.00 / 1.00 |
+| $\tau = 0.10$ | 0.520 | 4 | 3 | 1.00 / 1.00 |
+| None (calibration) | 0.498 | 122 | 385 | 0.94 / 0.61 |
+| $r = 1.10$ | 0.518 | 15 | 21 | 1.00 / 1.00 |
+| $r = 1.25$ | 0.544 | 5 | 5 | 1.00 / 1.00 |
+
+In control, the CUSUM median of about 120 batches is close to the theoretical ARL0 of 168 for this design (the median of a roughly geometric run length is below its mean), and the EWMA alarms far less often. A rise of about one point in the mean PD is flagged within about ten batches by either chart. A single-batch test does not see it: over 200 simulated batches, the score PSI averages 0.049 under $\tau = 0.05$ and 0.047 with no shift, and exceeds 0.1 in 2.5% of batches in both cases. The charts trade false alarms against delay through $h$ and $L$, so these limits should be set from the in-control run length a team can tolerate. Reproduce with `credit-risk sequential --n-sim 300 --horizon 500`.
+
 ### Spline GAM benchmark (synthetic data)
 
 16,714 generated borrowers (the size of the benchmark) with the generator's default 50% default rate, on the configured 80/20 stratified split. The GAM uses the engineered features without the log transforms, 8 knots and $\lambda = 10$. DeLong p-values are against the highest AUC. The numbers describe the generator, whose log-odds are close to additive, and should not be read as a ranking of the methods on real data.
@@ -326,7 +341,8 @@ flowchart LR
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, cost
 │   │                               sensitivity, comparison
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, counterfactuals, fairness
-│   ├── monitoring/                 drift, monitoring job, experiment tracking
+│   ├── monitoring/                 drift, monitoring job, CUSUM and EWMA charts,
+│   │                               experiment tracking
 │   ├── portfolio/                  rating scale, IRB capital, loss simulation,
 │   │                               stress testing, PIT and TTC calibration,
 │   │                               PD term structure, staging and expected credit loss,
@@ -394,6 +410,7 @@ credit-risk repair-stats --fault-rate 0.3 --max-repairs 2 --repeat 25
 credit-risk benchmark --requests 300 --batch-sizes 10 100 1000
 credit-risk verify-bundle artifacts/model.joblib
 credit-risk monitor artifacts/holdout.csv current.csv --thresholds configs/monitoring.yaml
+credit-risk sequential --batch-size 200 --k 0.5 --h 4 --lam 0.2 --L 3
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 credit-risk retrieval-eval --k 3
 credit-risk pii-eval --n 500 --hard-rate 0.2
@@ -448,6 +465,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Fairness.** Age is a model input and a protected basis. The fairness report gives approval rates, disparate impact against the most-approved band (four-fifths rule) and the difference in approval rates among borrowers who did not default (equal opportunity), with 62 and over as a separate band. `explain/fairness_mitigation.py` then prices each fairness constraint: group-specific cut-offs that lift every band to a four-fifths or equal opportunity floor with the smallest change, cut-offs that equalize approval or non-defaulter approval rates (Hardt et al., 2016), and reweighing of the training data so that age band and outcome are independent (Kamiran and Calders, 2012). Cut-offs are set on a calibration sample, and the cost of each constraint is the fall in profit per applicant on a separate test sample. Group-specific cut-offs apply different standards by age, so the output is evidence for a policy discussion, not a deployable rule.
 
 **Monitoring.** The Population Stability Index $\sum_i (a_i - e_i)\ln(a_i/e_i)$ is computed per input and on the score; values above 0.25 are flagged. Every training run records hashes of the configuration and data, library versions and the git commit. `credit-risk monitor holdout.csv current.csv` combines input and score PSI, the change in the approval rate at the stored cut-off, calibration (ECE in excess of its noise floor at the sample size, the observed to expected default ratio and Hosmer-Lemeshow) and the fall in AUC into one report, grades each check green, amber or red against the limits in `configs/monitoring.yaml`, and exits non-zero on red. Outcome-based checks run only once the current sample has enough defaults. A scheduled GitHub Actions workflow runs the job weekly on synthetic samples and publishes the report as the job summary.
+
+**Sequential monitoring.** A single-sample test sees a small persistent shift late, because each batch alone carries little evidence. `monitoring/sequential.py` standardizes two batch statistics that are close to $N(0, 1)$ while the process is in control: the mean log-odds of the PD in batch $t$ against the reference, $z_t = (\bar\ell_t - \mu_0)/(\sigma_0/\sqrt{n_t})$, and the excess of observed over expected defaults, $z_t = (\sum_i y_i - \sum_i p_i)/\sqrt{\sum_i p_i(1 - p_i)}$. Each feeds a two-sided CUSUM, $S_t^{+} = \max(0, S_{t-1}^{+} + z_t - k)$ with its mirror $S_t^{-}$ and an alarm above $h$ (Page, 1954), and an EWMA, $E_t = \lambda z_t + (1-\lambda)E_{t-1}$ with time-varying limits $\pm L\sqrt{\lambda/(2-\lambda)\,[1-(1-\lambda)^{2t}]}$ (Roberts, 1959; Lucas and Saccucci, 1990). Run lengths are estimated by simulation; on standard normal input the implementation reproduces the tabulated ARL0 of about 168 and the delay of about 8.4 batches at a one standard deviation shift for $k = 0.5$, $h = 4$ (Montgomery, 2009). The reference mean and standard deviation are estimates, and their error adds the same bias to every batch, so the reference sample should be much larger than a batch; otherwise the in-control run length is shorter than the simulation suggests.
 
 **Leakage audit.** `credit-risk leakage-audit` runs three screens on the development split before any model is fitted (Kaufman et al., 2012). Each input is scored alone by its oriented ROC-AUC, $\max(A, 1 - A)$, on the rows where it is present; no single bureau attribute should approach perfect separation of two-year delinquency, so an AUC of 0.9 or more is reported as a probable target proxy. Column names are matched against terms for information recorded after the outcome (charge-off, recovery, collection, status). Test rows that are exact copies of a training row, or lie within a distance $\varepsilon$ of one after centring on the training median and scaling by the interquartile range, are counted, since they make holdout metrics optimistic; identical inputs with conflicting labels are counted as a measure of irreducible noise. The split uses the training seed and test size, so the figures describe the holdout that is actually reported. The command exits with status 1 under `--fail-on-finding`, which makes it usable as a pipeline gate.
 
@@ -617,16 +636,20 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS*.
 - Lopez-Paz, D., and Oquab, M. (2017). Revisiting classifier two-sample tests. *International Conference on Learning Representations*.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *ICLR*.
+- Lucas, J. M., and Saccucci, M. S. (1990). Exponentially weighted moving average control schemes: properties and enhancements. *Technometrics*, 32(1), 1-12.
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *NeurIPS*.
 - McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages. *Psychometrika*, 12(2), 153-157.
 - Min, S., Krishna, K., Lyu, X., Lewis, M., Yih, W., Koh, P. W., Iyyer, M., Zettlemoyer, L., and Hajishirzi, H. (2023). FActScore: Fine-grained atomic evaluation of factual precision in long form text generation. *EMNLP*.
+- Montgomery, D. C. (2009). *Introduction to Statistical Quality Control* (6th ed.). Wiley.
 - Mitchell, M., et al. (2019). Model cards for model reporting. *FAT\**.
 - Nadeau, C., and Bengio, Y. (2003). Inference for the generalization error. *Machine Learning*, 52(3), 239-281.
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *ICML*.
+- Page, E. S. (1954). Continuous inspection schemes. *Biometrika*, 41(1/2), 100-115.
 - Panickssery, A., Bowman, S. R., and Feng, S. (2024). LLM evaluators recognize and favor their own generations. *NeurIPS*.
 - Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *EMNLP-IJCNLP*.
+- Roberts, S. W. (1959). Control chart tests based on geometric moving averages. *Technometrics*, 1(3), 239-250.
 - Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4), 333-389.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.

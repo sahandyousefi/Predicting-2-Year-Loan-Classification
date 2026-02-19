@@ -335,6 +335,21 @@ def _text_ablation(args: argparse.Namespace) -> int:
     return 0
 
 
+def _power(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.power import auc_power_table, binomial_power_table
+
+    auc = auc_power_table(
+        args.aucs, args.drops, args.default_rates, args.power, args.alpha
+    )
+    binomial = binomial_power_table(args.pds, args.multipliers, args.power, args.alpha)
+    print(f"Defaults needed to detect an AUC drop ({args.power:.0%} power)")
+    print(to_markdown(auc))
+    print(f"\nObligors needed per grade to detect PD understatement ({args.power:.0%})")
+    print(to_markdown(binomial))
+    return 0
+
+
 def _sequential(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -1844,6 +1859,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", default=None, help="write the Markdown report")
     p.add_argument("--fail-on-finding", action="store_true")
     p.set_defaults(func=_collinearity)
+
+    p = sub.add_parser("power", help="sample sizes for AUC and calibration tests")
+    p.add_argument("--aucs", type=float, nargs="+", default=[0.72, 0.80])
+    p.add_argument("--drops", type=float, nargs="+", default=[0.02, 0.05])
+    p.add_argument("--default-rates", type=float, nargs="+", default=[0.5, 0.05])
+    p.add_argument("--pds", type=float, nargs="+", default=[0.005, 0.02, 0.1])
+    p.add_argument("--multipliers", type=float, nargs="+", default=[1.25, 1.5, 2.0])
+    p.add_argument("--power", type=float, default=0.8)
+    p.add_argument("--alpha", type=float, default=0.05)
+    p.set_defaults(func=_power)
 
     p = sub.add_parser("sequential", help="CUSUM and EWMA run lengths by simulation")
     p.add_argument("--data", default=None, help="CSV to score; synthetic if omitted")

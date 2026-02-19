@@ -267,6 +267,28 @@ The first reason is robust to reporting noise of the size seen in stated income,
 
 The four-fifths floor is the cheapest way to meet the four-fifths rule, but it misses it slightly on the test sample (0.790) because the floor was met exactly on the calibration sample; a margin above 0.8 is needed in practice. Reweighing keeps a single cut-off, so it applies one standard to all applicants, and meets the rule at about 9% of profit. The parity rules remove most of the disparity at 13% to 16% of profit. Reproduce with `credit-risk fairness-mitigation --n 20000`.
 
+### Power of the validation tests (closed form)
+
+Sample sizes for 80% power at a one-sided 5% level, from `credit-risk power`. They do not depend on data. The AUC rows give the defaults needed to detect a fall from the development AUC; the binomial rows give the obligors a grade needs before its test can detect a default rate that is a multiple of its PD.
+
+| Development AUC | Drop | Default rate | Defaults | Sample |
+| --- | --- | --- | --- | --- |
+| 0.72 | 0.02 | 0.50 | 2,020 | 4,040 |
+| 0.72 | 0.02 | 0.05 | 1,353 | 27,060 |
+| 0.72 | 0.05 | 0.50 | 331 | 662 |
+| 0.72 | 0.05 | 0.05 | 219 | 4,380 |
+| 0.80 | 0.05 | 0.05 | 188 | 3,760 |
+
+| Grade PD | True rate / PD | Obligors | Expected defaults |
+| --- | --- | --- | --- |
+| 0.005 | 1.5 | 6,024 | 30.1 |
+| 0.005 | 2.0 | 1,811 | 9.1 |
+| 0.02 | 1.25 | 5,367 | 107.3 |
+| 0.02 | 1.5 | 1,469 | 29.4 |
+| 0.10 | 1.5 | 270 | 27.0 |
+
+The binomial test needs roughly the same number of expected defaults at every PD level, about 30 for an understatement by half and about 100 for one by a quarter, so low-PD grades need thousands of obligors before a non-rejection means anything. At a 5% default rate the AUC test needs fewer defaults than at 50%, because each default is compared with more non-defaults, but a sample several times larger. Power also rises with the AUC itself, since its estimate is less variable near one. A 20% holdout of the 16,714 benchmark rows has 3,343 borrowers; at a 50% default rate, a drop of 0.02 would be detected with power 0.73 from an AUC of 0.72 and 0.87 from the 0.835 of the exploration notebook.
+
 ### Sequential monitoring (synthetic data)
 
 10,000 generated borrowers; a logistic model fitted on half of them scores the other half, which serves as both the reference sample and the pool from which batches of 200 applicants are drawn. Outcomes are drawn from the model PDs, so the model is calibrated until the shift. A population shift draws applicants with weights $\propto \exp\{\tau\,\mathrm{logit}(p)\}$; a calibration shift multiplies the true default odds by $r$. The charts are the two-sided CUSUM with $k = 0.5$, $h = 4$ and the EWMA with $\lambda = 0.2$, $L = 3$; the shift starts at the first batch, and 300 streams of 500 batches are simulated per scenario. Run lengths are in batches; streams without an alarm count as infinite in the median.
@@ -411,6 +433,7 @@ credit-risk benchmark --requests 300 --batch-sizes 10 100 1000
 credit-risk verify-bundle artifacts/model.joblib
 credit-risk monitor artifacts/holdout.csv current.csv --thresholds configs/monitoring.yaml
 credit-risk sequential --batch-size 200 --k 0.5 --h 4 --lam 0.2 --L 3
+credit-risk power --aucs 0.72 --drops 0.02 0.05 --pds 0.005 0.02 --multipliers 1.5 2
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 credit-risk retrieval-eval --k 3
 credit-risk pii-eval --n 500 --hard-rate 0.2
@@ -479,6 +502,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Validation report.** `credit-risk train` saves the raw held-out rows as `holdout.csv` next to the model bundle, and `credit-risk report` turns the bundle and that sample into one HTML file with embedded figures. It covers the run fingerprint and cross-validated AUC, discrimination metrics with bootstrap intervals, calibration including a calibration-in-the-large test, outcomes at the stored cut-off against the break-even PD and the empirical profit optimum, approval rates by age band with four-fifths flags, and the PSI of every input and of the score against the training background sample. Any labeled out-of-sample file, such as a later vintage, can replace the holdout.
 
 **Reproducibility.** `credit-risk reproduce` retrains a registry model $R$ times from a fresh read of the data with the configured seed and test size, and compares the runs: the content hash of the data, the held-out PDs by $\max_{r,i} |p_i^{(r)} - p_i^{(1)}|$, the coefficients and intercept for models that have them, and the decisions at a fixed cut-off. The PD and coefficient differences must stay within an absolute tolerance (default $10^{-8}$) rather than be exactly zero, since floating-point sums may be ordered differently on another machine. The same fit with the next seed is reported on the test rows that both splits share, which shows how much variation fixing the seed removes. On synthetic data, three runs of the logistic model and two of histogram boosting agree exactly, while the next seed moves individual PDs by up to 0.09 and 0.36 respectively. The command exits with status 1 when any comparison fails, so it can run as a release gate.
+
+**Power of validation tests.** A test that does not reject is evidence only if it could have rejected. `evaluation/power.py` gives the power of the two tests used most in validation and the sample each needs. For a one-sided test that the AUC on a validation sample is below the development value $A_0$, the variance of the estimate follows Hanley and McNeil (1982), $V(A) = [A(1-A) + (n_1-1)(Q_1-A^2) + (n_0-1)(Q_2-A^2)]/(n_1 n_0)$ with $Q_1 = A/(2-A)$ and $Q_2 = 2A^2/(1+A)$, and the power against a true AUC $A_1$ is $\Phi\{(A_0 - A_1 - z_{1-\alpha}\sqrt{V(A_0)})/\sqrt{V(A_1)}\}$. A simulation with binormal scores and DeLong standard errors checks the closed form, whose variance assumes exponential score distributions. For the exact binomial test of a grade PD $p_0$ against a true rate $m p_0$, power is computed from the exact critical count, so it is not monotone in the number of obligors, and the reported size is the smallest that reaches the target. `grade_power` applies this to the grades of a master scale at their observed sizes. Both calculations assume independent outcomes; default correlation widens the distribution of the default count, so the binomial test is too liberal and these sizes are lower bounds (Basel Committee on Banking Supervision, 2005).
 
 **Validation checklist.** `credit-risk checklist` turns a saved run into the checklist a model validator works through, organized by the three elements of validation in the supervisory guidance on model risk management (Board of Governors of the Federal Reserve System, 2011). Conceptual soundness covers schema checks, the leakage audit, multicollinearity and whether the partial dependence of each input with an expected direction moves the right way. Outcomes analysis covers the holdout AUC with its DeLong interval, the gap to the cross-validated AUC, Hosmer-Lemeshow and ECE calibration, and one-sided binomial tests by rating grade. Ongoing monitoring covers the PSI of the score and of every input against a recent scoring sample, and whether the development data still match the hash recorded at training. Each item is computed, not asserted: it receives `pass`, `warn`, `fail` or `not run` against thresholds in `ChecklistThresholds`, and links to the table or report it was judged on, all written to one directory with `checklist.md` and `checklist.json`. A `warn` calls for a reviewer's judgment and only a breached threshold is a `fail`, which `--fail-on-fail` turns into a non-zero exit code.
 
@@ -623,6 +648,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *NeurIPS*.
 - Grinsztajn, L., Oyallon, E., and Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *NeurIPS*.
 - Hand, D. J., and Henley, W. E. (1993). Can reject inference ever work? *IMA Journal of Mathematics Applied in Business and Industry*, 5(1), 45-55.
+- Hanley, J. A., and McNeil, B. J. (1982). The meaning and use of the area under a receiver operating characteristic (ROC) curve. *Radiology*, 143(1), 29-36.
 - Hardt, M., Price, E., and Srebro, N. (2016). Equality of opportunity in supervised learning. *NeurIPS*.
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.
 - International Accounting Standards Board (2014). *IFRS 9 Financial Instruments*. IFRS Foundation.

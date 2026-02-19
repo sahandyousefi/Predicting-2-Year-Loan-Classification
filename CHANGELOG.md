@@ -27,6 +27,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Reproducibility check (`credit-risk reproduce`): repeated training from a fresh read of the data with the configured seed, compared on the data hash, held-out PDs, coefficients and decisions within an absolute tolerance, with the next seed reported for scale.
 - Versioned API schema (1.1) with an `X-Schema-Version` header, a `/schema` endpoint, an optional `application_id` echoed in responses, stored contracts and example payloads per version, and a breaking-change check between versions (`credit-risk api-contract`).
 - Sequential monitoring (`credit-risk sequential`): two-sided CUSUM and EWMA charts on the standardized mean log-odds of each batch and on observed against expected defaults, with run lengths simulated under population and calibration shifts.
+- Power analysis of validation tests (`credit-risk power`): defaults needed to detect an AUC drop with the Hanley-McNeil variance, checked by simulation with DeLong errors, and obligors needed per grade for the exact binomial test, with the power of each grade at its observed size.
 
 ### Changed
 

@@ -100,6 +100,29 @@ This file tracks the development plan for the credit risk project. The notebook 
 ## Phase 21: Engineering II
 
 
+## Phase 22: Validation and monitoring III
+
+- [ ] 22.1 Sequential monitoring of the score distribution and the default rate with CUSUM and EWMA charts, with the average run length to an alarm under simulated drift and the false alarm rate on stable data
+- [ ] 22.2 Power analysis for validation tests: the number of defaults needed to detect a given AUC drop with the DeLong test and a given PD miscalibration with the binomial test by grade
+- [ ] 22.3 Segmentation analysis: separate models for thin-file and established borrowers against a pooled model with interaction terms, judged by paired AUC differences and calibration within each segment
+- [ ] 22.4 Rating stability across synthetic vintages: rank order of grade default rates (Kendall tau) and migration matrices between consecutive refits
+- [ ] 22.5 Global surrogate tree for the gradient boosting model, with fidelity on held-out data as a function of depth
+
+## Phase 23: LLM applications VI
+
+- [ ] 23.1 Model documentation drafting: model card sections drafted from run artifacts, with every number checked against its source and unverifiable sentences removed
+- [ ] 23.2 Prompt regression suite: stored mock outputs per prompt version, a template fingerprint check that requires a version bump on any change, and a diff report
+- [ ] 23.3 Classification of synthetic customer complaints about credit decisions into regulatory categories, LLM against a TF-IDF logistic baseline, with macro-F1 and bootstrap intervals
+- [ ] 23.4 Spanish adverse action notices with back-translation and a check that every reason of the English source is preserved
+- [ ] 23.5 Robustness of extraction and notices to input noise (typos, OCR-style character errors, truncation), with accuracy as a function of the noise rate
+
+## Phase 24: Operations II
+
+- [ ] 24.1 Shadow scoring of a challenger bundle inside the API, logged next to the champion decision and never returned, with a disagreement report
+- [ ] 24.2 Structured JSON request logs with request ids and no personal data, checked by tests against the PII patterns
+- [ ] 24.3 Request size and rate limits in the API, with tests for the rejection paths
+- [ ] 24.4 Operational runbook in docs/runbook.md covering deployment, rollback to the previous production bundle, key rotation and incident response, with every command exercised in tests
+
 ## Completed
 
 - [x] 2026-02-02: 1.1 Package layout under src/credit_risk with pyproject.toml and optional extras

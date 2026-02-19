@@ -331,7 +331,8 @@ flowchart LR
 │   │                               stress testing, PIT and TTC calibration,
 │   │                               PD term structure, staging and expected credit loss,
 │   │                               long-run default rate and margin of conservatism
-│   ├── serving/                    batch scoring, FastAPI service, latency benchmark
+│   ├── serving/                    batch scoring, FastAPI service, latency benchmark,
+│   │                               versioned API contracts with example payloads
 │   ├── reporting/                  validation figures, HTML validation report
 │   ├── validation/                 leakage audit, adversarial validation, collinearity,
 │   │                               validation checklist, reproducibility check
@@ -513,14 +514,17 @@ The LLM layer never makes or changes a credit decision. It writes text around a 
 ```bash
 credit-risk train                        # writes artifacts/model.joblib
 make serve                               # uvicorn on port 8000
-curl -X POST localhost:8000/score -H "Content-Type: application/json" -d '{
+curl -X POST localhost:8000/score -H "Content-Type: application/json" \
+  -H "X-Schema-Version: 1.1" -d '{"application_id": "APP-000123",
   "rev_util": 0.95, "age": 29, "late_30_59": 3, "debt_ratio": 0.8, "monthly_inc": 2500,
   "open_credit": 12, "late_90": 2, "real_estate": 0, "late_60_89": 1, "dependents": 2}'
 ```
 
-The response contains the PD, the decision at the stored cut-off and, for declines, the reason codes. `/score/batch`, `/health` and `/version` are also available. `make docker-build docker-run` runs the same service in a container with the model mounted from `artifacts/`.
+The response contains the PD, the decision at the stored cut-off and, for declines, the reason codes. `/score/batch`, `/health`, `/version` and `/schema` are also available. `make docker-build docker-run` runs the same service in a container with the model mounted from `artifacts/`.
 
 `docker compose up --build` (or `make compose-up`) starts the API on port 8000 and the Streamlit app on port 8501. Both images are stages of one Dockerfile and read the same model bundle from a named volume. A one-shot `train` service fills that volume first: it fits on a synthetic sample unless `TRAIN_DATA` points to a file under `./data`, which is mounted read-only at `data/source`, and it does nothing when a model is already present. The API and the app start only after it exits successfully, so neither serves without a model. The app uses the offline mock LLM unless `LLM_PROVIDER` and the provider variables are set in the calling shell; keys are passed through from the environment and never written to the compose file.
+
+**API versioning.** The request and response models carry a `major.minor` schema version, currently 1.1, which every response returns in its body and in the `X-Schema-Version` header. A client may send that header; the service accepts any version with its own major version and a minor version no newer than its own, and answers 400 otherwise. Within a major version only backward-compatible changes are allowed: a request that was valid must stay valid, so no request property may be removed, become required, narrow its type or tighten a bound, and a response must still return every property it promised. Version 1.1 added an optional `application_id` that is echoed in the response. The JSON Schema of each released version is stored with example payloads in `serving/contracts/v<version>/`, and the tests check three things: the stored contract of the current version equals the one generated from the code, so a schema change without a version bump fails; every older contract of the same major version has no breaking change against the current one; and every stored example payload of every version still scores and returns the fields its version promised. `credit-risk api-contract` runs the first two checks and `--write` stores a new version.
 
 **Bundle integrity.** A model is saved as a bundle (pipeline, cut-off, feature list and explanation background) with a manifest beside it, `model.joblib.manifest.json`, that records the SHA-256 hash and size of the file, the package version, the input schema version with a fingerprint of the column specification, and the feature list. Loading checks the hash and size before the file is unpickled, since unpickling runs code; it then requires the same major and minor package version, the current schema fingerprint, features the pipeline produces, a background with exactly those columns and a cut-off in (0, 1), and a manifest that agrees with the bundle. Any failure raises `BundleIntegrityError`, so the API, the batch scorer and the app refuse a corrupted or incompatible model instead of scoring with it. `credit-risk verify-bundle artifacts/model.joblib` runs the same checks. The hash detects corruption and unrecorded changes but not a deliberate replacement of both files, since anyone who can write the bundle can recompute its hash. When `CREDIT_RISK_SIGNING_KEY` holds a key of at least 32 bytes, `save_bundle` adds an HMAC-SHA256 signature over the canonical JSON of the manifest with a short key id, and every load verifies it, in constant time, before the hash check; a manifest that is unsigned, signed with another key or edited after signing is refused. Replacing a model then requires the key as well as write access. `CREDIT_RISK_REQUIRE_SIGNED=1` makes a missing key an error, so a service cannot fall back to unsigned bundles, and `credit-risk sign-bundle` re-signs a verified bundle after a key rotation. The key comes from the environment or a secret store and is never written to the repository or the bundle.
 

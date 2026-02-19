@@ -75,6 +75,42 @@ def _collinearity(args: argparse.Namespace) -> int:
     return 1 if args.fail_on_finding and not audit.ok else 0
 
 
+def _api_contract(args: argparse.Namespace) -> int:
+    from credit_risk.serving.contract import (
+        breaking_changes,
+        current_contract,
+        load_contract,
+        parse_version,
+        stored_versions,
+        write_contract,
+    )
+    from credit_risk.serving.schemas import API_SCHEMA_VERSION
+
+    if args.write:
+        print(f"wrote {write_contract()}")
+        return 0
+    current = current_contract()
+    major = parse_version(API_SCHEMA_VERSION)[0]
+    failed = False
+    for version in stored_versions():
+        stored = load_contract(version)
+        if version == API_SCHEMA_VERSION:
+            same = stored == json.loads(json.dumps(current))
+            status = "matches" if same else "differs, bump the version"
+            failed |= not same
+        elif parse_version(version)[0] == major:
+            issues = breaking_changes(stored, current)
+            status = "compatible" if not issues else "; ".join(issues)
+            failed |= bool(issues)
+        else:
+            status = "other major version, not checked"
+        print(f"v{version}: {status}")
+    if API_SCHEMA_VERSION not in stored_versions():
+        print(f"v{API_SCHEMA_VERSION}: not stored, run with --write")
+        failed = True
+    return 1 if failed else 0
+
+
 def _reproduce(args: argparse.Namespace) -> int:
     from credit_risk.validation.reproducibility import check_reproducibility
 
@@ -1773,6 +1809,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", default=None, help="write the Markdown report")
     p.add_argument("--fail-on-finding", action="store_true")
     p.set_defaults(func=_collinearity)
+
+    p = sub.add_parser("api-contract", help="check API schema compatibility")
+    p.add_argument("--write", action="store_true", help="store the current contract")
+    p.set_defaults(func=_api_contract)
 
     p = sub.add_parser("reproduce", help="retrain and compare repeated runs")
     p.add_argument("--config", default=None)

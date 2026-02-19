@@ -1,0 +1,28 @@
+{
+  "applicants": [
+    {
+      "rev_util": 0.95,
+      "age": 29,
+      "late_30_59": 3,
+      "debt_ratio": 0.8,
+      "monthly_inc": 2500,
+      "open_credit": 12,
+      "late_90": 2,
+      "real_estate": 0,
+      "late_60_89": 1,
+      "dependents": 2
+    },
+    {
+      "rev_util": 0.05,
+      "age": 60,
+      "late_30_59": 0,
+      "debt_ratio": 0.25,
+      "monthly_inc": 9000,
+      "open_credit": 6,
+      "late_90": 0,
+      "real_estate": 1,
+      "late_60_89": 0,
+      "dependents": 0
+    }
+  ]
+}

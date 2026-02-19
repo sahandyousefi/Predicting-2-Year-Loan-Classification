@@ -122,12 +122,12 @@ def applicants(n: int, seed: int = 0) -> pd.DataFrame:
 
 
 def _payloads(raw: pd.DataFrame) -> list[dict[str, float | int]]:
-    from credit_risk.serving.schemas import Applicant
+    from credit_risk.serving.schemas import ATTRIBUTE_FIELDS, Applicant
 
     ints = {k for k, f in Applicant.model_fields.items() if f.annotation is int}
     return [
         {k: int(v) if k in ints else float(v) for k, v in row.items()}
-        for row in raw[list(Applicant.model_fields)].to_dict("records")
+        for row in raw[list(ATTRIBUTE_FIELDS)].to_dict("records")
     ]
 
 

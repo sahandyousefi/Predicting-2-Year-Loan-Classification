@@ -1,0 +1,367 @@
+{
+  "request": {
+    "batch": {
+      "$defs": {
+        "ScoreRequest": {
+          "properties": {
+            "age": {
+              "maximum": 120,
+              "minimum": 18,
+              "title": "Age",
+              "type": "number"
+            },
+            "application_id": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Client reference echoed in the response (since 1.1)",
+              "title": "Application Id"
+            },
+            "debt_ratio": {
+              "minimum": 0,
+              "title": "Debt Ratio",
+              "type": "number"
+            },
+            "dependents": {
+              "minimum": 0,
+              "title": "Dependents",
+              "type": "integer"
+            },
+            "late_30_59": {
+              "minimum": 0,
+              "title": "Late 30 59",
+              "type": "integer"
+            },
+            "late_60_89": {
+              "minimum": 0,
+              "title": "Late 60 89",
+              "type": "integer"
+            },
+            "late_90": {
+              "minimum": 0,
+              "title": "Late 90",
+              "type": "integer"
+            },
+            "monthly_inc": {
+              "minimum": 0,
+              "title": "Monthly Inc",
+              "type": "number"
+            },
+            "open_credit": {
+              "minimum": 0,
+              "title": "Open Credit",
+              "type": "integer"
+            },
+            "real_estate": {
+              "minimum": 0,
+              "title": "Real Estate",
+              "type": "integer"
+            },
+            "rev_util": {
+              "description": "Revolving utilization",
+              "minimum": 0,
+              "title": "Rev Util",
+              "type": "number"
+            }
+          },
+          "required": [
+            "rev_util",
+            "age",
+            "late_30_59",
+            "debt_ratio",
+            "monthly_inc",
+            "open_credit",
+            "late_90",
+            "real_estate",
+            "late_60_89",
+            "dependents"
+          ],
+          "title": "ScoreRequest",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "applicants": {
+          "items": {
+            "$ref": "#/$defs/ScoreRequest"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Applicants",
+          "type": "array"
+        }
+      },
+      "required": [
+        "applicants"
+      ],
+      "title": "BatchRequest",
+      "type": "object"
+    },
+    "score": {
+      "properties": {
+        "age": {
+          "maximum": 120,
+          "minimum": 18,
+          "title": "Age",
+          "type": "number"
+        },
+        "application_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Client reference echoed in the response (since 1.1)",
+          "title": "Application Id"
+        },
+        "debt_ratio": {
+          "minimum": 0,
+          "title": "Debt Ratio",
+          "type": "number"
+        },
+        "dependents": {
+          "minimum": 0,
+          "title": "Dependents",
+          "type": "integer"
+        },
+        "late_30_59": {
+          "minimum": 0,
+          "title": "Late 30 59",
+          "type": "integer"
+        },
+        "late_60_89": {
+          "minimum": 0,
+          "title": "Late 60 89",
+          "type": "integer"
+        },
+        "late_90": {
+          "minimum": 0,
+          "title": "Late 90",
+          "type": "integer"
+        },
+        "monthly_inc": {
+          "minimum": 0,
+          "title": "Monthly Inc",
+          "type": "number"
+        },
+        "open_credit": {
+          "minimum": 0,
+          "title": "Open Credit",
+          "type": "integer"
+        },
+        "real_estate": {
+          "minimum": 0,
+          "title": "Real Estate",
+          "type": "integer"
+        },
+        "rev_util": {
+          "description": "Revolving utilization",
+          "minimum": 0,
+          "title": "Rev Util",
+          "type": "number"
+        }
+      },
+      "required": [
+        "rev_util",
+        "age",
+        "late_30_59",
+        "debt_ratio",
+        "monthly_inc",
+        "open_credit",
+        "late_90",
+        "real_estate",
+        "late_60_89",
+        "dependents"
+      ],
+      "title": "ScoreRequest",
+      "type": "object"
+    }
+  },
+  "response": {
+    "batch": {
+      "$defs": {
+        "Reason": {
+          "properties": {
+            "code": {
+              "title": "Code",
+              "type": "string"
+            },
+            "contribution": {
+              "title": "Contribution",
+              "type": "number"
+            },
+            "description": {
+              "title": "Description",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "description",
+            "contribution"
+          ],
+          "title": "Reason",
+          "type": "object"
+        },
+        "ScoreResponse": {
+          "properties": {
+            "application_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Application Id"
+            },
+            "decision": {
+              "title": "Decision",
+              "type": "string"
+            },
+            "pd": {
+              "title": "Pd",
+              "type": "number"
+            },
+            "reasons": {
+              "items": {
+                "$ref": "#/$defs/Reason"
+              },
+              "title": "Reasons",
+              "type": "array"
+            },
+            "schema_version": {
+              "default": "1.1",
+              "title": "Schema Version",
+              "type": "string"
+            },
+            "threshold": {
+              "title": "Threshold",
+              "type": "number"
+            }
+          },
+          "required": [
+            "pd",
+            "decision",
+            "threshold",
+            "reasons",
+            "application_id",
+            "schema_version"
+          ],
+          "title": "ScoreResponse",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "results": {
+          "items": {
+            "$ref": "#/$defs/ScoreResponse"
+          },
+          "title": "Results",
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "1.1",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "results",
+        "schema_version"
+      ],
+      "title": "BatchResponse",
+      "type": "object"
+    },
+    "score": {
+      "$defs": {
+        "Reason": {
+          "properties": {
+            "code": {
+              "title": "Code",
+              "type": "string"
+            },
+            "contribution": {
+              "title": "Contribution",
+              "type": "number"
+            },
+            "description": {
+              "title": "Description",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "description",
+            "contribution"
+          ],
+          "title": "Reason",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "application_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Application Id"
+        },
+        "decision": {
+          "title": "Decision",
+          "type": "string"
+        },
+        "pd": {
+          "title": "Pd",
+          "type": "number"
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "1.1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "threshold": {
+          "title": "Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "pd",
+        "decision",
+        "threshold",
+        "reasons",
+        "application_id",
+        "schema_version"
+      ],
+      "title": "ScoreResponse",
+      "type": "object"
+    }
+  },
+  "version": "1.1"
+}

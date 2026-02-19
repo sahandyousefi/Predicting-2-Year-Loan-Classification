@@ -75,6 +75,26 @@ def _collinearity(args: argparse.Namespace) -> int:
     return 1 if args.fail_on_finding and not audit.ok else 0
 
 
+def _reproduce(args: argparse.Namespace) -> int:
+    from credit_risk.validation.reproducibility import check_reproducibility
+
+    cfg = load_config(args.config)
+    result = check_reproducibility(
+        args.data or cfg.data.path,
+        model=args.model,
+        seed=cfg.data.random_state if args.seed is None else args.seed,
+        n_runs=args.runs,
+        atol=args.atol,
+        test_size=cfg.data.test_size,
+    )
+    text = result.to_markdown()
+    if args.output:
+        with open(args.output, "w") as fh:
+            fh.write(text)
+    print(text)
+    return 0 if result.passed else 1
+
+
 def _synthesize(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
 
@@ -1753,6 +1773,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", default=None, help="write the Markdown report")
     p.add_argument("--fail-on-finding", action="store_true")
     p.set_defaults(func=_collinearity)
+
+    p = sub.add_parser("reproduce", help="retrain and compare repeated runs")
+    p.add_argument("--config", default=None)
+    p.add_argument("--data", default=None, help="overrides data.path")
+    p.add_argument("--model", default="logistic")
+    p.add_argument("--seed", type=int, default=None, help="overrides the config seed")
+    p.add_argument("--runs", type=int, default=2)
+    p.add_argument("--atol", type=float, default=1e-8)
+    p.add_argument("--output", default=None, help="write the Markdown report")
+    p.set_defaults(func=_reproduce)
 
     p = sub.add_parser("synthesize", help="write a synthetic dataset")
     p.add_argument("output")

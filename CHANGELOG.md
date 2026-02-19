@@ -24,6 +24,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Local model registry (`credit-risk registry`): bundles keyed by content hash with staging, production and archived stages, a single production bundle, a transition history with reasons, and a load path that checks the file against the hash held in the index. The API serves the production bundle when `CREDIT_RISK_REGISTRY` is set, and `credit-risk monitor --registry` monitors a stage.
 - Signed bundle manifests: HMAC-SHA256 over the canonical manifest with a key from `CREDIT_RISK_SIGNING_KEY`, verified on every load and registration, `CREDIT_RISK_REQUIRE_SIGNED=1` to refuse loading without a key, and `credit-risk sign-bundle` for key rotation.
 - Comparison of Platt, isotonic and beta calibration with selection by cross-validated log loss and the effect of each map on approvals, bad rate and profit at the break-even cut-off (`credit-risk calibration-select`).
+- Reproducibility check (`credit-risk reproduce`): repeated training from a fresh read of the data with the configured seed, compared on the data hash, held-out PDs, coefficients and decisions within an absolute tolerance, with the next seed reported for scale.
 
 ### Changed
 

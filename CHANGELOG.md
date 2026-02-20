@@ -30,6 +30,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Power analysis of validation tests (`credit-risk power`): defaults needed to detect an AUC drop with the Hanley-McNeil variance, checked by simulation with DeLong errors, and obligors needed per grade for the exact binomial test, with the power of each grade at its observed size.
 - Segmentation analysis (`credit-risk segmentation`): pooled, interaction and separate logistic models for thin-file and established borrowers, compared within each segment by paired DeLong tests and calibration, with events per parameter of each fit and a generator with known segment heterogeneity.
 - Rating stability across refits (`credit-risk rating-stability`): rolling-window refits on synthetic vintages scored on a common out-of-time panel, with Kendall's tau between grade order and default rate, migration matrices between consecutive refits and the Shorrocks mobility index.
+- Global surrogate trees for the boosted model (`credit-risk surrogate`): held-out fidelity by depth as the $R^2$ of log-odds, Spearman correlation, decision agreement with Cohen's kappa and surrogate AUC, and merged leaf rules sorted by PD.
 
 ### Changed
 

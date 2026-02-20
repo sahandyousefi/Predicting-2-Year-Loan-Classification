@@ -429,6 +429,62 @@ def _rating_stability(args: argparse.Namespace) -> int:
     return 0
 
 
+def _surrogate(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from sklearn.model_selection import train_test_split
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.explain.surrogate import (
+        fidelity_by_depth,
+        fit_surrogate,
+        leaf_rules,
+        model_log_odds,
+    )
+    from credit_risk.features.engineering import build_xy
+    from credit_risk.models.registry import build_model
+
+    df = (
+        load_dataset(args.data)
+        if args.data
+        else make_synthetic(SyntheticSpec(n=args.n, seed=args.seed))
+    )
+    X, y = build_xy(df)
+    X_tr, X_te, y_tr, y_te = train_test_split(
+        X, y, test_size=args.test_size, stratify=y, random_state=args.seed
+    )
+    model = build_model(args.model).fit(X_tr, y_tr)
+    table = fidelity_by_depth(
+        model,
+        X_tr,
+        X_te,
+        y_te,
+        depths=args.depths,
+        approval_rate=args.approval_rate,
+        min_samples_leaf=args.min_samples_leaf,
+        seed=args.seed,
+    )
+    tree = fit_surrogate(
+        X_tr,
+        model_log_odds(model, X_tr),
+        args.rules_depth,
+        args.min_samples_leaf,
+        args.seed,
+    )
+    rules = leaf_rules(tree, list(X.columns))
+    out = Path(args.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out / "fidelity.csv", index=False)
+    rules.to_csv(out / "rules.csv", index=False)
+    print(f"Held-out fidelity, PD cut-off {table.attrs['cutoff']:.3f}")
+    print(to_markdown(table.round(3)))
+    print(f"\nLeaves of the depth-{args.rules_depth} surrogate")
+    print(to_markdown(rules.round(3)))
+    return 0
+
+
 def _sequential(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -1975,6 +2031,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default="reports/rating_stability")
     p.set_defaults(func=_rating_stability)
+
+    p = sub.add_parser("surrogate", help="global surrogate tree fidelity by depth")
+    p.add_argument("--data", default=None, help="CSV to analyse; synthetic if omitted")
+    p.add_argument("--n", type=int, default=16714, help="synthetic rows")
+    p.add_argument("--model", default="hist_gbm")
+    p.add_argument("--depths", type=int, nargs="+", default=[1, 2, 3, 4, 5, 6, 8])
+    p.add_argument("--rules-depth", type=int, default=3)
+    p.add_argument("--approval-rate", type=float, default=0.7)
+    p.add_argument("--min-samples-leaf", type=int, default=50)
+    p.add_argument("--test-size", type=float, default=0.2)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default="reports/surrogate")
+    p.set_defaults(func=_surrogate)
 
     p = sub.add_parser("sequential", help="CUSUM and EWMA run lengths by simulation")
     p.add_argument("--data", default=None, help="CSV to score; synthetic if omitted")

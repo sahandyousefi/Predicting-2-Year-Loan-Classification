@@ -305,6 +305,19 @@ The binomial test needs roughly the same number of expected defaults at every PD
 
 Without heterogeneity, neither segmented design improves on the pooled model in either segment, and both lose a little thin-file AUC to estimation noise. With $h = 1$ the pooled model is still well ranked overall but miscalibrated within the thin segment (Hosmer-Lemeshow p = 0.004), and both segmented designs recover 0.028 of AUC there and restore calibration. The interaction and separate designs perform alike at this size, since the thin-file model has 41 events per parameter; the interaction model is preferred in practice because it is one model to monitor and recalibrate. Reproduce with `credit-risk segmentation --n 20000 --heterogeneity 0 1`.
 
+### Rating stability across refits (synthetic data)
+
+40,000 generated borrowers with a 10% default rate, spread over 24 monthly vintages. Each refit is trained on 12 months, refits move forward by two months, and all five refits score the same out-of-time panel of the last four months (6,666 borrowers) on an eight-grade master scale with log-spaced boundaries from 1% to 50%. A shift of 1 assigns borrowers with higher utilization to later vintages. Migration statistics are averages over the four pairs of consecutive refits; rank order is the lowest Kendall tau over the refits, using grades with at least 30 panel borrowers.
+
+| Shift | Model | Panel AUC | Lowest rank-order tau | Same grade | Mean notch change | Shorrocks index | Borrower tau |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | Logistic | 0.799-0.800 | 0.857 | 0.943 | 0.057 | 0.064 | 0.971 |
+| 0 | HistGBM | 0.792-0.797 | 0.905 | 0.768 | 0.233 | 0.320 | 0.874 |
+| 1 | Logistic | 0.780-0.781 | 1.000 | 0.915 | 0.085 | 0.122 | 0.952 |
+| 1 | HistGBM | 0.761-0.772 | 1.000 | 0.707 | 0.300 | 0.378 | 0.825 |
+
+Both models keep the grade order of default rates, and almost every move is a single notch. At the same discrimination, however, a refit of the boosted model moves about a quarter of the panel to another grade against about 6% for the logistic model, because its piecewise constant PDs change with the trees of each fit. Population drift raises migration for both. The rank-order failures of the logistic model without drift are inversions between the two best grades, which together hold under 600 panel borrowers and fewer than ten defaults. Reproduce with `credit-risk rating-stability --shift 0 --model hist_gbm`.
+
 ### Sequential monitoring (synthetic data)
 
 10,000 generated borrowers; a logistic model fitted on half of them scores the other half, which serves as both the reference sample and the pool from which batches of 200 applicants are drawn. Outcomes are drawn from the model PDs, so the model is calibrated until the shift. A population shift draws applicants with weights $\propto \exp\{\tau\,\mathrm{logit}(p)\}$; a calibration shift multiplies the true default odds by $r$. The charts are the two-sided CUSUM with $k = 0.5$, $h = 4$ and the EWMA with $\lambda = 0.2$, $L = 3$; the shift starts at the first batch, and 300 streams of 500 batches are simulated per scenario. Run lengths are in batches; streams without an alarm count as infinite in the median.
@@ -377,7 +390,8 @@ flowchart LR
 │   │                               conformal, prior shift, reject inference, survival, LGD,
 │   │                               persistence with integrity manifests, staged bundle registry
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, cost
-│   │                               sensitivity, comparison, power, segmentation
+│   │                               sensitivity, comparison, power, segmentation,
+│   │                               rating stability across refits
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, counterfactuals, fairness
 │   ├── monitoring/                 drift, monitoring job, CUSUM and EWMA charts,
 │   │                               experiment tracking
@@ -451,6 +465,7 @@ credit-risk monitor artifacts/holdout.csv current.csv --thresholds configs/monit
 credit-risk sequential --batch-size 200 --k 0.5 --h 4 --lam 0.2 --L 3
 credit-risk power --aucs 0.72 --drops 0.02 0.05 --pds 0.005 0.02 --multipliers 1.5 2
 credit-risk segmentation --heterogeneity 0 1 --max-open-credit 5
+credit-risk rating-stability --window 12 --step 2 --panel-months 4 --model logistic
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 credit-risk retrieval-eval --k 3
 credit-risk pii-eval --n 500 --hard-rate 0.2
@@ -521,6 +536,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Reproducibility.** `credit-risk reproduce` retrains a registry model $R$ times from a fresh read of the data with the configured seed and test size, and compares the runs: the content hash of the data, the held-out PDs by $\max_{r,i} |p_i^{(r)} - p_i^{(1)}|$, the coefficients and intercept for models that have them, and the decisions at a fixed cut-off. The PD and coefficient differences must stay within an absolute tolerance (default $10^{-8}$) rather than be exactly zero, since floating-point sums may be ordered differently on another machine. The same fit with the next seed is reported on the test rows that both splits share, which shows how much variation fixing the seed removes. On synthetic data, three runs of the logistic model and two of histogram boosting agree exactly, while the next seed moves individual PDs by up to 0.09 and 0.36 respectively. The command exits with status 1 when any comparison fails, so it can run as a release gate.
 
 **Segmentation.** Borrowers with at most five open credit lines (thin files) are a common candidate for a separate model. `evaluation/segmentation.py` compares a pooled logistic regression, a pooled model with a segment indicator $s$ and its interaction with every standardized input, $\mathrm{logit}\,p = \beta_0 + \gamma s + z^\top\beta + s\,z^\top\delta$, and separate models per segment. All three are unweighted so that their PDs can be judged on the scale of the observed default rate. Within each segment the AUC of the segmented designs is compared with the pooled model by the paired DeLong test, and calibration by the observed to expected ratio, the expected calibration error and Hosmer-Lemeshow. A segmented design is justified only if it improves discrimination or calibration within a segment, not just overall. The size table reports events per parameter for each fit, since separate models in a small segment fall quickly below the ten events per variable at which logistic coefficients become unreliable (Peduzzi et al., 1996).
+
+**Rating stability.** Limits, prices and provisions are set by grade, so a refit that reshuffles borrowers between grades without cause is costly even when its AUC is unchanged. `evaluation/rating_stability.py` refits a model on rolling windows of vintages and scores every refit on a common panel of the latest months, which no refit was trained on, with one fixed master scale. For each refit, Kendall's (1938) tau-b between the grade index and the observed default rate of the grade checks the rank order. For consecutive refits, the migration matrix $P_{jk}$ gives the probability of grade $k$ under the later refit for a borrower in grade $j$ under the earlier one, summarized by the share that keeps its grade, the share within one notch, the mean absolute notch change and the Shorrocks (1978) mobility index $M = (K - \operatorname{tr} P)/(K-1)$ over the $K$ occupied grades. These are the same summaries used to compare rating migration matrices over time (Jafry and Schuermann, 2004), applied here to model refits at a fixed date rather than to borrowers over time.
 
 **Power of validation tests.** A test that does not reject is evidence only if it could have rejected. `evaluation/power.py` gives the power of the two tests used most in validation and the sample each needs. For a one-sided test that the AUC on a validation sample is below the development value $A_0$, the variance of the estimate follows Hanley and McNeil (1982), $V(A) = [A(1-A) + (n_1-1)(Q_1-A^2) + (n_0-1)(Q_2-A^2)]/(n_1 n_0)$ with $Q_1 = A/(2-A)$ and $Q_2 = 2A^2/(1+A)$, and the power against a true AUC $A_1$ is $\Phi\{(A_0 - A_1 - z_{1-\alpha}\sqrt{V(A_0)})/\sqrt{V(A_1)}\}$. A simulation with binormal scores and DeLong standard errors checks the closed form, whose variance assumes exponential score distributions. For the exact binomial test of a grade PD $p_0$ against a true rate $m p_0$, power is computed from the exact critical count, so it is not monotone in the number of obligors, and the reported size is the smallest that reaches the target. `grade_power` applies this to the grades of a master scale at their observed sizes. Both calculations assume independent outcomes; default correlation widens the distribution of the default count, so the binomial test is too liberal and these sizes are lower bounds (Basel Committee on Banking Supervision, 2005).
 
@@ -672,9 +689,11 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.
 - International Accounting Standards Board (2014). *IFRS 9 Financial Instruments*. IFRS Foundation.
 - Kamiran, F., and Calders, T. (2012). Data preprocessing techniques for classification without discrimination. *Knowledge and Information Systems*, 33(1), 1-33.
+- Jafry, Y., and Schuermann, T. (2004). Measurement, estimation and comparison of credit migration matrices. *Journal of Banking and Finance*, 28(11), 2603-2639.
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *NeurIPS*.
+- Kendall, M. G. (1938). A new measure of rank correlation. *Biometrika*, 30(1/2), 81-93.
 - Kish, L. (1965). *Survey Sampling*. Wiley.
 - Kull, M., Silva Filho, T., and Flach, P. (2017). Beta calibration: A well-founded and easily implemented improvement on logistic calibration for binary classifiers. *Proceedings of the 20th International Conference on Artificial Intelligence and Statistics (AISTATS)*, PMLR 54, 623-631.
 - Kutner, M. H., Nachtsheim, C. J., Neter, J., and Li, W. (2005). *Applied Linear Statistical Models* (5th ed.). McGraw-Hill/Irwin.
@@ -699,6 +718,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4), 333-389.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
+- Shorrocks, A. F. (1978). The measurement of mobility. *Econometrica*, 46(5), 1013-1024.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *FAT\**.

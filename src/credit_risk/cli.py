@@ -390,6 +390,45 @@ def _segmentation(args: argparse.Namespace) -> int:
     return 0
 
 
+def _rating_stability(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.data.vintage import VINTAGE_COLUMN, add_vintage
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.rating_stability import rating_stability
+    from credit_risk.portfolio.master_scale import geometric_scale
+
+    if args.data:
+        df = load_dataset(args.data)
+    else:
+        spec = SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
+        df = make_synthetic(spec)
+    if VINTAGE_COLUMN not in df.columns:
+        df = add_vintage(df, n_months=args.months, shift=args.shift, seed=args.seed)
+    scale = geometric_scale(args.grades, args.pd_min, args.pd_max)
+    result = rating_stability(
+        df,
+        scale,
+        window=args.window,
+        step=args.step,
+        panel_months=args.panel_months,
+        model=args.model,
+        seed=args.seed,
+    )
+    out = Path(args.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    result.refits.to_csv(out / "refits.csv", index=False)
+    result.migrations.to_csv(out / "migrations.csv", index=False)
+    for t, counts in enumerate(result.matrices):
+        counts.to_csv(out / f"migration_{t + 1}.csv")
+    print(to_markdown(result.refits.round(3)))
+    print()
+    print(to_markdown(result.migrations.round(3)))
+    return 0
+
+
 def _sequential(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -1919,6 +1958,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default="reports/segmentation")
     p.set_defaults(func=_segmentation)
+
+    p = sub.add_parser("rating-stability", help="grade migration across refits")
+    p.add_argument("--data", default=None, help="CSV to analyse; synthetic if omitted")
+    p.add_argument("--n", type=int, default=40000, help="synthetic rows")
+    p.add_argument("--base-rate", type=float, default=0.1)
+    p.add_argument("--months", type=int, default=24)
+    p.add_argument("--shift", type=float, default=0.0)
+    p.add_argument("--window", type=int, default=12)
+    p.add_argument("--step", type=int, default=2)
+    p.add_argument("--panel-months", type=int, default=4)
+    p.add_argument("--model", default="logistic")
+    p.add_argument("--grades", type=int, default=8)
+    p.add_argument("--pd-min", type=float, default=0.01)
+    p.add_argument("--pd-max", type=float, default=0.5)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default="reports/rating_stability")
+    p.set_defaults(func=_rating_stability)
 
     p = sub.add_parser("sequential", help="CUSUM and EWMA run lengths by simulation")
     p.add_argument("--data", default=None, help="CSV to score; synthetic if omitted")

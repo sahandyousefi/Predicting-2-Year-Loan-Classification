@@ -102,7 +102,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 22: Validation and monitoring III
 
-- [ ] 22.4 Rating stability across synthetic vintages: rank order of grade default rates (Kendall tau) and migration matrices between consecutive refits
 - [ ] 22.5 Global surrogate tree for the gradient boosting model, with fidelity on held-out data as a function of depth
 
 ## Phase 23: LLM applications VI
@@ -226,3 +225,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-19: 22.1 Sequential monitoring of the score distribution and the default rate with CUSUM and EWMA charts, with the average run length to an alarm under simulated drift and the false alarm rate on stable data
 - [x] 2026-02-19: 22.2 Power analysis for validation tests: the number of defaults needed to detect a given AUC drop with the DeLong test and a given PD miscalibration with the binomial test by grade
 - [x] 2026-02-20: 22.3 Segmentation analysis: separate models for thin-file and established borrowers against a pooled model with interaction terms, judged by paired AUC differences and calibration within each segment
+- [x] 2026-02-20: 22.4 Rating stability across synthetic vintages: rank order of grade default rates (Kendall tau) and migration matrices between consecutive refits

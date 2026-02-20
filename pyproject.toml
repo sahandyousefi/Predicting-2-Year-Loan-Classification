@@ -51,6 +51,8 @@ where = ["src"]
 [tool.setuptools.package-data]
 credit_risk = [
     "llm/prompts/*.yaml",
+    "llm/prompts/prompts.lock.json",
+    "llm/prompts/snapshots/*.json",
     "llm/policy/*.md",
     "llm/eval/*.yaml",
     "serving/contracts/*/*.json",

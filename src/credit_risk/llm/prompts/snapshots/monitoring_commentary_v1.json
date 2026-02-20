@@ -1,0 +1,9 @@
+{
+  "name": "monitoring_commentary",
+  "version": 1,
+  "fingerprint": "19f67b4c944f",
+  "responder": "mock",
+  "system": "You write the commentary section of a monthly credit model monitoring\nreport. Use only the tables given. Every number you write must be copied\nfrom a table cell, rounded if needed; do not compute differences, ratios or\nany other new number, and do not write dates. Every input listed under\nalerts must be discussed. Each sentence must cite the identifiers of the\ncells it uses, shown in brackets in the tables. Do not recommend actions\nother than review. Reply with a JSON object only.",
+  "user": "Alerts: rev_util\n\nTables\nTable drift\n| feature | psi | reference_mean | current_mean |\n|---|---|---|---|\n| rev_util | 0.2731 [drift.rev_util.psi] | 0.3521 [drift.rev_util.reference_mean] | 0.4402 [drift.rev_util.current_mean] |\n| age | 0.0123 [drift.age.psi] | 51.2 [drift.age.reference_mean] | 50.9 [drift.age.current_mean] |\n| score | 0.0874 [drift.score.psi] | 0.2014 [drift.score.reference_mean] | 0.2291 [drift.score.current_mean] |\n\nReturn JSON: {\"sentences\": [{\"text\": \"<one sentence>\", \"sources\": [\"<cell identifier>\", ...]}]}\nWrite between three and six sentences.",
+  "output": "mock response f55d286f"
+}

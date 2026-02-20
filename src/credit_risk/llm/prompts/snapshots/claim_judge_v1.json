@@ -1,0 +1,9 @@
+{
+  "name": "claim_judge",
+  "version": 1,
+  "fingerprint": "978f268d5f04",
+  "responder": "mock",
+  "system": "You check statements against policy text. A statement is supported only if\nthe policy sections entail it: every number, condition and direction must\nagree with the text. A statement that adds conditions, reverses a rule or\nchanges a threshold is unsupported. Reply with a JSON object only.",
+  "user": "Statement\nUtilization above 90% is referred to an analyst.\n\nPolicy sections\n[POL-4] Revolving utilization: Revolving utilization above 90 percent is referred to an analyst when the probability of default is within 5 percentage points of the cut-off. Utilization above 100 percent indicates balances over limit and must be noted in the case file.\n[POL-5] Debt burden: The debt ratio, defined as monthly debt payments and living costs divided by monthly gross income, should not exceed 0.43 for a new unsecured loan. Exceptions require a documented compensating factor such as low utilization or significant verified savings.\n\nReturn JSON: {\"verdict\": \"<supported | unsupported>\", \"reason\": \"<one sentence>\"}",
+  "output": "mock response 59f4f1a6"
+}

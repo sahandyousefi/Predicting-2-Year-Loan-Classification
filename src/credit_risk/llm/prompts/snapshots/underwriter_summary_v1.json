@@ -1,0 +1,9 @@
+{
+  "name": "underwriter_summary",
+  "version": 1,
+  "fingerprint": "530e40058336",
+  "responder": "mock",
+  "system": "You prepare short case summaries for credit analysts. Base every statement on\nthe model output and the policy excerpts provided. Cite policy excerpts by\ntheir id in square brackets, for example [POL-3]. If the excerpts do not\ncover a point, say so instead of guessing. Reply with a JSON object only.",
+  "user": "Model output\n- Probability of default: 0.412\n- Decision at the current cut-off: decline\n- Principal reasons: DELINQ (Number or severity of past due payments); UTIL (Proportion of revolving balances to credit limits is too high)\n\nPolicy excerpts\n[POL-4] Revolving utilization: Revolving utilization above 90 percent is referred to an analyst when the probability of default is within 5 percentage points of the cut-off. Utilization above 100 percent indicates balances over limit and must be noted in the case file.\n[POL-5] Debt burden: The debt ratio, defined as monthly debt payments and living costs divided by monthly gross income, should not exceed 0.43 for a new unsecured loan. Exceptions require a documented compensating factor such as low utilization or significant verified savings.\n\nReturn JSON with this structure:\n{\"summary\": \"<three to five sentences>\",\n \"policy_citations\": [\"<excerpt id>\", \"...\"],\n \"recommendation\": \"<approve | decline | refer>\"}",
+  "output": "mock response 8d6032b1"
+}

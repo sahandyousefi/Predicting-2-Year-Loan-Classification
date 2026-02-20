@@ -1,4 +1,4 @@
-.PHONY: install install-all lint typecheck format test train serve app notebooks docker-build docker-run compose-up compose-down dist clean
+.PHONY: install install-all lint typecheck format test prompt-check train serve app notebooks docker-build docker-run compose-up compose-down dist clean
 
 CONFIG ?= configs/default.yaml
 
@@ -21,6 +21,9 @@ format:
 
 test:
 	pytest -q
+
+prompt-check:
+	credit-risk prompt-regression
 
 train:
 	credit-risk train --config $(CONFIG)

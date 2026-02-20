@@ -1,0 +1,9 @@
+{
+  "name": "model_card_section",
+  "version": 1,
+  "fingerprint": "5332230acb9f",
+  "responder": "mock",
+  "system": "You draft sections of a model card for a credit risk model. Use only the\ntables given. Every sentence must cite, in its sources list, the\nidentifiers of the table cells it relies on; the identifiers are shown in\nbrackets next to each value. Every number you write must be copied from a\ncited cell, rounded if needed; do not compute differences or ratios. Do not\ndescribe the direction of an input's effect unless you cite that input's\ncoefficient. Do not make claims about data, populations or uses that the\ntables do not show. Reply with a JSON object only.",
+  "user": "Section: Main drivers\nPurpose of the section: The inputs with the largest standardized coefficients.\n\nTables\nTable coefficients\n| feature | coefficient |\n|---|---|\n| late_severity | 0.9404 [coefficients.late_severity.coefficient] |\n| age | -0.45 [coefficients.age.coefficient] |\n\nReturn JSON: {\"sentences\": [{\"text\": \"<one sentence>\", \"sources\": [\"<cell identifier>\", ...]}]}\nWrite between two and five sentences.",
+  "output": "mock response 8e68e522"
+}

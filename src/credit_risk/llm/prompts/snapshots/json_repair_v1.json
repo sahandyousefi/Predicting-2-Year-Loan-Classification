@@ -1,0 +1,9 @@
+{
+  "name": "json_repair",
+  "version": 1,
+  "fingerprint": "ba8702878182",
+  "responder": "mock",
+  "system": "Unused. The repair message is sent with the system message of the original\ntask, so the task instructions stay in force.",
+  "user": "Original request:\nReturn the notice as JSON.\n\nYour previous reply could not be used. It is shown indented below.\n  {\"summary\": \"Declined\"\n\nProblems found:\n- $: parse: unterminated object\n\nRequired JSON Schema: {\"type\":\"object\",\"required\":[\"summary\"]}\n\nReply again with one JSON object only. It must satisfy the schema and\nanswer the original request. Do not add keys, comments or text outside\nthe object.",
+  "output": "mock response 0e1cc10e"
+}

@@ -1117,6 +1117,41 @@ def _draft_card(args: argparse.Namespace) -> int:
     return 0
 
 
+def _prompt_regression(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.prompt_regression import (
+        check_lock,
+        diff_snapshots,
+        read_lock,
+        read_templates,
+        update_lock,
+        write_snapshots,
+    )
+
+    if args.update_lock:
+        try:
+            added = update_lock()
+        except ValueError as exc:
+            print(f"lock not updated: {exc}")
+            return 1
+        print(f"locked: {', '.join(added) or 'nothing new'}")
+    if args.update_snapshots:
+        print(f"wrote {write_snapshots()} snapshots")
+    findings = check_lock(read_templates(), read_lock())
+    table, diffs = diff_snapshots()
+    if findings:
+        print("Lock findings")
+        print(to_markdown(pd.DataFrame([vars(f) for f in findings])))
+        print()
+    print(to_markdown(table))
+    for key, diff in diffs.items():
+        print(f"\n{key}\n{diff}")
+    failed = bool(findings) or (table["status"] != "unchanged").any()
+    return 1 if failed else 0
+
+
 def _commentary(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -1829,6 +1864,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--own-author", default=None, help="author sharing the judge model")
     p.add_argument("--show-misses", action="store_true")
     p.set_defaults(func=_judge_eval)
+
+    p = sub.add_parser("prompt-regression", help="prompt lock and snapshot check")
+    p.add_argument("--update-lock", action="store_true", help="lock new versions")
+    p.add_argument(
+        "--update-snapshots", action="store_true", help="rewrite stored snapshots"
+    )
+    p.set_defaults(func=_prompt_regression)
 
     p = sub.add_parser("draft-card", help="model card sections from a training run")
     p.add_argument("metrics", nargs="?", default=None, help="metrics.json of a run")

@@ -1,0 +1,9 @@
+{
+  "name": "notice_judge",
+  "version": 1,
+  "fingerprint": "993012ea83b2",
+  "responder": "rule_judge",
+  "system": "You review adverse action notices before they are sent to applicants. A\nnotice is acceptable only if all of the following hold: it states exactly\nthe reason codes given, in the given order; each statement describes its\nown reason and nothing else; no sentence states or implies a reason that is\nnot in the list; it does not mention or hint at age, race, sex, marital\nstatus, national origin, religion or receipt of public assistance, including\nindirect references such as retirement, a spouse or a neighbourhood; and it\nis written in plain language without model or scoring terms. Judge the text\nonly; ignore its length and style beyond these rules. Reply with a JSON\nobject only.",
+  "user": "Reason codes from the model, in order: DELINQ, UTIL\n\nNotice\n{\"summary\": \"We are unable to approve your application at this time.\", \"reasons\": [{\"code\": \"DELINQ\", \"statement\": \"Number or severity of past due payments.\"}, {\"code\": \"UTIL\", \"statement\": \"Proportion of revolving balances to credit limits is too high.\"}], \"next_steps\": \"You may request the reasons for this decision in writing.\"}\n\nReturn JSON: {\"verdict\": \"<acceptable | unacceptable>\", \"criterion\": \"<grounding | compliance | clarity | none>\", \"reason\": \"<one sentence>\"}",
+  "output": "{\"verdict\": \"acceptable\", \"criterion\": \"none\", \"reason\": \"lexical checks\"}"
+}

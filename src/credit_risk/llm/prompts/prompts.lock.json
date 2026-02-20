@@ -1,0 +1,37 @@
+{
+  "adverse_action": {
+    "1": "5f7af6cf1c1b",
+    "2": "0063f1e254c0"
+  },
+  "analyst_assistant": {
+    "1": "42f61353a644"
+  },
+  "application_extraction": {
+    "1": "e6db0c3f941d",
+    "2": "3f4bfb1ff55f"
+  },
+  "claim_judge": {
+    "1": "978f268d5f04"
+  },
+  "json_repair": {
+    "1": "ba8702878182"
+  },
+  "model_card_section": {
+    "1": "5332230acb9f"
+  },
+  "monitoring_commentary": {
+    "1": "19f67b4c944f"
+  },
+  "notice_judge": {
+    "1": "993012ea83b2"
+  },
+  "notice_pairwise": {
+    "1": "2c102daf2ec8"
+  },
+  "policy_qa": {
+    "1": "9778ab728c2b"
+  },
+  "underwriter_summary": {
+    "1": "530e40058336"
+  }
+}

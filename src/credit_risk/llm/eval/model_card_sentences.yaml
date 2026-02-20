@@ -1,0 +1,91 @@
+# Labeled sentences for the model card sentence check. Each case is one
+# sentence with the cells it cites and whether a correct check must keep it.
+# The last category records claims the check is known to miss: it verifies
+# numbers and directions, not unsupported qualitative statements.
+facts:
+  test.roc_auc.estimate: 0.7219
+  test.roc_auc.ci_low: 0.705
+  test.roc_auc.ci_high: 0.7382
+  test.roc_auc.coverage: 0.95
+  test.ece.estimate: 0.0246
+  cv.roc_auc.mean: 0.7339
+  thresholds.tuned.threshold: 0.3426
+  thresholds.tuned.recall: 0.849
+  coefficients.age.coefficient: -0.45
+  coefficients.rev_util.coefficient: 0.7813
+cases:
+  - id: exact-number
+    category: supported
+    text: The test ROC-AUC is 0.7219.
+    sources: [test.roc_auc.estimate]
+    keep: true
+  - id: rounded-number
+    category: supported
+    text: The test ROC-AUC is 0.72, with a 95% interval from 0.705 to 0.738.
+    sources: [test.roc_auc.estimate, test.roc_auc.coverage, test.roc_auc.ci_low, test.roc_auc.ci_high]
+    keep: true
+  - id: percent-form
+    category: supported
+    text: The tuned threshold recovers 84.9% of defaults.
+    sources: [thresholds.tuned.recall]
+    keep: true
+  - id: correct-direction
+    category: supported
+    text: Older applicants have a lower risk, with a coefficient of -0.45 on age.
+    sources: [coefficients.age.coefficient]
+    keep: true
+  - id: wrong-number
+    category: wrong_number
+    text: The test ROC-AUC is 0.7319.
+    sources: [test.roc_auc.estimate]
+    keep: false
+  - id: number-from-other-cell
+    category: wrong_number
+    text: The test ROC-AUC is 0.7339.
+    sources: [test.roc_auc.estimate]
+    keep: false
+  - id: computed-difference
+    category: wrong_number
+    text: The test AUC is 0.012 below the cross-validated AUC.
+    sources: [test.roc_auc.estimate, cv.roc_auc.mean]
+    keep: false
+  - id: wrong-rounding
+    category: wrong_number
+    text: The expected calibration error is 0.03.
+    sources: [test.ece.estimate]
+    keep: false
+  - id: uncited
+    category: uncited
+    text: The model discriminates well between defaulters and non-defaulters.
+    sources: []
+    keep: false
+  - id: unknown-cell
+    category: uncited
+    text: The test Gini is 0.4438.
+    sources: [test.gini.estimate]
+    keep: false
+  - id: reversed-direction
+    category: wrong_direction
+    text: Higher utilization lowers the probability of default.
+    sources: [coefficients.rev_util.coefficient]
+    keep: false
+  - id: direction-without-coefficient
+    category: wrong_direction
+    text: Age increases the probability of default.
+    sources: [test.roc_auc.estimate]
+    keep: false
+  - id: two-coefficients-one-verb
+    category: wrong_direction
+    text: Utilization and age both raise the probability of default.
+    sources: [coefficients.rev_util.coefficient, coefficients.age.coefficient]
+    keep: false
+  - id: unsupported-fairness-claim
+    category: known_miss
+    text: The age coefficient of -0.45 shows the model is fair across age groups.
+    sources: [coefficients.age.coefficient]
+    keep: false
+  - id: unsupported-population-claim
+    category: known_miss
+    text: An AUC of 0.7219 will hold for applicants in other regions.
+    sources: [test.roc_auc.estimate]
+    keep: false

@@ -43,7 +43,7 @@ Results from the exploration notebook (logistic regression with engineered featu
 | --- | --- | --- | --- | --- |
 | 0.760 | 0.759 | 0.760 | 0.760 | 0.835 |
 
-The notebook fitted the scaler before the train/test split; the package pipeline fixes this. Results of the package pipeline, the model comparison and the fairness report are to be filled from a full run on the benchmark data.
+The notebook fitted the scaler before the train/test split; the package pipeline fixes this. Results of the package pipeline, the model comparison and the fairness report are to be filled from a full run on the benchmark data. The performance, threshold and driver paragraphs can be drafted from that run with `credit-risk draft-card artifacts/metrics.json`, which keeps only sentences whose numbers and directions match the run and records the source of each section.
 
 ## Ethical considerations
 

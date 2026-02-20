@@ -31,6 +31,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Segmentation analysis (`credit-risk segmentation`): pooled, interaction and separate logistic models for thin-file and established borrowers, compared within each segment by paired DeLong tests and calibration, with events per parameter of each fit and a generator with known segment heterogeneity.
 - Rating stability across refits (`credit-risk rating-stability`): rolling-window refits on synthetic vintages scored on a common out-of-time panel, with Kendall's tau between grade order and default rate, migration matrices between consecutive refits and the Shorrocks mobility index.
 - Global surrogate trees for the boosted model (`credit-risk surrogate`): held-out fidelity by depth as the $R^2$ of log-odds, Spearman correlation, decision agreement with Cohen's kappa and surrogate AUC, and merged leaf rules sorted by PD.
+- Model card drafting (`credit-risk draft-card`): performance, decision threshold and driver sections drafted from a run's `metrics.json` with prompt `model_card_section` v1, a sentence-level check of cited cells, numbers and directions of effect, removal of unverified sentences, template fallback per section, a provenance table and a labeled sentence set with known misses.
 
 ### Changed
 

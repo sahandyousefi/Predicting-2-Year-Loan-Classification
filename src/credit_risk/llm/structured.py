@@ -127,6 +127,19 @@ TASK_SCHEMAS: dict[str, Schema] = {
             }
         }
     ),
+    "model_card_section": _strict(
+        {
+            "sentences": {
+                "type": "array",
+                "items": _strict(
+                    {
+                        "text": _string(),
+                        "sources": {"type": "array", "items": _string()},
+                    }
+                ),
+            }
+        }
+    ),
     "application_extraction": _strict(
         {
             "fields": {

@@ -1089,6 +1089,34 @@ def _judge_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _draft_card(args: argparse.Namespace) -> int:
+    import json
+    from pathlib import Path
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import get_client
+    from credit_risk.llm.model_card import draft_model_card, evaluate_sentence_check
+
+    if args.eval:
+        print(to_markdown(evaluate_sentence_check()))
+        return 0
+    if not args.metrics:
+        print("a metrics.json path is required unless --eval is given")
+        return 2
+    metrics = json.loads(Path(args.metrics).read_text())
+    client = None if args.provider == "rules" else get_client(args.provider)
+    card = draft_model_card(metrics, client, top_k=args.top_k)
+    text = card.to_markdown()
+    if args.output:
+        Path(args.output).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.output).write_text(text)
+    print(text)
+    for section in card.sections:
+        for sentence, reason in section.removed:
+            print(f"removed from {section.name}: {reason}: {sentence}")
+    return 0
+
+
 def _commentary(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -1801,6 +1829,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--own-author", default=None, help="author sharing the judge model")
     p.add_argument("--show-misses", action="store_true")
     p.set_defaults(func=_judge_eval)
+
+    p = sub.add_parser("draft-card", help="model card sections from a training run")
+    p.add_argument("metrics", nargs="?", default=None, help="metrics.json of a run")
+    p.add_argument("--provider", default="rules", help="rules, mock or openai")
+    p.add_argument("--top-k", type=int, default=5, help="drivers to describe")
+    p.add_argument("--output", default=None, help="write the draft to this file")
+    p.add_argument("--eval", action="store_true", help="evaluate the sentence check")
+    p.set_defaults(func=_draft_card)
 
     p = sub.add_parser("commentary", help="verified monitoring commentary")
     p.add_argument("reference")

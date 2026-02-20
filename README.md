@@ -289,6 +289,22 @@ Sample sizes for 80% power at a one-sided 5% level, from `credit-risk power`. Th
 
 The binomial test needs roughly the same number of expected defaults at every PD level, about 30 for an understatement by half and about 100 for one by a quarter, so low-PD grades need thousands of obligors before a non-rejection means anything. At a 5% default rate the AUC test needs fewer defaults than at 50%, because each default is compared with more non-defaults, but a sample several times larger. Power also rises with the AUC itself, since its estimate is less variable near one. A 20% holdout of the 16,714 benchmark rows has 3,343 borrowers; at a 50% default rate, a drop of 0.02 would be detected with power 0.73 from an AUC of 0.72 and 0.87 from the 0.835 of the exploration notebook.
 
+### Segmentation of thin-file borrowers (synthetic data)
+
+20,000 generated borrowers with a 20% default rate; thin-file borrowers have at most five open credit lines (19.2% of the sample). Outcomes are redrawn from a logistic model on standardized drivers in which the thin-file coefficients are $\beta + h\,\delta$: with $h = 1$, utilization and income weigh more and delinquency less for thin files. Each design is fitted on a 70% split stratified by segment and outcome and evaluated on the remaining 6,000 borrowers. Differences are against the pooled model on the same borrowers, with DeLong p-values.
+
+| $h$ | Segment | Design | ROC-AUC | Difference | p-value | Observed / expected | HL p-value |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | Thin file | Pooled | 0.814 | | | 0.958 | 0.785 |
+| 0 | Thin file | Interaction | 0.812 | -0.002 | 0.455 | 0.959 | 0.396 |
+| 0 | Thin file | Separate | 0.812 | -0.002 | 0.454 | 0.956 | 0.368 |
+| 1 | Thin file | Pooled | 0.850 | | | 1.046 | 0.004 |
+| 1 | Thin file | Interaction | 0.879 | 0.028 | <0.001 | 1.012 | 0.269 |
+| 1 | Thin file | Separate | 0.879 | 0.028 | <0.001 | 1.008 | 0.298 |
+| 1 | Established | Interaction | 0.811 | 0.001 | 0.189 | 0.980 | 0.107 |
+
+Without heterogeneity, neither segmented design improves on the pooled model in either segment, and both lose a little thin-file AUC to estimation noise. With $h = 1$ the pooled model is still well ranked overall but miscalibrated within the thin segment (Hosmer-Lemeshow p = 0.004), and both segmented designs recover 0.028 of AUC there and restore calibration. The interaction and separate designs perform alike at this size, since the thin-file model has 41 events per parameter; the interaction model is preferred in practice because it is one model to monitor and recalibrate. Reproduce with `credit-risk segmentation --n 20000 --heterogeneity 0 1`.
+
 ### Sequential monitoring (synthetic data)
 
 10,000 generated borrowers; a logistic model fitted on half of them scores the other half, which serves as both the reference sample and the pool from which batches of 200 applicants are drawn. Outcomes are drawn from the model PDs, so the model is calibrated until the shift. A population shift draws applicants with weights $\propto \exp\{\tau\,\mathrm{logit}(p)\}$; a calibration shift multiplies the true default odds by $r$. The charts are the two-sided CUSUM with $k = 0.5$, $h = 4$ and the EWMA with $\lambda = 0.2$, $L = 3$; the shift starts at the first batch, and 300 streams of 500 batches are simulated per scenario. Run lengths are in batches; streams without an alarm count as infinite in the median.
@@ -361,7 +377,7 @@ flowchart LR
 │   │                               conformal, prior shift, reject inference, survival, LGD,
 │   │                               persistence with integrity manifests, staged bundle registry
 │   ├── evaluation/                 credit metrics, calibration, DeLong, thresholds, cost
-│   │                               sensitivity, comparison
+│   │                               sensitivity, comparison, power, segmentation
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, counterfactuals, fairness
 │   ├── monitoring/                 drift, monitoring job, CUSUM and EWMA charts,
 │   │                               experiment tracking
@@ -434,6 +450,7 @@ credit-risk verify-bundle artifacts/model.joblib
 credit-risk monitor artifacts/holdout.csv current.csv --thresholds configs/monitoring.yaml
 credit-risk sequential --batch-size 200 --k 0.5 --h 4 --lam 0.2 --L 3
 credit-risk power --aucs 0.72 --drops 0.02 0.05 --pds 0.005 0.02 --multipliers 1.5 2
+credit-risk segmentation --heterogeneity 0 1 --max-open-credit 5
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 credit-risk retrieval-eval --k 3
 credit-risk pii-eval --n 500 --hard-rate 0.2
@@ -502,6 +519,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Validation report.** `credit-risk train` saves the raw held-out rows as `holdout.csv` next to the model bundle, and `credit-risk report` turns the bundle and that sample into one HTML file with embedded figures. It covers the run fingerprint and cross-validated AUC, discrimination metrics with bootstrap intervals, calibration including a calibration-in-the-large test, outcomes at the stored cut-off against the break-even PD and the empirical profit optimum, approval rates by age band with four-fifths flags, and the PSI of every input and of the score against the training background sample. Any labeled out-of-sample file, such as a later vintage, can replace the holdout.
 
 **Reproducibility.** `credit-risk reproduce` retrains a registry model $R$ times from a fresh read of the data with the configured seed and test size, and compares the runs: the content hash of the data, the held-out PDs by $\max_{r,i} |p_i^{(r)} - p_i^{(1)}|$, the coefficients and intercept for models that have them, and the decisions at a fixed cut-off. The PD and coefficient differences must stay within an absolute tolerance (default $10^{-8}$) rather than be exactly zero, since floating-point sums may be ordered differently on another machine. The same fit with the next seed is reported on the test rows that both splits share, which shows how much variation fixing the seed removes. On synthetic data, three runs of the logistic model and two of histogram boosting agree exactly, while the next seed moves individual PDs by up to 0.09 and 0.36 respectively. The command exits with status 1 when any comparison fails, so it can run as a release gate.
+
+**Segmentation.** Borrowers with at most five open credit lines (thin files) are a common candidate for a separate model. `evaluation/segmentation.py` compares a pooled logistic regression, a pooled model with a segment indicator $s$ and its interaction with every standardized input, $\mathrm{logit}\,p = \beta_0 + \gamma s + z^\top\beta + s\,z^\top\delta$, and separate models per segment. All three are unweighted so that their PDs can be judged on the scale of the observed default rate. Within each segment the AUC of the segmented designs is compared with the pooled model by the paired DeLong test, and calibration by the observed to expected ratio, the expected calibration error and Hosmer-Lemeshow. A segmented design is justified only if it improves discrimination or calibration within a segment, not just overall. The size table reports events per parameter for each fit, since separate models in a small segment fall quickly below the ten events per variable at which logistic coefficients become unreliable (Peduzzi et al., 1996).
 
 **Power of validation tests.** A test that does not reject is evidence only if it could have rejected. `evaluation/power.py` gives the power of the two tests used most in validation and the sample each needs. For a one-sided test that the AUC on a validation sample is below the development value $A_0$, the variance of the estimate follows Hanley and McNeil (1982), $V(A) = [A(1-A) + (n_1-1)(Q_1-A^2) + (n_0-1)(Q_2-A^2)]/(n_1 n_0)$ with $Q_1 = A/(2-A)$ and $Q_2 = 2A^2/(1+A)$, and the power against a true AUC $A_1$ is $\Phi\{(A_0 - A_1 - z_{1-\alpha}\sqrt{V(A_0)})/\sqrt{V(A_1)}\}$. A simulation with binormal scores and DeLong standard errors checks the closed form, whose variance assumes exponential score distributions. For the exact binomial test of a grade PD $p_0$ against a true rate $m p_0$, power is computed from the exact critical count, so it is not monotone in the number of obligors, and the reported size is the smallest that reaches the target. `grade_power` applies this to the grades of a master scale at their observed sizes. Both calculations assume independent outcomes; default correlation widens the distribution of the default count, so the binomial test is too liberal and these sizes are lower bounds (Basel Committee on Banking Supervision, 2005).
 
@@ -673,6 +692,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Page, E. S. (1954). Continuous inspection schemes. *Biometrika*, 41(1/2), 100-115.
 - Panickssery, A., Bowman, S. R., and Feng, S. (2024). LLM evaluators recognize and favor their own generations. *NeurIPS*.
 - Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
+- Peduzzi, P., Concato, J., Kemper, E., Holford, T. R., and Feinstein, A. R. (1996). A simulation study of the number of events per variable in logistic regression analysis. *Journal of Clinical Epidemiology*, 49(12), 1373-1379.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *EMNLP-IJCNLP*.
 - Roberts, S. W. (1959). Control chart tests based on geometric moving averages. *Technometrics*, 1(3), 239-250.

@@ -350,6 +350,46 @@ def _power(args: argparse.Namespace) -> int:
     return 0
 
 
+def _segmentation(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.segmentation import (
+        make_segmented_synthetic,
+        segmentation_analysis,
+    )
+
+    if args.data:
+        samples = {"data": load_dataset(args.data)}
+    else:
+        samples = {
+            f"heterogeneity={h:g}": make_segmented_synthetic(
+                n=args.n,
+                heterogeneity=h,
+                max_open_credit=args.max_open_credit,
+                seed=args.seed,
+            )
+            for h in args.heterogeneity
+        }
+    out = Path(args.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    cols = ["segment", "approach", "n", "roc_auc", "auc_diff", "p_value"]
+    cols += ["obs_exp", "ece", "hl_pvalue"]
+    for name, df in samples.items():
+        result = segmentation_analysis(
+            df, max_open_credit=args.max_open_credit, C=args.C, seed=args.seed
+        )
+        tag = name.replace("=", "_")
+        result.report.to_csv(out / f"segmentation_{tag}.csv", index=False)
+        print(f"{name} (thin-file share {result.thin_share:.3f})")
+        print(to_markdown(result.report[cols].round(4)))
+        print()
+        print(to_markdown(result.sizes.round(1)))
+        print()
+    return 0
+
+
 def _sequential(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -1869,6 +1909,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--power", type=float, default=0.8)
     p.add_argument("--alpha", type=float, default=0.05)
     p.set_defaults(func=_power)
+
+    p = sub.add_parser("segmentation", help="thin-file against pooled models")
+    p.add_argument("--data", default=None, help="CSV to analyse; synthetic if omitted")
+    p.add_argument("--n", type=int, default=20000, help="synthetic rows")
+    p.add_argument("--heterogeneity", type=float, nargs="+", default=[0.0, 1.0])
+    p.add_argument("--max-open-credit", type=int, default=5)
+    p.add_argument("--C", type=float, default=1.0)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default="reports/segmentation")
+    p.set_defaults(func=_segmentation)
 
     p = sub.add_parser("sequential", help="CUSUM and EWMA run lengths by simulation")
     p.add_argument("--data", default=None, help="CSV to score; synthetic if omitted")

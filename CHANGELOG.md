@@ -28,6 +28,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Versioned API schema (1.1) with an `X-Schema-Version` header, a `/schema` endpoint, an optional `application_id` echoed in responses, stored contracts and example payloads per version, and a breaking-change check between versions (`credit-risk api-contract`).
 - Sequential monitoring (`credit-risk sequential`): two-sided CUSUM and EWMA charts on the standardized mean log-odds of each batch and on observed against expected defaults, with run lengths simulated under population and calibration shifts.
 - Power analysis of validation tests (`credit-risk power`): defaults needed to detect an AUC drop with the Hanley-McNeil variance, checked by simulation with DeLong errors, and obligors needed per grade for the exact binomial test, with the power of each grade at its observed size.
+- Segmentation analysis (`credit-risk segmentation`): pooled, interaction and separate logistic models for thin-file and established borrowers, compared within each segment by paired DeLong tests and calibration, with events per parameter of each fit and a generator with known segment heterogeneity.
 
 ### Changed
 

@@ -108,7 +108,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 24: Operations II
 
-- [ ] 24.2 Structured JSON request logs with request ids and no personal data, checked by tests against the PII patterns
 - [ ] 24.3 Request size and rate limits in the API, with tests for the rejection paths
 - [ ] 24.4 Operational runbook in docs/runbook.md covering deployment, rollback to the previous production bundle, key rotation and incident response, with every command exercised in tests
 
@@ -226,3 +225,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-21: 23.4 Spanish adverse action notices with back-translation and a check that every reason of the English source is preserved
 - [x] 2026-02-21: 23.5 Robustness of extraction and notices to input noise (typos, OCR-style character errors, truncation), with accuracy as a function of the noise rate
 - [x] 2026-02-21: 24.1 Shadow scoring of a challenger bundle inside the API, logged next to the champion decision and never returned, with a disagreement report
+- [x] 2026-02-21: 24.2 Structured JSON request logs with request ids and no personal data, checked by tests against the PII patterns

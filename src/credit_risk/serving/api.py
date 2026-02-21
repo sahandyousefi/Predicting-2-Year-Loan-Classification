@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import re
-import uuid
+import logging
 
 import pandas as pd
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Response
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request, Response
 
 from credit_risk import __version__
 from credit_risk.explain.reason_codes import reason_codes
@@ -13,6 +12,7 @@ from credit_risk.features.engineering import add_engineered_features
 from credit_risk.models.bundle_registry import bundle_from_environment
 from credit_risk.models.persistence import ModelBundle
 from credit_risk.serving.contract import check_compatible, current_contract
+from credit_risk.serving.request_log import RequestLogMiddleware, request_logger
 from credit_risk.serving.schemas import (
     API_SCHEMA_VERSION,
     ATTRIBUTE_FIELDS,
@@ -25,15 +25,6 @@ from credit_risk.serving.schemas import (
 from credit_risk.serving.shadow import ShadowScorer, shadow_from_environment
 
 VERSION_HEADER = "X-Schema-Version"
-REQUEST_ID_HEADER = "X-Request-ID"
-_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-
-
-def _request_id(given: str | None, response: Response) -> str:
-    # A client id is kept only if it is short and safe to write to logs.
-    rid = given if given and _REQUEST_ID.match(given) else uuid.uuid4().hex
-    response.headers[REQUEST_ID_HEADER] = rid
-    return rid
 
 
 def _negotiate(requested: str | None, response: Response) -> None:
@@ -78,6 +69,7 @@ def create_app(
     bundle: ModelBundle | None = None,
     bundle_id: str | None = None,
     shadow: ShadowScorer | None = None,
+    logger: logging.Logger | None = None,
 ) -> FastAPI:
     """Build the scoring service.
 
@@ -86,20 +78,30 @@ def create_app(
     ``CREDIT_RISK_MODEL`` (default ``artifacts/model.joblib``), and a
     challenger configured by :func:`shadow_from_environment` is scored in
     shadow. With ``shadow``, that challenger is scored after each response
-    and logged; its results are never returned.
+    and logged; its results are never returned. Each request is logged as one
+    JSON line by ``logger`` (by default the ``credit_risk.requests`` logger,
+    writing to standard output).
     """
     if bundle is None:
         bundle_id, bundle = bundle_from_environment()
         shadow = shadow or shadow_from_environment()
     app = FastAPI(title="Credit Risk Scoring", version=__version__)
+    app.add_middleware(
+        RequestLogMiddleware, logger=logger or request_logger(), bundle_id=bundle_id
+    )
 
     def _respond(
         applicants: list[ScoreRequest],
         request_ids: list[str],
+        request: Request,
         background: BackgroundTasks,
     ) -> list[ScoreResponse]:
         raw = _raw(applicants)
         results = _score(bundle, raw, applicants)
+        request.state.log_fields = {
+            "n_applicants": len(results),
+            "n_declined": sum(r.decision == "decline" for r in results),
+        }
         if shadow is not None:
             background.add_task(
                 shadow.record,
@@ -132,26 +134,27 @@ def create_app(
     @app.post("/score", response_model=ScoreResponse)
     def score(
         applicant: ScoreRequest,
+        request: Request,
         response: Response,
         background: BackgroundTasks,
         x_schema_version: str | None = Header(default=None),
-        x_request_id: str | None = Header(default=None),
     ) -> ScoreResponse:
         _negotiate(x_schema_version, response)
-        rid = _request_id(x_request_id, response)
-        return _respond([applicant], [rid], background)[0]
+        rid = request.state.request_id
+        return _respond([applicant], [rid], request, background)[0]
 
     @app.post("/score/batch", response_model=BatchResponse)
     def score_batch(
-        request: BatchRequest,
+        batch: BatchRequest,
+        request: Request,
         response: Response,
         background: BackgroundTasks,
         x_schema_version: str | None = Header(default=None),
-        x_request_id: str | None = Header(default=None),
     ) -> BatchResponse:
         _negotiate(x_schema_version, response)
-        rid = _request_id(x_request_id, response)
-        ids = [f"{rid}-{i}" for i in range(len(request.applicants))]
-        return BatchResponse(results=_respond(request.applicants, ids, background))
+        rid = request.state.request_id
+        ids = [f"{rid}-{i}" for i in range(len(batch.applicants))]
+        results = _respond(batch.applicants, ids, request, background)
+        return BatchResponse(results=results)
 
     return app

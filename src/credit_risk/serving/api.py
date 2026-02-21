@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import time
+from collections.abc import Callable
 
 import pandas as pd
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request, Response
@@ -12,6 +14,12 @@ from credit_risk.features.engineering import add_engineered_features
 from credit_risk.models.bundle_registry import bundle_from_environment
 from credit_risk.models.persistence import ModelBundle
 from credit_risk.serving.contract import check_compatible, current_contract
+from credit_risk.serving.limits import (
+    BodySizeLimit,
+    LimitConfig,
+    RateLimit,
+    TokenBuckets,
+)
 from credit_risk.serving.request_log import RequestLogMiddleware, request_logger
 from credit_risk.serving.schemas import (
     API_SCHEMA_VERSION,
@@ -70,6 +78,8 @@ def create_app(
     bundle_id: str | None = None,
     shadow: ShadowScorer | None = None,
     logger: logging.Logger | None = None,
+    limits: LimitConfig | None = None,
+    clock: Callable[[], float] | None = None,
 ) -> FastAPI:
     """Build the scoring service.
 
@@ -80,12 +90,24 @@ def create_app(
     shadow. With ``shadow``, that challenger is scored after each response
     and logged; its results are never returned. Each request is logged as one
     JSON line by ``logger`` (by default the ``credit_risk.requests`` logger,
-    writing to standard output).
+    writing to standard output). Body size and per-client rate limits come
+    from ``limits`` or, by default, from the environment; ``clock`` replaces
+    the monotonic clock of the rate limiter in tests.
     """
     if bundle is None:
         bundle_id, bundle = bundle_from_environment()
         shadow = shadow or shadow_from_environment()
     app = FastAPI(title="Credit Risk Scoring", version=__version__)
+    limits = limits or LimitConfig.from_environment()
+    buckets = TokenBuckets(
+        limits.rate_per_second,
+        limits.burst,
+        limits.max_clients,
+        clock or time.monotonic,
+    )
+    # The last middleware added runs first: log, then rate, then size.
+    app.add_middleware(BodySizeLimit, max_bytes=limits.max_body_bytes)
+    app.add_middleware(RateLimit, buckets=buckets)
     app.add_middleware(
         RequestLogMiddleware, logger=logger or request_logger(), bundle_id=bundle_id
     )

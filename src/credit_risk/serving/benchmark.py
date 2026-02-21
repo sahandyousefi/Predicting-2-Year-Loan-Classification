@@ -19,6 +19,7 @@ within one machine.
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -152,10 +153,16 @@ def benchmark_api(
         from fastapi.testclient import TestClient
 
         from credit_risk.serving.api import create_app
+        from credit_risk.serving.limits import LimitConfig
 
         if bundle is None:
             raise ValueError("a bundle is needed without a url")
-        client: Any = TestClient(create_app(bundle))
+        # Throttling and log output would distort an in-process timing run.
+        quiet = logging.getLogger("credit_risk.requests.benchmark")
+        quiet.addHandler(logging.NullHandler())
+        quiet.propagate = False
+        limits = LimitConfig(rate_per_second=0)
+        client: Any = TestClient(create_app(bundle, logger=quiet, limits=limits))
         concurrency = 1
     else:
         client = httpx.Client(base_url=url, timeout=30.0)

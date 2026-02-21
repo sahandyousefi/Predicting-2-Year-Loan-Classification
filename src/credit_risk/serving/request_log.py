@@ -98,7 +98,11 @@ def request_logger(stream: IO[str] | None = None) -> logging.Logger:
 def _route(request: Request) -> str:
     # The route template, not the raw path, so ids in a path are not logged.
     route = request.scope.get("route")
-    return getattr(route, "path", "unmatched")
+    if route is not None:
+        return route.path
+    # Requests rejected before routing (size or rate limits) keep a known path.
+    known = {getattr(r, "path", None) for r in request.app.routes}
+    return request.url.path if request.url.path in known else "unmatched"
 
 
 class RequestLogMiddleware(BaseHTTPMiddleware):

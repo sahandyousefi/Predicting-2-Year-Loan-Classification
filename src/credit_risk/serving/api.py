@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import re
+import uuid
+
 import pandas as pd
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Response
 
 from credit_risk import __version__
 from credit_risk.explain.reason_codes import reason_codes
@@ -19,8 +22,18 @@ from credit_risk.serving.schemas import (
     ScoreRequest,
     ScoreResponse,
 )
+from credit_risk.serving.shadow import ShadowScorer, shadow_from_environment
 
 VERSION_HEADER = "X-Schema-Version"
+REQUEST_ID_HEADER = "X-Request-ID"
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def _request_id(given: str | None, response: Response) -> str:
+    # A client id is kept only if it is short and safe to write to logs.
+    rid = given if given and _REQUEST_ID.match(given) else uuid.uuid4().hex
+    response.headers[REQUEST_ID_HEADER] = rid
+    return rid
 
 
 def _negotiate(requested: str | None, response: Response) -> None:
@@ -33,9 +46,14 @@ def _negotiate(requested: str | None, response: Response) -> None:
     response.headers[VERSION_HEADER] = API_SCHEMA_VERSION
 
 
-def _score(bundle: ModelBundle, applicants: list[ScoreRequest]) -> list[ScoreResponse]:
+def _raw(applicants: list[ScoreRequest]) -> pd.DataFrame:
     rows = [a.model_dump(include=set(ATTRIBUTE_FIELDS)) for a in applicants]
-    raw = pd.DataFrame(rows, columns=list(ATTRIBUTE_FIELDS)).astype(float)
+    return pd.DataFrame(rows, columns=list(ATTRIBUTE_FIELDS)).astype(float)
+
+
+def _score(
+    bundle: ModelBundle, raw: pd.DataFrame, applicants: list[ScoreRequest]
+) -> list[ScoreResponse]:
     X = add_engineered_features(raw)[bundle.features]
     pd_hat = bundle.model.predict_proba(X)[:, 1]
     all_reasons = reason_codes(explain(bundle.model, X, bundle.background))
@@ -57,17 +75,41 @@ def _score(bundle: ModelBundle, applicants: list[ScoreRequest]) -> list[ScoreRes
 
 
 def create_app(
-    bundle: ModelBundle | None = None, bundle_id: str | None = None
+    bundle: ModelBundle | None = None,
+    bundle_id: str | None = None,
+    shadow: ShadowScorer | None = None,
 ) -> FastAPI:
     """Build the scoring service.
 
     Without a bundle, the production bundle of the registry in
     ``CREDIT_RISK_REGISTRY`` is served, or, if that is not set, the file in
-    ``CREDIT_RISK_MODEL`` (default ``artifacts/model.joblib``).
+    ``CREDIT_RISK_MODEL`` (default ``artifacts/model.joblib``), and a
+    challenger configured by :func:`shadow_from_environment` is scored in
+    shadow. With ``shadow``, that challenger is scored after each response
+    and logged; its results are never returned.
     """
     if bundle is None:
         bundle_id, bundle = bundle_from_environment()
+        shadow = shadow or shadow_from_environment()
     app = FastAPI(title="Credit Risk Scoring", version=__version__)
+
+    def _respond(
+        applicants: list[ScoreRequest],
+        request_ids: list[str],
+        background: BackgroundTasks,
+    ) -> list[ScoreResponse]:
+        raw = _raw(applicants)
+        results = _score(bundle, raw, applicants)
+        if shadow is not None:
+            background.add_task(
+                shadow.record,
+                request_ids,
+                raw,
+                [r.pd for r in results],
+                [r.decision for r in results],
+                bundle_id,
+            )
+        return results
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -91,18 +133,25 @@ def create_app(
     def score(
         applicant: ScoreRequest,
         response: Response,
+        background: BackgroundTasks,
         x_schema_version: str | None = Header(default=None),
+        x_request_id: str | None = Header(default=None),
     ) -> ScoreResponse:
         _negotiate(x_schema_version, response)
-        return _score(bundle, [applicant])[0]
+        rid = _request_id(x_request_id, response)
+        return _respond([applicant], [rid], background)[0]
 
     @app.post("/score/batch", response_model=BatchResponse)
     def score_batch(
         request: BatchRequest,
         response: Response,
+        background: BackgroundTasks,
         x_schema_version: str | None = Header(default=None),
+        x_request_id: str | None = Header(default=None),
     ) -> BatchResponse:
         _negotiate(x_schema_version, response)
-        return BatchResponse(results=_score(bundle, request.applicants))
+        rid = _request_id(x_request_id, response)
+        ids = [f"{rid}-{i}" for i in range(len(request.applicants))]
+        return BatchResponse(results=_respond(request.applicants, ids, background))
 
     return app

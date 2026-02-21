@@ -170,6 +170,8 @@ It is computed for each input (characteristic stability) and for the PD. Values 
 
 **Champion-challenger.** A candidate model replaces the champion only after a paired evaluation on the same labeled out-of-sample applicants, with each model at its own cut-off. Three conditions must hold: the DeLong lower confidence bound of $\mathrm{AUC}_{\text{challenger}} - \mathrm{AUC}_{\text{champion}}$ exceeds $-\delta_{\mathrm{AUC}}$, the paired bootstrap upper bound of the Brier score difference stays below $\delta_B$, and the bootstrap lower bound of the profit difference per applicant is positive. The first two are non-inferiority tests; the third requires a demonstrated business gain. The swap-set table reports the bad rate of applicants the challenger would newly approve and newly decline.
 
+Before outcomes exist, the challenger runs in shadow in the scoring service on live applicants. Agreement on decisions is summarized by Cohen's kappa, $\kappa = (p_o - p_e)/(1 - p_e)$, where $p_o$ is the observed agreement and $p_e = a_1 a_2 + (1 - a_1)(1 - a_2)$ the agreement expected from the approval rates $a_1$ and $a_2$ alone (Cohen, 1960), together with the swap-in and swap-out counts and the Spearman correlation of the PDs. These statistics describe how much would change, not whether it would be better: a challenger with high agreement can still be worse on the swap set, which only the outcome tests above can show. Their purpose is to size the swap set, to decide how long the shadow period must run for the swap set to contain enough defaults, and to catch a challenger that differs for operational reasons, such as a feature computed differently in production.
+
 ## 9. Text features and the ablation design
 
 The synthetic purpose statement for applicant $i$ is generated from one of eleven categories $k$ with probability
@@ -472,6 +474,7 @@ A miscalibrated PD changes decisions only through the cut-off. With margin $m$ a
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Cawley, G. C., and Talbot, N. L. C. (2010). On over-fitting in model selection and subsequent selection bias in performance evaluation. *Journal of Machine Learning Research*, 11, 2079-2107.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 785-794.
+- Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
 - Crook, J., and Banasik, J. (2004). Does reject inference really improve the performance of application scoring models? *Journal of Banking and Finance*, 28(4), 857-874.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.

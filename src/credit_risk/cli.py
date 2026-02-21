@@ -1170,6 +1170,18 @@ def _noise_robustness(args: argparse.Namespace) -> int:
     return 0
 
 
+def _shadow_report(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.serving.shadow import disagreement_report, read_shadow_log
+
+    report = disagreement_report(read_shadow_log(args.log))
+    rows = [{"statistic": k, "value": str(v)} for k, v in report.items()]
+    print(to_markdown(pd.DataFrame(rows)))
+    return 0
+
+
 def _draft_card(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
@@ -1984,6 +1996,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--provider", default="rules", help="rules, mock or openai")
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(func=_noise_robustness)
+
+    p = sub.add_parser("shadow-report", help="champion-challenger disagreement")
+    p.add_argument("log", nargs="?", default="artifacts/shadow.jsonl")
+    p.set_defaults(func=_shadow_report)
 
     p = sub.add_parser("draft-card", help="model card sections from a training run")
     p.add_argument("metrics", nargs="?", default=None, help="metrics.json of a run")

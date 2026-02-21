@@ -1089,6 +1089,30 @@ def _judge_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _complaints(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import get_client
+    from credit_risk.llm.complaints import complaint_study
+
+    client = None if args.provider == "rules" else get_client(args.provider)
+    study = complaint_study(
+        client,
+        n_train=args.n_train,
+        n_test=args.n_test,
+        train_hard_rate=args.train_hard_rate,
+        test_hard_rate=args.test_hard_rate,
+        n_boot=args.n_boot,
+        seed=args.seed,
+    )
+    print(to_markdown(study.summary))
+    print()
+    print(to_markdown(study.per_class))
+    if args.show_confusion:
+        print()
+        print(to_markdown(study.confusion.reset_index()))
+    return 0
+
+
 def _draft_card(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
@@ -1871,6 +1895,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--update-snapshots", action="store_true", help="rewrite stored snapshots"
     )
     p.set_defaults(func=_prompt_regression)
+
+    p = sub.add_parser("complaints", help="complaint routing against TF-IDF")
+    p.add_argument("--provider", default="rules", help="rules, mock or openai")
+    p.add_argument("--n-train", type=int, default=600)
+    p.add_argument("--n-test", type=int, default=400)
+    p.add_argument("--train-hard-rate", type=float, default=0.3)
+    p.add_argument("--test-hard-rate", type=float, default=0.3)
+    p.add_argument("--n-boot", type=int, default=1000)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--show-confusion", action="store_true")
+    p.set_defaults(func=_complaints)
 
     p = sub.add_parser("draft-card", help="model card sections from a training run")
     p.add_argument("metrics", nargs="?", default=None, help="metrics.json of a run")

@@ -105,7 +105,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 23: LLM applications VI
 
-- [ ] 23.3 Classification of synthetic customer complaints about credit decisions into regulatory categories, LLM against a TF-IDF logistic baseline, with macro-F1 and bootstrap intervals
 - [ ] 23.4 Spanish adverse action notices with back-translation and a check that every reason of the English source is preserved
 - [ ] 23.5 Robustness of extraction and notices to input noise (typos, OCR-style character errors, truncation), with accuracy as a function of the noise rate
 
@@ -226,3 +225,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-20: 22.5 Global surrogate tree for the gradient boosting model, with fidelity on held-out data as a function of depth
 - [x] 2026-02-20: 23.1 Model documentation drafting: model card sections drafted from run artifacts, with every number checked against its source and unverifiable sentences removed
 - [x] 2026-02-20: 23.2 Prompt regression suite: stored mock outputs per prompt version, a template fingerprint check that requires a version bump on any change, and a diff report
+- [x] 2026-02-21: 23.3 Classification of synthetic customer complaints about credit decisions into regulatory categories, LLM against a TF-IDF logistic baseline, with macro-F1 and bootstrap intervals

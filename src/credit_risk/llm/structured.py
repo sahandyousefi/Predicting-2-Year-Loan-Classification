@@ -140,6 +140,12 @@ TASK_SCHEMAS: dict[str, Schema] = {
             }
         }
     ),
+    "complaint_classification": _strict(
+        {
+            "category": _string(),
+            "evidence": {"type": ["string", "null"]},
+        }
+    ),
     "application_extraction": _strict(
         {
             "fields": {

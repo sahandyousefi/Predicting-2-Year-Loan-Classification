@@ -230,6 +230,18 @@ The check differs from the commentary check in one respect: it acts on sentences
 
 The labeled set `llm/eval/model_card_sentences.yaml` holds 15 sentences: four supported ones (exact, rounded, written as a percentage, and a correct direction), four with a wrong number (a typo, a value from another cell, a computed difference, a wrong rounding), two uncited, three with a direction that is wrong or cannot be tied to one coefficient, and two unsupported claims. The check decides the first 13 correctly and keeps both unsupported claims, a fairness conclusion drawn from a coefficient and a statement that the AUC will hold for another population, because each cites a real cell and writes only its value. These are recorded as known misses: the check guarantees that numbers and directions match the run, not that the sentence draws a justified conclusion from them, which remains the reviewer's task.
 
+### 3.16 Complaint routing
+
+`llm.complaints` assigns a customer complaint about a credit decision to one of six categories, each tied to the rule it would be handled under: missing or unclear reasons for a denial (Regulation B, Section 1002.9), inaccurate bureau data (FCRA), a prohibited basis (ECOA), rates and fees that differ from the disclosure (TILA), access to or sharing of personal data without permission (FCRA permissible purpose, GLBA), and application handling. The prompt `complaint_classification` v1 asks for the main issue, not topics mentioned in passing, and for a verbatim quote. A reply is accepted only if it passes the task schema, names a listed category and quotes the redacted complaint; `unclear`, an unknown category, a missing or invented quote, a failed repair and a screened text all route the complaint to review.
+
+The baseline is a multinomial logistic regression on TF-IDF features of word uni- and bigrams (Manning et al., 2008), the standard supervised reference for short-text routing. Methods are compared by macro-F1,
+
+$$\text{macro-F1} = \frac{1}{|\mathcal{C}|} \sum_{c \in \mathcal{C}} \frac{2\, P_c R_c}{P_c + R_c},$$
+
+where $P_c$ and $R_c$ are the precision and recall of category $c$. A complaint sent to review lowers the recall of its true category and no precision, so abstention is penalized but less than a wrong label. For the difference $\Delta = F_1^{\text{LLM}} - F_1^{\text{TF-IDF}}$, test complaints are resampled $B$ times and both methods are scored on each resample; the percentile interval of $\Delta^*$ accounts for the correlation between the methods (Efron and Tibshirani, 1993).
+
+The synthetic complaints are built from a small set of statements per category, two of them paraphrases that avoid the obvious words. When training and test complaints share these statements the TF-IDF model reaches a macro-F1 of 1, which reflects memorization of the generator. The study therefore also fits the baseline on complaints without paraphrases and tests on paraphrases only, where both the baseline and the keyword rules that stand in for the model offline fall far short. That setting is the one to run with a provider.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.
@@ -362,6 +374,7 @@ The "without view" column is the screen before this evaluation existed, with the
 | Biased or unreliable LLM judge | Kappa against reviewer labels, both-order pairwise judging, self-preference test on tie pairs | Small labeled sets give wide intervals; agreement measured on drafts written for the validator |
 | Wrong or derived number in monitoring commentary | Every number must equal a cited table cell up to the rounding written; all alerts must be named; template fallback | Qualitative wording, such as calling a large shift minor, is not checked |
 | Wrong number or direction in a model card draft | Sentence-level check against the cells of the training run: cited cells must exist, numbers must match up to the rounding written, a stated direction must match the sign of the one cited coefficient; failing sentences removed; template fallback per section; provenance table | Conclusions not supported by the cited numbers, such as a fairness claim drawn from a coefficient (two of two in the labeled set) |
+| Complaint routed to the wrong team | Category must be listed and supported by a verbatim quote; injection screen and redaction before the prompt; review on any failure; macro-F1 against a supervised baseline under a phrasing shift | A quote that is real but shows a topic mentioned in passing rather than the main issue passes the check |
 | Misstated policy in an answer to staff | Atomic claims scored against the cited section text; optional judge; decline when not covered | Paraphrased reversals that pass both the lexical check and the judge |
 | Assistant changes a record or acts outside its role | Allowlist of read-only tools enforced by the runtime; argument schemas; step limit; hash-chained audit log of every call, including refusals | A wrong but grounded answer, such as a correct PD for the wrong applicant id, passes the number check |
 | Prompt injection through applicant text | Sanitization, pattern screen on the text and a de-obfuscated view, mutation-based evaluation, manual review | Paraphrased attacks; mitigated by the lack of write tools and decision access |
@@ -393,6 +406,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
 - Cormack, G. V., Clarke, C. L. A., and Buettcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. *Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval*, 758-759.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
+- Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Geifman, Y., and El-Yaniv, R. (2017). Selective classification for deep neural networks. *Advances in Neural Information Processing Systems*, 30.
 - Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security*, 79-90.
 - Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Kuttler, H., Lewis, M., Yih, W., Rocktaschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems*, 33.

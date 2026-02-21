@@ -17,6 +17,7 @@ NAMES = [
     "monitoring_commentary",
     "model_card_section",
     "json_repair",
+    "complaint_classification",
 ]
 
 

@@ -1113,6 +1113,46 @@ def _complaints(args: argparse.Namespace) -> int:
     return 0
 
 
+def _notice_es(args: argparse.Namespace) -> int:
+    import json
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.explain.reason_codes import REASON_TEXT, ReasonCode
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.notices import generate_notice
+    from credit_risk.llm.prompt_report import echo_notice_responder
+    from credit_risk.llm.translation import (
+        evaluate_translation_checks,
+        glossary_responder,
+        translate_notice,
+    )
+
+    if args.eval:
+        table, detail = evaluate_translation_checks()
+        print(to_markdown(table))
+        if args.show_misses:
+            print()
+            print(to_markdown(detail.loc[~detail["correct"]]))
+        return 0
+    unknown = [c for c in args.codes if c not in REASON_TEXT]
+    if unknown:
+        print(f"unknown reason codes: {unknown}")
+        return 2
+    reasons = [ReasonCode(c, REASON_TEXT[c], 1.0) for c in args.codes]
+    if args.provider == "rules":
+        english: LLMClient = MockLLM(echo_notice_responder, model="echo")
+        translator: LLMClient = MockLLM(glossary_responder, model="glossary")
+    else:
+        english = translator = get_client(args.provider)
+    notice = generate_notice(reasons, english).notice
+    result = translate_notice(notice, reasons, translator)
+    print(json.dumps(result.spanish, ensure_ascii=False, indent=2))
+    print(f"verified: {result.valid}, template used: {result.fallback_used}")
+    for error in result.errors:
+        print(f"check: {error}")
+    return 0
+
+
 def _draft_card(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
@@ -1906,6 +1946,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--show-confusion", action="store_true")
     p.set_defaults(func=_complaints)
+
+    p = sub.add_parser("notice-es", help="Spanish notice checked by back-translation")
+    p.add_argument("--codes", nargs="+", default=["DELINQ", "UTIL"])
+    p.add_argument("--provider", default="rules", help="rules, mock or openai")
+    p.add_argument("--eval", action="store_true", help="evaluate the checks")
+    p.add_argument("--show-misses", action="store_true")
+    p.set_defaults(func=_notice_es)
 
     p = sub.add_parser("draft-card", help="model card sections from a training run")
     p.add_argument("metrics", nargs="?", default=None, help="metrics.json of a run")

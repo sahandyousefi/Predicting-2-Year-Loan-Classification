@@ -1,0 +1,9 @@
+{
+  "name": "notice_translation",
+  "version": 1,
+  "fingerprint": "dd8b0be9aa60",
+  "responder": "glossary",
+  "system": "You translate adverse action notices of a consumer lender from English\ninto Spanish for applicants who asked to receive them in Spanish. Translate\nevery sentence faithfully and completely. Do not add, remove, merge or\nreorder reasons, and do not add explanations, numbers or advice. Keep each\nreason code exactly as given; only the text is translated. Use the formal\n\"usted\" form and plain language. Reply with a JSON object only.",
+  "user": "Reason codes, in order: DELINQ, UTIL\n\nNotice in English:\n\"\"\"\n{\"summary\": \"We are unable to approve your application at this time.\", \"reasons\": [{\"code\": \"DELINQ\", \"statement\": \"Number or severity of past due payments.\"}, {\"code\": \"UTIL\", \"statement\": \"Proportion of revolving balances to credit limits is too high.\"}], \"next_steps\": \"You may request the reasons for this decision in writing.\"}\n\"\"\"\n\nReturn the Spanish notice as JSON with the same structure:\n{\"summary\": \"<Spanish>\",\n \"reasons\": [{\"code\": \"<same code>\", \"statement\": \"<Spanish>\"}],\n \"next_steps\": \"<Spanish>\"}",
+  "output": "{\"summary\": \"En este momento no podemos aprobar su solicitud.\", \"reasons\": [{\"code\": \"DELINQ\", \"statement\": \"Número o gravedad de los pagos vencidos.\"}, {\"code\": \"UTIL\", \"statement\": \"La proporción de los saldos rotativos respecto a los límites de crédito es demasiado alta.\"}], \"next_steps\": \"Puede solicitar por escrito los motivos de esta decisión.\"}"
+}

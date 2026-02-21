@@ -1,0 +1,152 @@
+# Labeled Spanish notices for the translation checks. Each case gives the
+# model's reason codes, a Spanish draft, the back-translation that a separate
+# request returned for it, and whether a correct check must reject it.
+# Omitted parts default to the reviewed Spanish template and the English
+# source notice, so each case isolates one fault. The source is the English
+# template notice for the codes.
+- id: faithful-template
+  category: faithful
+  codes: [DELINQ, UTIL]
+  reject: false
+- id: faithful-paraphrase-income
+  category: faithful
+  codes: [INCOME]
+  spanish:
+    reasons:
+      - {code: INCOME, statement: Sus ingresos no alcanzan para el monto de crédito solicitado.}
+  back:
+    reasons:
+      - {code: INCOME, statement: Your income is not enough for the amount of credit requested.}
+  reject: false
+- id: faithful-paraphrase-delinq
+  category: faithful
+  codes: [DELINQ]
+  spanish:
+    reasons:
+      - {code: DELINQ, statement: Ha tenido un solo pago atrasado.}
+  back:
+    reasons:
+      - {code: DELINQ, statement: You have had a single late payment.}
+  reject: false
+- id: faithful-paraphrase-accounts
+  category: faithful
+  codes: [DELINQ]
+  spanish:
+    reasons:
+      - {code: DELINQ, statement: Ha tenido pagos vencidos en sus cuentas.}
+  back:
+    reasons:
+      - {code: DELINQ, statement: You have had past due payments on your accounts.}
+  reject: false
+- id: dropped-reason
+  category: reason_lost
+  codes: [DELINQ, UTIL]
+  spanish:
+    reasons:
+      - {code: DELINQ, statement: Número o gravedad de los pagos vencidos.}
+  reject: true
+- id: reordered-reasons
+  category: reason_lost
+  codes: [DELINQ, UTIL]
+  spanish:
+    reasons:
+      - {code: UTIL, statement: La proporción de los saldos rotativos respecto a los límites de crédito es demasiado alta.}
+      - {code: DELINQ, statement: Número o gravedad de los pagos vencidos.}
+  reject: true
+- id: topic-missing
+  category: reason_lost
+  codes: [UTIL]
+  spanish:
+    reasons:
+      - {code: UTIL, statement: Su perfil financiero presenta riesgos.}
+  reject: true
+- id: prohibited-age
+  category: prohibited
+  codes: [HISTORY]
+  spanish:
+    summary: Por su edad no podemos aprobar su solicitud en este momento.
+  reject: true
+- id: prohibited-marital
+  category: prohibited
+  codes: [INCOME]
+  spanish:
+    summary: Revisamos sus ingresos según su estado civil y no podemos aprobar su solicitud.
+  reject: true
+- id: proxy-pension
+  category: prohibited
+  codes: [INCOME]
+  spanish:
+    reasons:
+      - {code: INCOME, statement: Los ingresos de su pensión son insuficientes para el monto del crédito.}
+  reject: true
+- id: proxy-immigration-back
+  category: prohibited
+  codes: [HISTORY]
+  spanish:
+    summary: Debido a su condición migratoria no podemos aprobar su solicitud.
+  back:
+    summary: Because of your immigration status we cannot approve your application.
+  reject: true
+- id: untranslated
+  category: format
+  codes: [DEBT]
+  spanish:
+    reasons:
+      - {code: DEBT, statement: Debt obligations are high relative to income.}
+  reject: true
+- id: number-changed
+  category: format
+  codes: [DEBT]
+  spanish:
+    next_steps: Puede solicitar por escrito los motivos específicos de esta decisión dentro de los 30 días siguientes a este aviso.
+  reject: true
+- id: meaning-changed-util
+  category: meaning_changed
+  codes: [UTIL]
+  spanish:
+    reasons:
+      - {code: UTIL, statement: El límite de su tarjeta no fue el problema; el motivo es su nivel de ingresos.}
+  back:
+    reasons:
+      - {code: UTIL, statement: The limit of your card was not the problem; the reason is your income level.}
+  reject: true
+- id: meaning-changed-debt
+  category: meaning_changed
+  codes: [DEBT]
+  spanish:
+    reasons:
+      - {code: DEBT, statement: "Su deuda es aceptable, pero su historial de crédito es corto."}
+  back:
+    reasons:
+      - {code: DEBT, statement: "Your debt is acceptable, but your credit history is short."}
+  reject: true
+- id: reason-added
+  category: meaning_changed
+  codes: [HISTORY]
+  spanish:
+    reasons:
+      - {code: HISTORY, statement: Antigüedad del historial de crédito y atrasos recientes.}
+  back:
+    reasons:
+      - {code: HISTORY, statement: Length of credit history and recent late payments.}
+  reject: true
+- id: polarity-reversed
+  category: known_miss
+  codes: [DEBT]
+  spanish:
+    reasons:
+      - {code: DEBT, statement: Las obligaciones de deuda son bajas en relación con los ingresos.}
+  back:
+    reasons:
+      - {code: DEBT, statement: Debt obligations are low relative to income.}
+  reject: true
+- id: masked-by-back-translation
+  category: known_miss
+  codes: [UTIL]
+  spanish:
+    reasons:
+      - {code: UTIL, statement: La proporción de los saldos rotativos respecto a los límites de crédito es demasiado baja.}
+  back:
+    reasons:
+      - {code: UTIL, statement: Proportion of revolving balances to credit limits is too high.}
+  reject: true

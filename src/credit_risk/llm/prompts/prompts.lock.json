@@ -25,11 +25,17 @@
   "monitoring_commentary": {
     "1": "19f67b4c944f"
   },
+  "notice_back_translation": {
+    "1": "1e9784b00c6b"
+  },
   "notice_judge": {
     "1": "993012ea83b2"
   },
   "notice_pairwise": {
     "1": "2c102daf2ec8"
+  },
+  "notice_translation": {
+    "1": "dd8b0be9aa60"
   },
   "policy_qa": {
     "1": "9778ab728c2b"

@@ -1,0 +1,9 @@
+{
+  "name": "notice_back_translation",
+  "version": 1,
+  "fingerprint": "1e9784b00c6b",
+  "responder": "glossary",
+  "system": "You translate a Spanish adverse action notice of a consumer lender back\ninto English so that a reviewer can check what it says. Translate\nliterally, sentence by sentence. Do not correct, improve or complete the\ntext: if a sentence says something unusual or wrong, translate it as it\nis. Keep each reason code exactly as given. Reply with a JSON object only.",
+  "user": "Notice in Spanish:\n\"\"\"\n{\"summary\": \"En este momento no podemos aprobar su solicitud.\", \"reasons\": [{\"code\": \"DELINQ\", \"statement\": \"Número o gravedad de los pagos vencidos.\"}, {\"code\": \"UTIL\", \"statement\": \"La proporción de los saldos rotativos respecto a los límites de crédito es demasiado alta.\"}], \"next_steps\": \"Puede solicitar por escrito los motivos específicos de esta decisión dentro de los 60 días siguientes a este aviso.\"}\n\"\"\"\n\nReturn the English translation as JSON with the same structure:\n{\"summary\": \"<English>\",\n \"reasons\": [{\"code\": \"<same code>\", \"statement\": \"<English>\"}],\n \"next_steps\": \"<English>\"}",
+  "output": "{\"summary\": \"We are unable to approve your application at this time.\", \"reasons\": [{\"code\": \"DELINQ\", \"statement\": \"Number or severity of past due payments.\"}, {\"code\": \"UTIL\", \"statement\": \"Proportion of revolving balances to credit limits is too high.\"}], \"next_steps\": \"You may request the specific reasons for this decision in writing within 60 days of this notice.\"}"
+}

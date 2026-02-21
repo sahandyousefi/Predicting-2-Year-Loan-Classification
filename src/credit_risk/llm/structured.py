@@ -161,6 +161,9 @@ TASK_SCHEMAS: dict[str, Schema] = {
     ),
 }
 
+TASK_SCHEMAS["notice_translation"] = TASK_SCHEMAS["adverse_action"]
+TASK_SCHEMAS["notice_back_translation"] = TASK_SCHEMAS["adverse_action"]
+
 
 @dataclass(frozen=True)
 class SchemaError:

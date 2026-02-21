@@ -146,11 +146,12 @@ def regression_inputs() -> dict[str, dict[str, str]]:
 
     Values are produced by the helpers the tasks use to format their inputs.
     """
-    from credit_risk.explain.reason_codes import REASON_TEXT
+    from credit_risk.explain.reason_codes import REASON_TEXT, ReasonCode
     from credit_risk.llm.commentary import render_tables
     from credit_risk.llm.complaints import category_list
     from credit_risk.llm.extraction import field_list
     from credit_risk.llm.retrieval import load_policy_corpus
+    from credit_risk.llm.translation import template_notice_es
 
     codes = ["DELINQ", "UTIL"]
     reasons = "\n".join(f"- {c}: {REASON_TEXT[c]}" for c in codes)
@@ -162,6 +163,7 @@ def regression_inputs() -> dict[str, dict[str, str]]:
         "next_steps": "You may request the reasons for this decision in writing.",
     }
     other = {**notice, "summary": "Your application was declined."}
+    spanish = template_notice_es([ReasonCode(c, REASON_TEXT[c], 1.0) for c in codes])
     drift = pd.DataFrame(
         {
             "feature": ["rev_util", "age", "score"],
@@ -215,6 +217,13 @@ def regression_inputs() -> dict[str, dict[str, str]]:
             "tables": render_tables({"drift": drift}),
         },
         "notice_judge": {"codes": ", ".join(codes), "notice": json.dumps(notice)},
+        "notice_translation": {
+            "codes": ", ".join(codes),
+            "notice": json.dumps(notice, ensure_ascii=False),
+        },
+        "notice_back_translation": {
+            "notice": json.dumps(spanish, ensure_ascii=False),
+        },
         "notice_pairwise": {
             "codes": ", ".join(codes),
             "first": json.dumps(notice),
@@ -240,6 +249,7 @@ def responders() -> dict[str, tuple[str, Responder]]:
     from credit_risk.llm.judge import rule_judge_responder
     from credit_risk.llm.policy_qa import extractive_responder
     from credit_risk.llm.prompt_report import echo_notice_responder
+    from credit_risk.llm.translation import glossary_responder
 
     judge = rule_judge_responder()
     return {
@@ -249,6 +259,8 @@ def responders() -> dict[str, tuple[str, Responder]]:
         "notice_judge": ("rule_judge", judge),
         "notice_pairwise": ("rule_judge", judge),
         "policy_qa": ("extractive", extractive_responder()),
+        "notice_translation": ("glossary", glossary_responder),
+        "notice_back_translation": ("glossary", glossary_responder),
     }
 
 

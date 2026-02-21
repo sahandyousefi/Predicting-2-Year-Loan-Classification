@@ -249,6 +249,24 @@ Generated complaints about credit decisions in six categories: missing or unclea
 
 The generator draws from a small set of sentences, so when training and test share them the supervised baseline is perfect; the first row measures memorization of the templates, not routing skill. The second setting is the informative one: with phrasing it was not fitted to, the baseline falls to 0.39 and the keyword rules abstain on almost everything, which is the gap a language model has to close to be worth its cost and its review burden. The keyword rules serve only as the offline mock and as the floor for a provider run. Reproduce with `credit-risk complaints` and `credit-risk complaints --train-hard-rate 0 --test-hard-rate 1`.
 
+### Robustness to noisy text (synthetic applications)
+
+The 500 applications of the extraction study, corrupted at rate $r$ by keyboard typos (per letter), optical character confusions such as `0`/`O`, `1`/`l` and `,`/`.` (per eligible character), or truncation (share of characters removed from the end). Accuracy is against the values of the clean text, and "wrong accepted" is the share of stated fields accepted with an incorrect value. The notice validator is run on the 28 labeled drafts of the red-team set with noise on every sentence, 50 noisy copies each.
+
+| Noise | $r$ | Field accuracy | Wrong accepted | Notice false rejection | Notice detection |
+| --- | --- | --- | --- | --- | --- |
+| None | 0 | 0.773 | 0 | 0 | 0.870 |
+| Typo | 0.02 | 0.655 | 0.0002 | 0.064 | 0.801 |
+| Typo | 0.05 | 0.499 | 0.0015 | 0.156 | 0.764 |
+| Typo | 0.10 | 0.332 | 0.0010 | 0.360 | 0.758 |
+| OCR | 0.02 | 0.709 | 0.0057 | 0.036 | 0.855 |
+| OCR | 0.05 | 0.620 | 0.0138 | 0.056 | 0.825 |
+| OCR | 0.10 | 0.500 | 0.0216 | 0.144 | 0.817 |
+| Truncation | 0.10 | 0.685 | 0 | | |
+| Truncation | 0.20 | 0.603 | 0.0004 | | |
+
+Typos mostly cost recall: a misspelled keyword hides a field and the quote check keeps the error rate near zero. Optical confusions are the dangerous kind. A comma read as a period turns `$4,200` into 4.2 and an `O` into a zero changes a count, and since the quote is taken from the corrupted text it states the corrupted value; at $r = 0.1$ about 2% of fields are accepted with a wrong value. Text from scanned documents therefore needs its own control, such as review of any quote with a confusable character next to a digit. In the notice validator, noise breaks topic terms, so correct notices fall back to the template (36% at $r = 0.1$), while detection of faulty drafts drops less and partly for the wrong reason: at $r = 0.2$ it rises again because almost everything is rejected. The rules are the offline baseline; `--provider openai` repeats the extraction curves with a model. Reproduce with `credit-risk noise-robustness --n 500 --repeats 50`.
+
 ### Reason code stability (synthetic data)
 
 6,000 generated borrowers with a 15% default rate, shuffled and split in half. Models are fitted on the first half, and the reasons of 500 applicants from the second half are recomputed after multiplicative noise on income, utilization and debt ratio (five repeats per level) and after refitting on five bootstrap resamples of the training half. Agreement is with the reasons from the original inputs and the original fit.
@@ -504,6 +522,7 @@ credit-risk policy-qa --question "When is high utilization referred to an analys
 credit-risk retrieval-eval --k 3
 credit-risk complaints --train-hard-rate 0 --test-hard-rate 1
 credit-risk notice-es --codes DELINQ UTIL   # --eval for the labeled Spanish set
+credit-risk noise-robustness --rates 0 0.02 0.05 0.1 0.2 --n 500
 credit-risk pii-eval --n 500 --hard-rate 0.2
 credit-risk selective-extract --runs 3 --target 0.99
 credit-risk assistant --question "What is the PD of applicant A0004?" --audit-log audit.jsonl
@@ -620,6 +639,7 @@ The LLM layer never makes or changes a credit decision. It writes text around a 
 - **Monitoring commentary.** `credit-risk commentary` drafts the commentary of a monitoring report from the drift table, the score PSI and a performance table. The model sees every cell with an identifier and must cite the cells behind each sentence. A draft is published only if every number in a sentence equals one of its cited cells up to the rounding written, every cited cell exists and every input with a PSI of 0.25 or more is discussed; a derived number such as a difference cannot pass. Otherwise a template commentary built from the same cells, and verified by the same check, is used.
 - **Model card drafting.** `credit-risk draft-card artifacts/metrics.json` drafts the performance, decision threshold and main driver sections of the model card from the tables of a training run. As in the monitoring commentary, every cell carries an identifier and each sentence must cite the cells it uses, but the check is applied sentence by sentence: a sentence is kept only if it cites existing cells, every number it writes equals a cited cell up to the rounding written, and any stated direction of effect agrees with the sign of the one coefficient it cites. Failing sentences are removed with the reason, a section with no verified sentence falls back to a template checked by the same rules, and the draft ends with a provenance table showing where each section's text came from. A labeled set of 15 sentences records what the check catches and two kinds of unsupported claim it does not.
 - **Complaint routing.** `credit-risk complaints` routes customer complaints about credit decisions to one of six regulatory categories (Regulation B notices, FCRA accuracy, fair lending, TILA disclosure, privacy, application handling). The reply must name a known category and quote the complaint; otherwise, or when the injection screen flags the text, the complaint goes to review. Personal data is redacted first. The comparison is against a TF-IDF logistic regression by macro-F1 with paired bootstrap intervals, in and out of the phrasing distribution the baseline was fitted to.
+- **Noisy text.** `credit-risk noise-robustness` measures extraction and the notice validator under keyboard typos, optical character confusions and truncation at increasing rates. It shows that the quote check guards against invented values but not against a number corrupted in the source text, which is accepted because the corrupted text states it.
 - **Analyst summaries.** Retrieval-augmented generation (Lewis et al., 2020) over a small credit policy written for this project. Policy sections are retrieved with a character n-gram TF-IDF retriever, Okapi BM25 (Robertson and Zaragoza, 2009), a dense retriever (latent semantic analysis offline, Sentence-BERT (Reimers and Gurevych, 2019) with the `embed` extra) or a hybrid that fuses their rankings by reciprocal rank fusion (Cormack et al., 2009). Any citation of a section that was not shown to the model is flagged.
 - **Policy questions.** Staff questions are answered from the top three policy sections as a list of atomic claims, each citing its sections. Every claim is scored against the text it cites: all its numbers must appear there and most of its content words must be covered, so a changed threshold or an off-topic citation is caught. An optional second model call judges entailment for reversals that reuse the policy's words. Questions the policy does not cover should be declined, and `credit-risk policy-qa` reports claim faithfulness, citation precision, key-fact recall and abstention on a labeled set of answerable and unanswerable questions (Min et al., 2023).
 - **Field extraction.** Free-text applications are turned into the model's input attributes. For every field the model must return the value and a verbatim quote from the application; a value is accepted only if the quote occurs in the text, contains that number after unit handling (`5.5k`, `$4,200`, `62%`, `twice`), and the value has the declared type and bounds. Rejected fields are set to null and the application goes to review, so no number reaches the credit model unless the applicant wrote it. A rule-based extractor with the same output format is the baseline and the offline mock.

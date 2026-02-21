@@ -1153,6 +1153,23 @@ def _notice_es(args: argparse.Namespace) -> int:
     return 0
 
 
+def _noise_robustness(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import get_client
+    from credit_risk.llm.noise import extraction_noise_curve, notice_noise_curve
+
+    client = None if args.provider == "rules" else get_client(args.provider)
+    print(
+        to_markdown(
+            extraction_noise_curve(args.rates, args.kinds, args.n, args.seed, client)
+        )
+    )
+    print()
+    kinds = [k for k in args.kinds if k != "truncation"]
+    print(to_markdown(notice_noise_curve(args.rates, kinds, args.repeats, args.seed)))
+    return 0
+
+
 def _draft_card(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
@@ -1953,6 +1970,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--eval", action="store_true", help="evaluate the checks")
     p.add_argument("--show-misses", action="store_true")
     p.set_defaults(func=_notice_es)
+
+    p = sub.add_parser("noise-robustness", help="extraction and notices on noisy text")
+    p.add_argument("--rates", nargs="+", type=float, default=[0, 0.02, 0.05, 0.1, 0.2])
+    p.add_argument(
+        "--kinds",
+        nargs="+",
+        default=["typo", "ocr", "truncation"],
+        choices=["typo", "ocr", "truncation"],
+    )
+    p.add_argument("--n", type=int, default=200, help="applications")
+    p.add_argument("--repeats", type=int, default=20, help="noisy copies per draft")
+    p.add_argument("--provider", default="rules", help="rules, mock or openai")
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=_noise_robustness)
 
     p = sub.add_parser("draft-card", help="model card sections from a training run")
     p.add_argument("metrics", nargs="?", default=None, help="metrics.json of a run")

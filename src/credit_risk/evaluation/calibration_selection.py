@@ -27,13 +27,13 @@ import numpy as np
 import pandas as pd
 from scipy.special import expit, logit
 from sklearn.isotonic import IsotonicRegression
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss
 from sklearn.model_selection import StratifiedKFold
 
 from credit_risk.config import CostConfig
 from credit_risk.evaluation.calibration import expected_calibration_error
 from credit_risk.evaluation.thresholds import breakeven_pd
+from credit_risk.models.linear import logistic_regression
 
 _EPS = 1e-6
 
@@ -61,7 +61,7 @@ class PlattCalibrator:
 
     def fit(self, p, y) -> PlattCalibrator:
         x = logit(_clip(p))[:, None]
-        self.model_ = LogisticRegression(C=1e6, max_iter=1000).fit(x, y)
+        self.model_ = logistic_regression(C=1e6, max_iter=1000).fit(x, y)
         return self
 
     def predict(self, p) -> np.ndarray:
@@ -94,7 +94,7 @@ class BetaCalibrator:
         X = self._features(p)
         keep = np.array([True, True])
         for _ in range(2):
-            model = LogisticRegression(C=1e6, max_iter=1000).fit(X[:, keep], y)
+            model = logistic_regression(C=1e6, max_iter=1000).fit(X[:, keep], y)
             coef = np.zeros(2)
             coef[keep] = model.coef_.ravel()
             if (coef >= 0).all():
@@ -102,7 +102,7 @@ class BetaCalibrator:
             keep = keep & (coef > 0)
             if not keep.any():
                 coef = np.zeros(2)
-                model = LogisticRegression(C=1e6).fit(np.zeros((len(y), 1)), y)
+                model = logistic_regression(C=1e6).fit(np.zeros((len(y), 1)), y)
                 break
         self.a_, self.b_ = float(coef[0]), float(coef[1])
         self.c_ = float(model.intercept_[0])

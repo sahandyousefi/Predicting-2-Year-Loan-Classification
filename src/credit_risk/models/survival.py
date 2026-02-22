@@ -26,6 +26,8 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
+from credit_risk.models.linear import logistic_regression
+
 
 def person_period(
     X: pd.DataFrame | np.ndarray,
@@ -101,7 +103,7 @@ class DiscreteTimeHazard:
         self.scaler_ = StandardScaler().fit(X)
         Z = self.scaler_.transform(X)
         rows, period, y = person_period(Z, duration, event)
-        self.model_ = LogisticRegression(C=self.C, max_iter=5000).fit(
+        self.model_ = logistic_regression(C=self.C, max_iter=5000).fit(
             self._design(Z[rows], period), y
         )
         k = len(self.time_bins)

@@ -85,6 +85,7 @@ class ShadowScorer:
         """
         now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
         error = None
+        challenger_decision: Sequence[str | None]
         try:
             X = add_engineered_features(raw)[self.bundle.features]
             challenger_pd = self.bundle.model.predict_proba(X)[:, 1]

@@ -30,11 +30,13 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 from sklearn.preprocessing import StandardScaler
 
+from credit_risk.models.linear import logistic_regression
+
 
 def _fractional_logit(X: np.ndarray, y: np.ndarray, C: float) -> LogisticRegression:
     # Each row enters twice, as a 1 with weight y and a 0 with weight 1 - y.
     n = len(y)
-    return LogisticRegression(C=C, max_iter=5000).fit(
+    return logistic_regression(C=C, max_iter=5000).fit(
         np.vstack([X, X]),
         np.r_[np.ones(n), np.zeros(n)],
         sample_weight=np.r_[y, 1.0 - y],
@@ -73,7 +75,7 @@ class TwoStageLGD:
             raise ValueError("both cured and non-cured accounts are required")
         self.scaler_ = StandardScaler().fit(X)
         Z = self.scaler_.transform(X)
-        self.cure_ = LogisticRegression(C=self.C, max_iter=5000).fit(Z, cured)
+        self.cure_ = logistic_regression(C=self.C, max_iter=5000).fit(Z, cured)
         loss = cured == 0
         self.loss_ = _fractional_logit(Z[loss], lgd[loss], self.C)
         return self

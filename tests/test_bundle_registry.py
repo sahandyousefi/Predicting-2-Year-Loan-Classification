@@ -2,12 +2,10 @@ import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from fastapi.testclient import TestClient
 
 from credit_risk.cli import main
 from credit_risk.models.bundle_registry import BundleRegistry, RegistryError
 from credit_risk.models.persistence import BundleIntegrityError, save_bundle
-from credit_risk.serving.api import create_app
 from credit_risk.serving.app_logic import demo_bundle
 
 
@@ -119,6 +117,11 @@ def test_index_is_valid_json_after_each_write(registry, bundles):
 
 
 def test_api_serves_production_bundle(registry, bundles, monkeypatch):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from credit_risk.serving.api import create_app
+
     a = registry.register(bundles[0])
     registry.transition(a, "production", "release")
     monkeypatch.setenv("CREDIT_RISK_REGISTRY", str(registry.root))

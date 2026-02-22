@@ -24,13 +24,12 @@ must beat.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import confusion_matrix, f1_score
 from sklearn.pipeline import Pipeline, make_pipeline
 
@@ -41,6 +40,7 @@ from credit_risk.llm.guardrails import screen_user_text
 from credit_risk.llm.pii import redact
 from credit_risk.llm.prompts import load_prompt
 from credit_risk.llm.structured import complete_structured
+from credit_risk.models.linear import logistic_regression
 
 REVIEW = "review"
 MAX_CHARS = 2000
@@ -193,12 +193,12 @@ def fit_tfidf_baseline(
     """TF-IDF of word uni- and bigrams with a multinomial logistic regression."""
     model = make_pipeline(
         TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True),
-        LogisticRegression(C=C, max_iter=2000),
+        logistic_regression(C=C, max_iter=2000),
     )
     return model.fit(list(texts), list(labels))
 
 
-def macro_f1(y_true: Sequence[str], y_pred: Sequence[str]) -> float:
+def macro_f1(y_true: Iterable[str], y_pred: Iterable[str]) -> float:
     """Macro-F1 over the categories; ``review`` counts as a miss."""
     return float(
         f1_score(
@@ -254,7 +254,7 @@ class ComplaintStudy:
     predictions: pd.DataFrame
 
 
-def _per_class(y: Sequence[str], pred: Sequence[str]) -> np.ndarray:
+def _per_class(y: Iterable[str], pred: Iterable[str]) -> np.ndarray:
     return f1_score(
         list(y), list(pred), labels=list(CATEGORIES), average=None, zero_division=0
     )

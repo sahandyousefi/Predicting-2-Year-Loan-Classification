@@ -22,9 +22,9 @@ import numpy as np
 import pandas as pd
 from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
+from credit_risk.models.linear import logistic_regression
 from credit_risk.models.monotonic import EXPECTED_DIRECTION
 
 
@@ -122,7 +122,7 @@ def coefficient_signs(
     data = _prepare(X)
     z = (data - data.mean()) / data.std()
     target = np.asarray(y).astype(int)
-    model = LogisticRegression(C=C, max_iter=5000).fit(z, target)
+    model = logistic_regression(C=C, max_iter=5000).fit(z, target)
     rows = []
     for column, coef in zip(data.columns, model.coef_[0]):
         auc = roc_auc_score(target, z[column])

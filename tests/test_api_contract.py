@@ -3,7 +3,9 @@ import json
 
 import pytest
 
-from credit_risk.serving.contract import (
+pytest.importorskip("pydantic")
+
+from credit_risk.serving.contract import (  # noqa: E402
     breaking_changes,
     check_compatible,
     current_contract,
@@ -12,7 +14,7 @@ from credit_risk.serving.contract import (
     parse_version,
     stored_versions,
 )
-from credit_risk.serving.schemas import API_SCHEMA_VERSION
+from credit_risk.serving.schemas import API_SCHEMA_VERSION  # noqa: E402
 
 CURRENT_MAJOR = parse_version(API_SCHEMA_VERSION)[0]
 

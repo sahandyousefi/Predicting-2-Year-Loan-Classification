@@ -51,6 +51,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Fixed
 
+- Logistic models work with scikit-learn 1.10, which removed `penalty`, replaced `C` by `alpha = 1 / C` and deprecated the liblinear solver; `models.linear.logistic_regression` maps one parameterization to the installed version.
+- CI installs the `serve` extra, and the registry and API contract tests no longer fail at import when FastAPI or pydantic is missing. Type errors in the complaint metrics and the shadow scorer are fixed, so the mypy step passes again.
 - `credit-risk synthesize` creates the parent directory of the output file instead of failing when it does not exist.
 - The reweighing property test no longer fails the Hypothesis filter health check on some seeds; it now builds samples with every group and outcome cell populated instead of rejecting draws.
 

@@ -383,6 +383,24 @@ ECE is biased upward in finite samples: with ten bins of 300 applicants and defa
 
 `credit-risk monitor` writes `monitoring.md`, `monitoring.json` and the drift and reliability tables, and exits with status 1 when the overall status reaches `--fail-on` (red by default). The workflow `.github/workflows/monitoring.yml` runs it weekly and on demand after verifying the bundle's integrity, adds the report to the job summary and keeps it as an artifact. In this repository it runs on synthetic samples, since the benchmark data are not stored; a production job would read the current sample from the scoring database and the bundle and holdout from the model registry.
 
+### 14.6 Attribution of a change in mean PD
+
+A monitoring report that says the mean PD rose from 0.50 to 0.57 invites the question of which inputs moved it. With the model $f$ fixed, reference sample $A$ and current sample $B$, input groups $G = \{g_1, \dots, g_k\}$ and a coalition $S \subseteq G$, define
+
+$$
+v(S) = \frac{1}{|A|\,|B|} \sum_{a \in A} \sum_{b \in B} f\big(x_b^{S}, x_a^{G \setminus S}\big),
+$$
+
+the mean PD when the inputs of the groups in $S$ come from the current sample and the rest from the reference sample. Then $v(\emptyset)$ and $v(G)$ are the two sample means, and the Shapley values (Shapley, 1953)
+
+$$
+\phi_g = \sum_{S \subseteq G \setminus \{g\}} \frac{|S|!\,(k-|S|-1)!}{k!}\,\big[v(S \cup \{g\}) - v(S)\big]
+$$
+
+sum to $v(G) - v(\emptyset)$ by construction. They are the only attribution that is additive, symmetric in groups with equal effect and zero for a group whose swap never changes the mean. For a model linear in its inputs, $\phi_g = \sum_{j \in g} \beta_j (\bar x_{Bj} - \bar x_{Aj})$, the familiar decomposition of a change in mean score; for a nonlinear model the interaction effects are split equally between the groups involved.
+
+Pairing rows of the two samples treats the groups as independent of each other, so inputs that are strongly related, such as the three delinquency counts, are kept in one group, and the grouping should follow the reason code groups so that the attribution speaks the language of the notices. The double sum has $|A|\,|B|$ terms; above a limit it is replaced by the same set of randomly drawn pairs for every coalition, which keeps the attribution exactly additive on those pairs and makes the Monte Carlo error of the differences small, since the same reference rows enter both terms. The method attributes a change in the population only; a change of model between the samples needs its own term, for example by scoring both samples with both models.
+
 ## 15. Expected credit loss and risk parameters
 
 ### 15.1 PD term structure
@@ -561,6 +579,7 @@ The comparison is made against the same model family fitted on complete data on 
 - Rubin, D. B. (1976). Inference and missing data. *Biometrika*, 63(3), 581-592.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
+- Shapley, L. S. (1953). A value for n-person games. In H. W. Kuhn and A. W. Tucker (Eds.), *Contributions to the Theory of Games II* (pp. 307-317). Princeton University Press.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
 - Thomas, L. C., Edelman, D. B., and Crook, J. N. (2002). *Credit Scoring and Its Applications*. SIAM.

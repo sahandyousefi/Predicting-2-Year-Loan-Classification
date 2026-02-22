@@ -205,6 +205,38 @@ Under MCAR and MAR the three imputations lose about the same AUC, which is the i
 
 On additive data no pair is flagged, although the largest $H$ is 0.63: debt ratio and dependents both have small effects, and their ratio is a large share of almost nothing. With the planted term, age and utilization stand out by a wide margin. A second pair is flagged with an effect of 0.06 on the log-odds, a reminder that the flag is a test and the size of the interaction has to be read from $H^{\mathrm{abs}}$. Reproduce with `credit-risk interactions` and `credit-risk interactions --interaction 2`.
 
+### Attribution of a change in mean PD (synthetic data)
+
+The demonstration logistic model scores a reference sample of 5,000 synthetic applicants and a current sample of 5,000 from another seed in which utilization is raised by 20%, 30 to 59 day delinquencies gain a Poisson(0.3) count and every applicant is three years younger. The model was fitted on balanced synthetic data, so its PDs sit near 0.5.
+
+| Input group | Contribution to the change in mean PD | Share |
+| --- | --- | --- |
+| Utilization | 0.0270 | 41.3% |
+| Age | 0.0201 | 30.7% |
+| Delinquency | 0.0188 | 28.8% |
+| Income and household | -0.0006 | -0.9% |
+| Indebtedness | 0.0001 | 0.2% |
+| Total | 0.0653 | 100% |
+
+The mean PD rises from 0.5056 to 0.5714 on the full samples, a change of 0.0658, against 0.0653 on the 100,000 sampled row pairs, and with another seed for the pairs the contributions move by about 0.001. The two untouched groups receive almost nothing; their small values reflect the difference between two random samples. The table comes from
+
+```python
+import numpy as np
+from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+from credit_risk.monitoring.pd_attribution import bundle_predict, shapley_pd_change
+from credit_risk.serving.app_logic import demo_bundle
+
+ref = make_synthetic(SyntheticSpec(n=5000, base_rate=0.15, seed=1))
+cur = make_synthetic(SyntheticSpec(n=5000, base_rate=0.15, seed=2))
+ref, cur = ref.drop(columns="dlq_2yrs"), cur.drop(columns="dlq_2yrs")
+cur["rev_util"] *= 1.2
+cur["late_30_59"] += np.random.default_rng(3).poisson(0.3, len(cur))
+cur["age"] -= 3
+table = shapley_pd_change(bundle_predict(demo_bundle(n=5000, seed=0)), ref, cur)
+```
+
+and `credit-risk pd-attribution reference.csv current.csv --model artifacts/model.joblib` runs the same decomposition for a saved bundle or, with `--registry`, for the production bundle.
+
 ### Field extraction (synthetic applications)
 
 500 generated applications, each stating up to eleven fields in the first person with two distracting facts (job tenure, rent, requested amount or credit score). Each field is omitted with probability 0.15, and 30% of stated fields use a phrasing the rule-based baseline was not written for ("I bring home around $6,300 every month", "an account was three months behind once"). Accuracy is over applications that state the field.
@@ -480,7 +512,7 @@ flowchart LR
 │   │                               missing data study
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, counterfactuals, fairness,
 │   │                               global surrogate trees, H-statistics
-│   ├── monitoring/                 drift, monitoring job, CUSUM and EWMA charts,
+│   ├── monitoring/                 drift, monitoring job, CUSUM and EWMA charts, PD change attribution,
 │   │                               experiment tracking
 │   ├── portfolio/                  rating scale, IRB capital, loss simulation,
 │   │                               stress testing, PIT and TTC calibration,
@@ -623,6 +655,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Monitoring.** The Population Stability Index $\sum_i (a_i - e_i)\ln(a_i/e_i)$ is computed per input and on the score; values above 0.25 are flagged. Every training run records hashes of the configuration and data, library versions and the git commit. `credit-risk monitor holdout.csv current.csv` combines input and score PSI, the change in the approval rate at the stored cut-off, calibration (ECE in excess of its noise floor at the sample size, the observed to expected default ratio and Hosmer-Lemeshow) and the fall in AUC into one report, grades each check green, amber or red against the limits in `configs/monitoring.yaml`, and exits non-zero on red. Outcome-based checks run only once the current sample has enough defaults. A scheduled GitHub Actions workflow runs the job weekly on synthetic samples and publishes the report as the job summary.
 
 **Sequential monitoring.** A single-sample test sees a small persistent shift late, because each batch alone carries little evidence. `monitoring/sequential.py` standardizes two batch statistics that are close to $N(0, 1)$ while the process is in control: the mean log-odds of the PD in batch $t$ against the reference, $z_t = (\bar\ell_t - \mu_0)/(\sigma_0/\sqrt{n_t})$, and the excess of observed over expected defaults, $z_t = (\sum_i y_i - \sum_i p_i)/\sqrt{\sum_i p_i(1 - p_i)}$. Each feeds a two-sided CUSUM, $S_t^{+} = \max(0, S_{t-1}^{+} + z_t - k)$ with its mirror $S_t^{-}$ and an alarm above $h$ (Page, 1954), and an EWMA, $E_t = \lambda z_t + (1-\lambda)E_{t-1}$ with time-varying limits $\pm L\sqrt{\lambda/(2-\lambda)\,[1-(1-\lambda)^{2t}]}$ (Roberts, 1959; Lucas and Saccucci, 1990). Run lengths are estimated by simulation; on standard normal input the implementation reproduces the tabulated ARL0 of about 168 and the delay of about 8.4 batches at a one standard deviation shift for $k = 0.5$, $h = 4$ (Montgomery, 2009). The reference mean and standard deviation are estimates, and their error adds the same bias to every batch, so the reference sample should be much larger than a batch; otherwise the in-control run length is shorter than the simulation suggests.
+
+**Attribution of a change in mean PD.** `monitoring/pd_attribution.py` explains a shift in the mean PD between a reference and a current sample by input group. With the model fixed, $v(S)$ is the mean PD over pairs of rows when the groups in $S$ take their values from the current row and the others from the reference row, so $v(\emptyset)$ and $v(G)$ are the two sample means; the Shapley values of the groups (Shapley, 1953) add up exactly to the change. For a linear model a group's value is $\sum_{j \in g} \beta_j(\bar x_{Bj} - \bar x_{Aj})$. The groups follow the reason code groups and keep related inputs, such as the three delinquency counts, together, since pairing rows breaks dependence between groups. Above 100,000 pairs the same random pairs serve every coalition, which keeps the result additive and its Monte Carlo error small.
 
 **Leakage audit.** `credit-risk leakage-audit` runs three screens on the development split before any model is fitted (Kaufman et al., 2012). Each input is scored alone by its oriented ROC-AUC, $\max(A, 1 - A)$, on the rows where it is present; no single bureau attribute should approach perfect separation of two-year delinquency, so an AUC of 0.9 or more is reported as a probable target proxy. Column names are matched against terms for information recorded after the outcome (charge-off, recovery, collection, status). Test rows that are exact copies of a training row, or lie within a distance $\varepsilon$ of one after centring on the training median and scaling by the interquartile range, are counted, since they make holdout metrics optimistic; identical inputs with conflicting labels are counted as a measure of irreducible noise. The split uses the training seed and test size, so the figures describe the holdout that is actually reported. The command exits with status 1 under `--fail-on-finding`, which makes it usable as a pipeline gate.
 
@@ -846,6 +880,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
 - Shorrocks, A. F. (1978). The measurement of mobility. *Econometrica*, 46(5), 1013-1024.
+- Shapley, L. S. (1953). A value for n-person games. In H. W. Kuhn and A. W. Tucker (Eds.), *Contributions to the Theory of Games II* (pp. 307-317). Princeton University Press.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *FAT\**.

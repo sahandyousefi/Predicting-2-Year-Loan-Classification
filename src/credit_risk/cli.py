@@ -335,6 +335,42 @@ def _interactions(args: argparse.Namespace) -> int:
     return 0
 
 
+def _pd_attribution(args: argparse.Namespace) -> int:
+    from credit_risk.data.io import load_dataset
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.models.persistence import load_bundle
+    from credit_risk.monitoring.pd_attribution import (
+        bundle_predict,
+        shapley_pd_change,
+    )
+
+    if args.registry:
+        from credit_risk.models.bundle_registry import BundleRegistry
+
+        _, bundle = BundleRegistry(args.registry).load(stage=args.stage)
+    else:
+        bundle = load_bundle(args.model)
+    table = shapley_pd_change(
+        bundle_predict(bundle),
+        load_dataset(args.reference, require_target=False),
+        load_dataset(args.current, require_target=False),
+        n_pairs=args.n_pairs,
+        seed=args.seed,
+    )
+    text = to_markdown(table.round(5))
+    a = table.attrs
+    text += (
+        f"\n\nmean PD {a['mean_pd_reference']:.4f} -> {a['mean_pd_current']:.4f} "
+        f"on the sampled pairs; {a['mean_pd_reference_full']:.4f} -> "
+        f"{a['mean_pd_current_full']:.4f} on the full samples"
+    )
+    if args.output:
+        with open(args.output, "w") as fh:
+            fh.write(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -1879,6 +1915,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_interactions)
+
+    p = sub.add_parser("pd-attribution", help="change in mean PD by input group")
+    p.add_argument("reference")
+    p.add_argument("current")
+    p.add_argument("--model", default="artifacts/model.joblib")
+    p.add_argument("--registry", default=None, help="registry root; overrides --model")
+    p.add_argument("--stage", default="production")
+    p.add_argument("--n-pairs", type=int, default=100_000)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_pd_attribution)
 
     p = sub.add_parser("gam", help="spline GAM shape functions and comparison")
     p.add_argument("--config", default=None)

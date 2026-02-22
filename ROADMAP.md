@@ -111,7 +111,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 25: Validation and modeling IV
 
-- [ ] 25.4 Attribution of a change in mean PD between two samples to individual inputs by Shapley values over feature groups, with exact additivity, for monitoring reports
 - [ ] 25.5 Label noise: sensitivity of AUC, calibration and coefficients to random and feature-dependent label flips, and detection of suspect labels from out-of-fold predictions
 
 ## Phase 26: LLM applications VII
@@ -247,3 +246,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-22: 25.1 Expected maximum profit (EMP) for model selection, with the loss fraction integrated over its distribution, the profit-optimal approval rate, and a comparison against the AUC ranking of the registry models with bootstrap intervals
 - [x] 2026-02-22: 25.2 Missing data study: MCAR, MAR and MNAR missingness injected into synthetic data, and the effect of median imputation, missing indicators, iterative imputation and native gradient boosting handling on AUC and calibration
 - [x] 2026-02-22: 25.3 Friedman's H-statistic for pairwise interaction strength in the gradient boosting model, with a reference distribution from refits under an additive model and a check on data with a planted interaction
+- [x] 2026-02-22: 25.4 Attribution of a change in mean PD between two samples to individual inputs by Shapley values over feature groups, with exact additivity, for monitoring reports

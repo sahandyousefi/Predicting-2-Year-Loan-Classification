@@ -299,6 +299,42 @@ def _missing_data(args: argparse.Namespace) -> int:
     return 0
 
 
+def _interactions(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.schema import TARGET
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.explain.interactions import interaction_study
+
+    if args.data:
+        df = load_dataset(args.data)
+    else:
+        spec = SyntheticSpec(
+            n=args.n,
+            base_rate=args.base_rate,
+            seed=args.seed,
+            interaction=args.interaction,
+        )
+        df = make_synthetic(spec)
+    table = interaction_study(
+        df.drop(columns=[TARGET]),
+        df[TARGET],
+        n_points=args.n_points,
+        n_null=args.n_null,
+        seed=args.seed,
+    )
+    text = to_markdown(table.round(3))
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        table.to_csv(out / "interactions.csv", index=False)
+        (out / "interactions.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -1830,6 +1866,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_missing_data)
+
+    p = sub.add_parser("interactions", help="H-statistics of the boosted model")
+    p.add_argument("--data", default=None, help="labeled data; synthetic if absent")
+    p.add_argument("--n", type=int, default=8000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument(
+        "--interaction", type=float, default=0.0, help="planted synthetic term"
+    )
+    p.add_argument("--n-points", type=int, default=80)
+    p.add_argument("--n-null", type=int, default=19)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_interactions)
 
     p = sub.add_parser("gam", help="spline GAM shape functions and comparison")
     p.add_argument("--config", default=None)

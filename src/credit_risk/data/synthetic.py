@@ -22,6 +22,9 @@ class SyntheticSpec:
     n: int = 2000
     base_rate: float = 0.5
     seed: int = 0
+    # Coefficient of a planted utilization by youth interaction on the
+    # log-odds; zero keeps the model additive.
+    interaction: float = 0.0
 
 
 def _late_counts(rng: np.random.Generator, n: int) -> pd.DataFrame:
@@ -62,6 +65,8 @@ def make_synthetic(spec: SyntheticSpec | None = None) -> pd.DataFrame:
         + 0.6 * late["late_60_89"]
         + 0.8 * late["late_90"]
     ).to_numpy()
+    if spec.interaction:
+        score = score + spec.interaction * (rev_util - 0.4) * (50 - age) / 14
     # Solve for the intercept that hits the requested default rate.
     intercept = brentq(lambda b: expit(score + b).mean() - spec.base_rate, -20, 20)
     y = (rng.uniform(size=n) < expit(score + intercept)).astype(int)

@@ -154,6 +154,18 @@ Let $R(x; f) = (r_1, \dots, r_k)$ be the ordered reason codes of applicant $x$ u
 
 Instability is expected where contributions are close. With $\phi_{(1)} \ge \phi_{(2)}$ the two largest positive group contributions, the gap $g = \phi_{(1)} - \phi_{(2)}$ bounds how far the attributions must move before the first reason changes, so agreement is also tabulated by quantile of $g$. On synthetic data the first reason is stable under 5% noise for both linear models, while bootstrap refits change the full ordered list for most applicants; the changes are concentrated in the lower-ranked reasons and in the lowest tercile of $g$. A practical rule follows: when $g$ is small, the first two reasons should be treated as equally principal, and the order presented to the applicant should not be read as a ranking of importance.
 
+### 7.3 Interaction strength
+
+Reason codes and partial dependence plots describe one input at a time, which is complete only for a model additive on the log-odds scale. For the boosted model, $f$ on the log-odds scale and centred partial dependence functions $PD_j$, $PD_k$ and $PD_{jk}$ evaluated at the sample points, Friedman and Popescu (2008) measure the interaction of inputs $j$ and $k$ by
+
+$$
+H^2_{jk} = \frac{\sum_i \left[PD_{jk}(x_{ij}, x_{ik}) - PD_j(x_{ij}) - PD_k(x_{ik})\right]^2}{\sum_i PD_{jk}(x_{ij}, x_{ik})^2},
+$$
+
+the share of the variance of the joint effect not explained by the two separate effects. Each partial dependence averages the model over the other inputs of the same $m$ sampled rows, so a pair costs $m^2$ predictions. The statistics are computed on the raw inputs, with the engineered ratios and logarithms derived inside the model, because pairing an input with its own transform would measure a functional dependence, not an interaction.
+
+Two properties make $H$ hard to read on its own. The ratio is large when both the joint and the separate effects are small, as for an input the model barely uses, so inference relies on the unnormalized $H^{\mathrm{abs}}_{jk} = \{m^{-1}\sum_i [PD_{jk} - PD_j - PD_k]^2\}^{1/2}$ in log-odds units. And a flexible model fitted to data without interactions still shows some, from sampling noise and from partial dependence evaluated at input combinations that do not occur. The reference distribution therefore comes from a parametric bootstrap under no interaction: an additive boosting model, with one input per tree, is fitted to the data, outcomes are drawn from it $B$ times, the boosted model is refitted on each draw and $H^{\mathrm{abs}}$ is recomputed. A pair is flagged when $H^{\mathrm{abs}}$ exceeds $\bar h_0 + t_{B-1,\,1-\alpha/P}\, s_0 \sqrt{1 + 1/B}$, the Bonferroni-corrected upper limit of a prediction interval for one more draw, with $\bar h_0$ and $s_0$ the mean and standard deviation of the $B$ draws for that pair and $P$ the number of pairs. A flag says the interaction is unlikely to be noise, not that it is large; the size is read from $H^{\mathrm{abs}}$.
+
 ## 8. Fairness and monitoring
 
 **Fairness.** Age is the only protected attribute in the data. Applicants are grouped into the bands under 25, 25-34, 35-44, 45-54, 55-61 and 62 and over. For each band the report gives the approval rate, the disparate impact ratio against the band with the highest approval rate (the four-fifths rule flags ratios below 0.8), and the approval rate among applicants who did not default. The difference of the last quantity between bands is the equal opportunity gap of Hardt et al. (2016) in a lending setting. These are descriptive statistics on one sample; they do not establish or exclude disparate treatment, and proxy effects for other protected attributes cannot be measured with this data.
@@ -516,6 +528,7 @@ The comparison is made against the same model family fitted on complete data on 
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
 - European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *Annals of Statistics*, 29(5), 1189-1232.
+- Friedman, J. H., and Popescu, B. E. (2008). Predictive learning via rule ensembles. *The Annals of Applied Statistics*, 2(3), 916-954.
 - Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
 - Frye, J., and Jacobs, M. (2012). Credit loss and systematic loss given default. *Journal of Credit Risk*, 8(1).
 - Goldstein, A., Kapelner, A., Bleich, J., and Pitkin, E. (2015). Peeking inside the black box: Visualizing statistical learning with plots of individual conditional expectation. *Journal of Computational and Graphical Statistics*, 24(1), 44-65.

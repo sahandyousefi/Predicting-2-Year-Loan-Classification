@@ -267,6 +267,38 @@ def _emp(args: argparse.Namespace) -> int:
     return 0
 
 
+def _missing_data(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.missing_data import missing_data_study
+
+    if args.data:
+        df = load_dataset(args.data)
+    else:
+        df = make_synthetic(
+            SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
+        )
+    table = missing_data_study(
+        df,
+        columns=args.columns,
+        rate=args.rate,
+        strength=args.strength,
+        repeats=args.repeats,
+        seed=args.seed,
+    )
+    text = to_markdown(table.round(4))
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        table.to_csv(out / "missing_data.csv", index=False)
+        (out / "missing_data.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -1784,6 +1816,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--roi", type=float, default=0.2644, help="return on a good loan")
     p.add_argument("--n-boot", type=int, default=500)
     p.set_defaults(func=_emp)
+
+    p = sub.add_parser("missing-data", help="missingness mechanisms and imputation")
+    p.add_argument("--data", default=None, help="complete data; synthetic if absent")
+    p.add_argument("--n", type=int, default=10000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument(
+        "--columns", nargs="+", default=["rev_util", "monthly_inc", "late_30_59"]
+    )
+    p.add_argument("--rate", type=float, default=0.3)
+    p.add_argument("--strength", type=float, default=2.0)
+    p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_missing_data)
 
     p = sub.add_parser("gam", help="spline GAM shape functions and comparison")
     p.add_argument("--config", default=None)

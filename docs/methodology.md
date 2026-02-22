@@ -458,7 +458,7 @@ The calibration sample is split into five stratified folds. Each map is fitted o
 
 A miscalibrated PD changes decisions only through the cut-off. With margin $m$ and $\mathrm{LGD}$ the rule approves when $q < m/(m + \mathrm{LGD})$, so each map is refitted on the whole calibration sample and the approval rate, bad rate among approved applicants and realized profit per applicant are reported on an independent test sample. Since the three maps are monotone, they rank applicants almost identically, and differences in profit come from where each places the cut-off on the score scale. For a well-specified logistic model, balanced class weights shift every log-odds by about $\operatorname{logit} 0.5 - \operatorname{logit}\pi$ (Section 5); both Platt and beta calibration contain that shift, so on such scores they agree, and beta calibration only pays off when the distortion is asymmetric.
 
-## 16. Profit-based model selection
+## 16. Model selection and data quality
 
 ### 16.1 Expected maximum profit
 
@@ -477,6 +477,20 @@ $$
 For fixed $\lambda$ the objective is linear in $(R_0, R_1)$, so its maximum lies on a vertex of the upper convex hull of the ROC curve. Vertex $j$ is optimal when $\lambda$ lies between $\lambda_{j-1}$ and $\lambda_j$, with $\lambda_j = r \pi_0 (R_{0,j+1} - R_{0,j}) / \{\pi_1 (R_{1,j+1} - R_{1,j})\}$; the slopes of the hull decrease, so these bounds increase. On each interval the integrand is linear in $\lambda$ and integrates in closed form, and the point masses add $p_1 \max_j P_j(1)$, since the profit at $\lambda = 0$ is zero. The same weights applied to the rejected fraction $\pi_0 R_{0,j} + \pi_1 R_{1,j}$ give the expected rejection rate at the optimal cut-offs.
 
 EMP, unlike AUC, depends on the prior. The benchmark has a much higher default rate than a lending portfolio, so model selection should use the portfolio prior, which reweights the two classes without changing the ROC curve. Intervals and differences between models come from stratified bootstrap samples shared by all models. The default parameters are those of that paper and are assumptions here, like the LGD and margin of the configuration.
+
+### 16.2 Missing data
+
+Let $M_{ij} = 1$ when input $j$ of applicant $i$ is missing. Rubin (1976) distinguishes data missing completely at random (MCAR), where $M$ is independent of all data; missing at random (MAR), where $M$ depends only on observed values; and missing not at random (MNAR), where it depends on the unobserved value. The study draws
+
+$$
+P(M_{ij} = 1) = \sigma(a + s\, z_i), \qquad z_i = \Phi^{-1}\!\left(\frac{\operatorname{rank}(v_i)}{n + 1}\right),
+$$
+
+with $v$ the value of an always observed input (age) under MAR, the value of input $j$ itself under MNAR, and $s = 0$ under MCAR. The normal score makes the slope comparable across inputs with very different scales, and $a$ is found by root search so that the average probability equals the target rate. The same mechanism is applied to the training and test samples, as it would be to development and scoring data from one process.
+
+Imputation is fitted on the training sample and applied to raw inputs, and the engineered features are derived afterwards. Median imputation replaces a missing value by a constant; it keeps the rank of the observed values but shrinks the association with the outcome. Adding an indicator $M_{ij}$ lets the model give the missing group its own risk, which is what MNAR requires and costs one parameter under MCAR. Iterative imputation regresses each input on the others in turn (van Buuren and Groothuis-Oudshoorn, 2011); it can only recover what the other inputs predict, and a single imputation understates uncertainty, which matters for inference on coefficients rather than for ranking. Gradient boosting treats a missing value as its own branch at each split, an indicator learned per split.
+
+The comparison is made against the same model family fitted on complete data on the same split, so the loss measures the treatment, not the difference between model families. The synthetic generator draws most inputs independently and has no missing values of its own; on real data, where income is more often missing for some segments, the MAR and MNAR cases should be checked by comparing default rates of applicants with and without each value.
 
 ## References
 
@@ -531,6 +545,7 @@ EMP, unlike AUC, depends on the prior. The benchmark has a much higher default r
 - Paul, P., Pennell, M. L., and Lemeshow, S. (2013). Standardizing the power of the Hosmer-Lemeshow goodness of fit test in large data sets. *Statistics in Medicine*, 32(1), 67-80.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
+- Rubin, D. B. (1976). Inference and missing data. *Biometrika*, 63(3), 581-592.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
@@ -539,6 +554,7 @@ EMP, unlike AUC, depends on the prior. The benchmark has a much higher default r
 - Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. *Journal of the Royal Statistical Society: Series B*, 58(1), 267-288.
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *Proceedings of the Conference on Fairness, Accountability, and Transparency*, 10-19.
 - Varma, S., and Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics*, 7, 91.
+- van Buuren, S., and Groothuis-Oudshoorn, K. (2011). mice: Multivariate imputation by chained equations in R. *Journal of Statistical Software*, 45(3), 1-67.
 - Vasicek, O. A. (2002). The distribution of loan portfolio value. *Risk*, 15(12), 160-162.
 - Verbraken, T., Bravo, C., Weber, R., and Baesens, B. (2014). Development and application of consumer credit scoring models using profit-based classification measures. *European Journal of Operational Research*, 238(2), 505-513.
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.

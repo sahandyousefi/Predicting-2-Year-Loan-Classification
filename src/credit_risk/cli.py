@@ -137,6 +137,9 @@ def _synthesize(args: argparse.Namespace) -> int:
     df = make_synthetic(
         SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
     )
+    from pathlib import Path
+
+    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.output, index=False)
     print(f"wrote {len(df)} rows to {args.output}")
     return 0
@@ -1569,11 +1572,21 @@ def _sign_bundle(args: argparse.Namespace) -> int:
 def _registry(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.models.bundle_registry import BundleRegistry, RegistryError
+    from credit_risk.models.persistence import BundleIntegrityError
 
     registry = BundleRegistry(args.root)
     try:
         if args.action == "register":
             print(registry.register(args.target, note=args.reason))
+        elif args.action == "rollback":
+            print(registry.rollback(args.reason))
+        elif args.action == "resign":
+            for bundle_id in registry.resign():
+                print(bundle_id)
+        elif args.action == "verify":
+            table = registry.verify()
+            print(to_markdown(table))
+            return 0 if (table["status"] == "ok").all() else 1
         elif args.action in ("promote", "archive", "restore"):
             stage = {"promote": "production", "archive": "archived"}.get(
                 args.action, "staging"
@@ -1583,9 +1596,16 @@ def _registry(args: argparse.Namespace) -> int:
             print(to_markdown(registry.history()))
         else:
             print(to_markdown(registry.table()))
-    except RegistryError as exc:
+    except (RegistryError, BundleIntegrityError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    return 0
+
+
+def _generate_key(args: argparse.Namespace) -> int:
+    from credit_risk.models.persistence import new_signing_key
+
+    print(new_signing_key())
     return 0
 
 
@@ -2131,10 +2151,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("model")
     p.set_defaults(func=_sign_bundle)
 
+    p = sub.add_parser("generate-key", help="print a new random signing key")
+    p.set_defaults(func=_generate_key)
+
     p = sub.add_parser("registry", help="register bundles and move them between stages")
     p.add_argument(
         "action",
-        choices=["list", "register", "promote", "archive", "restore", "history"],
+        choices=[
+            "list",
+            "register",
+            "promote",
+            "archive",
+            "restore",
+            "rollback",
+            "history",
+            "resign",
+            "verify",
+        ],
     )
     p.add_argument("target", nargs="?", help="bundle file to register, or bundle id")
     p.add_argument("--root", default="artifacts/registry")

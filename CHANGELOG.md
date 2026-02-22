@@ -39,6 +39,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Request size and rate limits in the API: 413 for bodies above `CREDIT_RISK_MAX_BODY_BYTES`, declared or streamed, and per-client token buckets (`CREDIT_RISK_RATE_LIMIT`, `CREDIT_RISK_RATE_BURST`) answering 429 with `Retry-After`, with `/health` exempt, rejections in the request log and tests for every rejection path.
 - Noise robustness (`credit-risk noise-robustness`): keyboard typos, optical character confusions and truncation at a chosen rate, with extraction accuracy, wrongly accepted values and hallucination by rate, and the false rejection and detection rates of the notice validator on noisy drafts.
 - Prompt regression suite (`credit-risk prompt-regression`, `make prompt-check`): a lock file of template fingerprints that rejects edits to released versions and duplicate new versions, snapshots of rendered messages and offline replies per version, and unified diffs of any change.
+- Operational runbook (`docs/runbook.md`) for deployment, rollback, key rotation and incident response, run block by block on synthetic data by `tests/test_runbook.py`, with registry rollback to the previous production bundle, `registry verify` and `registry resign` for key rotation, and `credit-risk generate-key`.
 
 ### Changed
 
@@ -49,6 +50,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Fixed
 
+- `credit-risk synthesize` creates the parent directory of the output file instead of failing when it does not exist.
 - The reweighing property test no longer fails the Hypothesis filter health check on some seeds; it now builds samples with every group and outcome cell populated instead of rejecting draws.
 
 ## [0.1.0] - 2026-02-14

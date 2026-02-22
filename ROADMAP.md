@@ -11,7 +11,7 @@ This file tracks the development plan for the credit risk project. The notebook 
 ├── configs/llm_budgets.yaml      budgets per LLM task
 ├── configs/monitoring.yaml       alert limits of the monitoring job
 ├── data/README.md                dataset source and download steps
-├── docs/                         methodology, LLM design, model card
+├── docs/                         methodology, LLM design, model card, runbook
 ├── notebooks/                    exploration and validation figure notebooks
 ├── src/credit_risk/
 │   ├── config.py                 typed configuration
@@ -108,7 +108,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 24: Operations II
 
-- [ ] 24.4 Operational runbook in docs/runbook.md covering deployment, rollback to the previous production bundle, key rotation and incident response, with every command exercised in tests
 
 ## Completed
 
@@ -226,3 +225,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-21: 24.1 Shadow scoring of a challenger bundle inside the API, logged next to the champion decision and never returned, with a disagreement report
 - [x] 2026-02-21: 24.2 Structured JSON request logs with request ids and no personal data, checked by tests against the PII patterns
 - [x] 2026-02-21: 24.3 Request size and rate limits in the API, with tests for the rejection paths
+- [x] 2026-02-22: 24.4 Operational runbook in docs/runbook.md covering deployment, rollback to the previous production bundle, key rotation and incident response, with every command exercised in tests

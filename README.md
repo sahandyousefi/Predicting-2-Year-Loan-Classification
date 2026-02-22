@@ -423,7 +423,7 @@ flowchart LR
 ├── configs/llm_budgets.yaml        cost, call and latency budgets per LLM task
 ├── configs/monitoring.yaml         amber and red limits of the monitoring job
 ├── data/README.md                  dataset source, dictionary and validation rules
-├── docs/                           methodology, LLM design, model card
+├── docs/                           methodology, LLM design, model card, runbook
 ├── notebooks/                      exploration notebook, validation figures on synthetic data
 ├── src/credit_risk/
 │   ├── cli.py                      credit-risk command
@@ -677,6 +677,8 @@ credit-risk registry promote "$id" --reason "validation report approved"
 credit-risk registry list
 CREDIT_RISK_REGISTRY=artifacts/registry make serve
 ```
+
+**Rollback, key rotation and runbook.** `credit-risk registry rollback --reason ...` returns the bundle that was in production before the current one: it is restored from archived to staging and promoted, which archives the current bundle, so a rollback appears in the history as an ordinary pair of transitions and two rollbacks in a row undo each other. `credit-risk registry verify` checks every registered bundle against the hash in the index, its manifest and, when a key is set, the signature, without unpickling anything, and exits with status 1 on any failure. `credit-risk registry resign` signs every registered manifest with the current key after checking each file against the index, so a bundle changed on disk never receives a valid signature under a new key, and records the new key id in the history; `credit-risk generate-key` prints a random 256-bit key. [docs/runbook.md](docs/runbook.md) sets out deployment, rollback, key rotation and incident response as shell commands. `tests/test_runbook.py` runs every block of the runbook in order on synthetic data, starting the API in process where the runbook starts it and checking that `/version` reports the intended bundle after each release, rollback and rotation; a command the test cannot interpret fails it, so the runbook stays executable.
 
 **Shadow scoring.** A challenger can run beside the production bundle without affecting a single decision. `CREDIT_RISK_SHADOW_MODEL` names a challenger bundle, or, with a registry, `CREDIT_RISK_SHADOW_STAGE=staging` selects the latest staging bundle. After each response has been sent, the challenger scores the same applicants in a background task and one JSON line per applicant is appended to `CREDIT_RISK_SHADOW_LOG` (default `artifacts/shadow.jsonl`) with the request id, both bundle ids, both PDs and both decisions. The challenger's output is never returned, the response is byte-for-byte the same with and without it, and a challenger that fails is logged with the error and does not affect the request. The log holds no applicant attributes and no `application_id`; records are joined to outcomes through the request id, which the service returns in `X-Request-ID` (see request logs below). `credit-risk shadow-report` summarizes a log before outcomes exist: decision agreement and Cohen's kappa, approval rates of both bundles, the swap-in and swap-out counts, the Spearman correlation of the PDs and the mean and 95th percentile absolute PD difference. Once the swap set has matured, the outcome tests of `credit-risk challenge` decide the promotion.
 

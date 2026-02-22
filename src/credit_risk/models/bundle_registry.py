@@ -38,6 +38,7 @@ from credit_risk.models.persistence import (
     file_sha256,
     load_bundle,
     manifest_path,
+    resign_bundle,
 )
 
 STAGES = ("staging", "production", "archived")
@@ -206,6 +207,88 @@ class BundleRegistry:
                 f"bundle {bundle_id}: file differs from the hash in the registry"
             )
         return bundle_id, load_bundle(path)
+
+    def previous_production(self) -> str:
+        """The bundle that was in production before the current one."""
+        index = self._read()
+        current = [b for b, e in index["bundles"].items() if e["stage"] == "production"]
+        for event in reversed(index["history"]):
+            if (
+                event["from"] == "production"
+                and event["to"] == "archived"
+                and event["id"] not in current
+                and index["bundles"][event["id"]]["stage"] == "archived"
+            ):
+                return event["id"]
+        raise RegistryError("no archived bundle was in production before")
+
+    def rollback(self, reason: str) -> str:
+        """Return the previous production bundle to production.
+
+        The bundle goes from archived to staging and is then promoted, so the
+        transition rules and the history are the same as for a release.
+        """
+        if not reason.strip():
+            raise RegistryError("a rollback needs a reason")
+        bundle_id = self.previous_production()
+        self.transition(bundle_id, "staging", f"rollback: {reason}")
+        return self.transition(bundle_id, "production", f"rollback: {reason}")
+
+    def resign(self, key: bytes | str | None = None) -> list[str]:
+        """Sign every registered manifest with ``key`` or the environment key.
+
+        Each file is checked against the index hash first, so a bundle that
+        was replaced on disk is never signed with the new key.
+        """
+        index = self._read()
+        signed = []
+        for bundle_id, entry in sorted(index["bundles"].items()):
+            path = self.path(bundle_id)
+            if file_sha256(path) != entry["sha256"]:
+                raise BundleIntegrityError(
+                    f"bundle {bundle_id}: file differs from the hash in the registry"
+                )
+            kid = resign_bundle(path, key)
+            index["history"].append(
+                {
+                    "time": self._now(),
+                    "id": bundle_id,
+                    "from": entry["stage"],
+                    "to": entry["stage"],
+                    "reason": f"manifest signed with key {kid}",
+                }
+            )
+            signed.append(bundle_id)
+        self._write(index)
+        return signed
+
+    def verify(self) -> pd.DataFrame:
+        """Integrity of every registered bundle: index hash, manifest, signature.
+
+        The signature is checked when a key is set in the environment. The
+        bundles are not unpickled.
+        """
+        rows = []
+        for bundle_id, entry in sorted(self._read()["bundles"].items()):
+            path = self.path(bundle_id)
+            try:
+                if not path.exists():
+                    raise BundleIntegrityError("file missing")
+                if file_sha256(path) != entry["sha256"]:
+                    raise BundleIntegrityError("file differs from the registry hash")
+                check_file(path)
+                status, detail = "ok", ""
+            except (BundleIntegrityError, ValueError) as exc:
+                status, detail = "failed", str(exc)
+            rows.append(
+                {
+                    "id": bundle_id,
+                    "stage": entry["stage"],
+                    "status": status,
+                    "detail": detail,
+                }
+            )
+        return pd.DataFrame(rows, columns=["id", "stage", "status", "detail"])
 
     def table(self) -> pd.DataFrame:
         bundles = self._read()["bundles"]

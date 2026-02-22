@@ -153,3 +153,44 @@ def test_monitoring_job_reads_from_registry(bundles, tmp_path):
     args = ["monitor", *paths, "--registry", str(root), "--fail-on", "none"]
     assert main([*args, "--output-dir", str(out)]) == 0
     assert f"bundle: {bundle_id} (production)" in (out / "monitoring.md").read_text()
+
+
+def test_rollback_restores_previous_production(registry, bundles):
+    a, b = (registry.register(p) for p in bundles)
+    registry.transition(a, "production", "release")
+    with pytest.raises(RegistryError, match="no archived bundle"):
+        registry.rollback("alert")
+    registry.transition(b, "production", "refit")
+    with pytest.raises(RegistryError):
+        registry.rollback(" ")
+    assert registry.rollback("red alert") == a
+    assert registry.in_stage("production") == [a]
+    assert registry.rollback("cause cleared") == b
+
+
+def test_resign_and_verify_after_key_rotation(registry, bundles, monkeypatch):
+    old, new = "o" * 32, "n" * 32
+    monkeypatch.setenv("CREDIT_RISK_SIGNING_KEY", old)
+    a = registry.register(save_bundle_copy(bundles[0], registry.root.parent, old))
+    assert (registry.verify()["status"] == "ok").all()
+    monkeypatch.setenv("CREDIT_RISK_SIGNING_KEY", new)
+    assert "signed with key" in registry.verify()["detail"].iloc[0]
+    assert registry.resign() == [a]
+    assert (registry.verify()["status"] == "ok").all()
+    registry.path(a).write_bytes(registry.path(a).read_bytes() + b"x")
+    assert registry.verify()["status"].iloc[0] == "failed"
+    with pytest.raises(BundleIntegrityError, match="hash in the registry"):
+        registry.resign()
+
+
+def save_bundle_copy(path, root, key):
+    from credit_risk.models.persistence import resign_bundle
+
+    target = root / "signed" / path.name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(path.read_bytes())
+    target.with_name(target.name + ".manifest.json").write_text(
+        path.with_name(path.name + ".manifest.json").read_text()
+    )
+    resign_bundle(target, key)
+    return target

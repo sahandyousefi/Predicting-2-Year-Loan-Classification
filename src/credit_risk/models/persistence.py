@@ -29,6 +29,7 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -77,6 +78,11 @@ def signing_key(key: bytes | str | None = None) -> bytes | None:
     if len(value) < MIN_KEY_BYTES:
         raise ValueError(f"signing key must have at least {MIN_KEY_BYTES} bytes")
     return value
+
+
+def new_signing_key() -> str:
+    """A random 256-bit key as 64 hex characters."""
+    return secrets.token_hex(MIN_KEY_BYTES)
 
 
 def key_id(key: bytes) -> str:

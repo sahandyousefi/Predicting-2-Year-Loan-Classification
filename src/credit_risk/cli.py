@@ -224,6 +224,49 @@ def _gam(args: argparse.Namespace) -> int:
     return 0
 
 
+def _emp(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from sklearn.model_selection import train_test_split
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.emp import EMPParams, emp_table
+    from credit_risk.features.engineering import build_xy
+    from credit_risk.models.registry import available_models, build_model
+
+    cfg = load_config(args.config)
+    X, y = build_xy(load_dataset(args.data or cfg.data.path))
+    X_tr, X_te, y_tr, y_te = train_test_split(
+        X,
+        y,
+        test_size=cfg.data.test_size,
+        stratify=y,
+        random_state=cfg.data.random_state,
+    )
+    scored = {
+        name: build_model(name).fit(X_tr, y_tr).predict_proba(X_te)[:, 1]
+        for name in args.models
+        if name in available_models()
+    }
+    params = EMPParams(p0=args.p0, p1=args.p1, roi=args.roi)
+    table = emp_table(
+        scored,
+        y_te,
+        params,
+        prior=args.prior,
+        n_boot=args.n_boot,
+        seed=cfg.data.random_state,
+    )
+    text = to_markdown(table.round(4))
+    out = Path(args.output_dir or cfg.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out / "emp.csv", index=False)
+    (out / "emp.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -1729,6 +1772,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--n-boot", type=int, default=0, help="bootstrap intervals for all metrics"
     )
     p.set_defaults(func=_compare)
+
+    p = sub.add_parser("emp", help="expected maximum profit against AUC")
+    p.add_argument("--config", default=None)
+    p.add_argument("--data", default=None)
+    p.add_argument("--output-dir", default=None)
+    p.add_argument("--models", nargs="+", default=["logistic", "scorecard", "hist_gbm"])
+    p.add_argument("--prior", type=float, default=None, help="portfolio default rate")
+    p.add_argument("--p0", type=float, default=0.55, help="mass at no loss")
+    p.add_argument("--p1", type=float, default=0.1, help="mass at total loss")
+    p.add_argument("--roi", type=float, default=0.2644, help="return on a good loan")
+    p.add_argument("--n-boot", type=int, default=500)
+    p.set_defaults(func=_emp)
 
     p = sub.add_parser("gam", help="spline GAM shape functions and comparison")
     p.add_argument("--config", default=None)

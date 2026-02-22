@@ -458,6 +458,26 @@ The calibration sample is split into five stratified folds. Each map is fitted o
 
 A miscalibrated PD changes decisions only through the cut-off. With margin $m$ and $\mathrm{LGD}$ the rule approves when $q < m/(m + \mathrm{LGD})$, so each map is refitted on the whole calibration sample and the approval rate, bad rate among approved applicants and realized profit per applicant are reported on an independent test sample. Since the three maps are monotone, they rank applicants almost identically, and differences in profit come from where each places the cut-off on the score scale. For a well-specified logistic model, balanced class weights shift every log-odds by about $\operatorname{logit} 0.5 - \operatorname{logit}\pi$ (Section 5); both Platt and beta calibration contain that shift, so on such scores they agree, and beta calibration only pays off when the distortion is asymmetric.
 
+## 16. Profit-based model selection
+
+### 16.1 Expected maximum profit
+
+Applicants are rejected in decreasing order of PD. At cut-off $t$, $R_1(t)$ and $R_0(t)$ denote the fractions of defaulters and of good borrowers rejected, and $\pi_1 = 1 - \pi_0$ the default prior. Rejecting a defaulter avoids the loss fraction $\lambda$ of the loan, and rejecting a good borrower forgoes the return $r$, so the profit per applicant relative to approving everyone is
+
+$$
+P(t; \lambda) = \lambda\, \pi_1 R_1(t) - r\, \pi_0 R_0(t).
+$$
+
+The loss fraction is uncertain at the time of the decision. Verbraken et al. (2014) give it a distribution $h$ with mass $p_0$ at $\lambda = 0$ (full recovery), mass $p_1$ at $\lambda = 1$ and uniform density $1 - p_0 - p_1$ on $(0, 1)$, and define
+
+$$
+\mathrm{EMP} = \int_0^1 \max_t P(t; \lambda)\, h(\lambda)\, d\lambda .
+$$
+
+For fixed $\lambda$ the objective is linear in $(R_0, R_1)$, so its maximum lies on a vertex of the upper convex hull of the ROC curve. Vertex $j$ is optimal when $\lambda$ lies between $\lambda_{j-1}$ and $\lambda_j$, with $\lambda_j = r \pi_0 (R_{0,j+1} - R_{0,j}) / \{\pi_1 (R_{1,j+1} - R_{1,j})\}$; the slopes of the hull decrease, so these bounds increase. On each interval the integrand is linear in $\lambda$ and integrates in closed form, and the point masses add $p_1 \max_j P_j(1)$, since the profit at $\lambda = 0$ is zero. The same weights applied to the rejected fraction $\pi_0 R_{0,j} + \pi_1 R_{1,j}$ give the expected rejection rate at the optimal cut-offs.
+
+EMP, unlike AUC, depends on the prior. The benchmark has a much higher default rate than a lending portfolio, so model selection should use the portfolio prior, which reweights the two classes without changing the ROC curve. Intervals and differences between models come from stratified bootstrap samples shared by all models. The default parameters are those of that paper and are assumptions here, like the LGD and margin of the configuration.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -520,6 +540,7 @@ A miscalibrated PD changes decisions only through the cut-off. With margin $m$ a
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *Proceedings of the Conference on Fairness, Accountability, and Transparency*, 10-19.
 - Varma, S., and Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics*, 7, 91.
 - Vasicek, O. A. (2002). The distribution of loan portfolio value. *Risk*, 15(12), 160-162.
+- Verbraken, T., Bravo, C., Weber, R., and Baesens, B. (2014). Development and application of consumer credit scoring models using profit-based classification measures. *European Journal of Operational Research*, 238(2), 505-513.
 - Vovk, V., and Petej, I. (2014). Venn-Abers predictors. *Proceedings of the 30th Conference on Uncertainty in Artificial Intelligence*.
 - Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Vovk, V., Petej, I., and Fedorova, V. (2015). Large-scale probabilistic predictors with and without guarantees of validity. *Advances in Neural Information Processing Systems*, 28.

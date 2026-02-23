@@ -522,6 +522,20 @@ Imputation is fitted on the training sample and applied to raw inputs, and the e
 
 The comparison is made against the same model family fitted on complete data on the same split, so the loss measures the treatment, not the difference between model families. The synthetic generator draws most inputs independently and has no missing values of its own; on real data, where income is more often missing for some segments, the MAR and MNAR cases should be checked by comparing default rates of applicants with and without each value.
 
+### 16.3 Label noise
+
+Let $y$ be the true outcome and $\tilde y$ the recorded one, with flip rates $\rho_0 = P(\tilde y = 1 \mid y = 0)$ and $\rho_1 = P(\tilde y = 0 \mid y = 1)$. When the flips depend on $x$ only through $y$,
+
+$$
+\tilde p(x) = P(\tilde y = 1 \mid x) = \rho_0 + (1 - \rho_0 - \rho_1)\, p(x),
+$$
+
+an increasing affine function of $p(x)$ whenever $\rho_0 + \rho_1 < 1$. A model that estimates $\tilde p$ well therefore ranks as well as one that estimates $p$, and its PDs can be mapped back by $p = (\tilde p - \rho_0)/(1 - \rho_0 - \rho_1)$ (Natarajan et al., 2013). Two things break this in practice. A logistic model of $\tilde p$ is misspecified, because the affine map of a logistic curve is not logistic, and maximum likelihood then shrinks the coefficients towards zero; inference on coefficients, sign checks and reason codes are affected even when the AUC is not. And the flip rates are rarely known, so the correction is only available as a sensitivity analysis. When the flip probability depends on $x$ itself, for example because records of applicants with short files are less complete, $\tilde p$ is no longer a monotone function of $p$ and both ranking and coefficients are biased in the direction of the noise (Frénay and Verleysen, 2014).
+
+The study draws flips under three mechanisms: symmetric ($\rho_0 = \rho_1 = \rho$), missed defaults ($\rho_0 = 0$, $\rho_1 = \rho$), and feature-dependent with $P(\text{flip}) = \sigma(a + s\,z)$, where $z$ is the normal score of one input and $a$ is solved for a mean of $\rho$, as in Section 16.2. The model is fitted without class weights, so that its PDs are estimates of $\tilde p$, and evaluated on clean test labels against the same model fitted on clean labels of the same split. The coefficient shift is $\lVert \hat\beta - \hat\beta_0 \rVert / \lVert \hat\beta_0 \rVert$ on standardized features.
+
+Suspect labels are found by confident learning (Northcutt et al., 2021). With out-of-fold probabilities $\hat p_i$ from $K$-fold cross-validation, the per-class thresholds are $t_1 = \operatorname{mean}\{\hat p_i : \tilde y_i = 1\}$ and $t_0 = \operatorname{mean}\{1 - \hat p_i : \tilde y_i = 0\}$, and row $i$ is flagged when the probability of the class it does not carry reaches that class's threshold. Rows are also ranked by self-confidence, the probability given to the observed label, so that a reviewer can work from the top of a list of fixed length. Out-of-fold probabilities are needed because a model scored on its own training rows has partly fitted the errors. Detection can only find labels that disagree with the inputs: a missed default on an applicant who looks risky is found, one on an applicant who looks safe is not, and at a low base rate the latter are the majority. Flagged rows are for review against source records, not for relabelling or deletion by rule, since removing hard but correct cases biases the PD downwards.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -545,6 +559,7 @@ The comparison is made against the same model family fitted on complete data on 
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
 - European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
+- Frénay, B., and Verleysen, M. (2014). Classification in the presence of label noise: A survey. *IEEE Transactions on Neural Networks and Learning Systems*, 25(5), 845-869.
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *Annals of Statistics*, 29(5), 1189-1232.
 - Friedman, J. H., and Popescu, B. E. (2008). Predictive learning via rule ensembles. *The Annals of Applied Statistics*, 2(3), 916-954.
 - Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
@@ -571,7 +586,9 @@ The comparison is made against the same model family fitted on complete data on 
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems*, 30.
 - Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., Katz, R., Himmelfarb, J., Bansal, N., and Lee, S.-I. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56-67.
 - Nadeau, C., and Bengio, Y. (2003). Inference for the generalization error. *Machine Learning*, 52(3), 239-281.
+- Natarajan, N., Dhillon, I. S., Ravikumar, P., and Tewari, A. (2013). Learning with noisy labels. *Advances in Neural Information Processing Systems*, 26.
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *Proceedings of the 22nd International Conference on Machine Learning*, 625-632.
+- Northcutt, C. G., Jiang, L., and Chuang, I. L. (2021). Confident learning: Estimating uncertainty in dataset labels. *Journal of Artificial Intelligence Research*, 70, 1373-1411.
 - Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
 - Paul, P., Pennell, M. L., and Lemeshow, S. (2013). Standardizing the power of the Hosmer-Lemeshow goodness of fit test in large data sets. *Statistics in Medicine*, 32(1), 67-80.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.

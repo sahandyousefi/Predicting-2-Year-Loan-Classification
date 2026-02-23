@@ -44,6 +44,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Interaction strength (`credit-risk interactions`): Friedman's H-statistic and its unnormalized version for every pair of raw inputs of the boosted model, a parametric bootstrap reference under an additive model with Bonferroni-corrected flags, and a planted utilization by age interaction in the synthetic generator (`SyntheticSpec.interaction`).
 - Attribution of a change in mean PD between two samples to input groups by Shapley values (`credit-risk pd-attribution`), exactly additive, exact on small samples and on shared random row pairs above a limit, for a bundle file or a registry stage.
 - Operational runbook (`docs/runbook.md`) for deployment, rollback, key rotation and incident response, run block by block on synthetic data by `tests/test_runbook.py`, with registry rollback to the previous production bundle, `registry verify` and `registry resign` for key rotation, and `credit-risk generate-key`.
+- Label noise study (`credit-risk label-noise`): symmetric, missed-default and feature-dependent flips of the training labels, their effect on AUC, calibration and standardized coefficients on clean test labels, the class-conditional correction of PDs with known flip rates, and confident learning flags and self-confidence ranking of suspect labels from out-of-fold predictions, scored against the known flips.
 
 ### Changed
 

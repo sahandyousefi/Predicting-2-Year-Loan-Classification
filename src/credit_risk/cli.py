@@ -371,6 +371,51 @@ def _pd_attribution(args: argparse.Namespace) -> int:
     return 0
 
 
+def _label_noise(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.label_noise import detection_study, label_noise_study
+
+    if args.data:
+        df = load_dataset(args.data)
+    else:
+        df = make_synthetic(
+            SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
+        )
+    sensitivity = label_noise_study(
+        df,
+        rates=args.rates,
+        driver=args.driver,
+        strength=args.strength,
+        repeats=args.repeats,
+        seed=args.seed,
+    )
+    detection = detection_study(
+        df,
+        rates=[r for r in args.rates if r > 0],
+        driver=args.driver,
+        strength=args.strength,
+        seed=args.seed,
+    )
+    text = (
+        "Sensitivity (clean test labels)\n\n"
+        + to_markdown(sensitivity.round(4))
+        + "\n\nDetection of flipped labels\n\n"
+        + to_markdown(detection.round(4))
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        sensitivity.to_csv(out / "label_noise.csv", index=False)
+        detection.to_csv(out / "label_noise_detection.csv", index=False)
+        (out / "label_noise.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -1888,6 +1933,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--roi", type=float, default=0.2644, help="return on a good loan")
     p.add_argument("--n-boot", type=int, default=500)
     p.set_defaults(func=_emp)
+
+    p = sub.add_parser("label-noise", help="label noise sensitivity and detection")
+    p.add_argument("--data", default=None, help="clean data; synthetic if absent")
+    p.add_argument("--n", type=int, default=10000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument(
+        "--rates", nargs="+", type=float, default=[0.0, 0.02, 0.05, 0.1, 0.2]
+    )
+    p.add_argument("--driver", default="age", help="input of feature-dependent noise")
+    p.add_argument("--strength", type=float, default=-2.0)
+    p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_label_noise)
 
     p = sub.add_parser("missing-data", help="missingness mechanisms and imputation")
     p.add_argument("--data", default=None, help="complete data; synthetic if absent")

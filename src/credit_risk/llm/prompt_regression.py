@@ -151,6 +151,7 @@ def regression_inputs() -> dict[str, dict[str, str]]:
     from credit_risk.llm.complaints import category_list
     from credit_risk.llm.extraction import field_list
     from credit_risk.llm.followup import DecisionRecord, format_facts
+    from credit_risk.llm.policy_diff import format_changes, structural_diff
     from credit_risk.llm.retrieval import load_policy_corpus
     from credit_risk.llm.translation import template_notice_es
 
@@ -236,6 +237,15 @@ def regression_inputs() -> dict[str, dict[str, str]]:
             "first": json.dumps(notice),
             "second": json.dumps(other),
         },
+        "policy_change_summary": {
+            "changes": format_changes(
+                structural_diff(
+                    "## POL-5 Debt burden\nThe debt ratio should not exceed 0.43.",
+                    "## POL-5 Debt burden\nThe debt ratio should not exceed 0.40. "
+                    "Exceptions need a compensating factor.",
+                )
+            ),
+        },
         "policy_qa": {
             "question": "When is high utilization referred to an analyst?",
             "policy": policy,
@@ -255,6 +265,7 @@ def responders() -> dict[str, tuple[str, Responder]]:
     from credit_risk.llm.extraction_baseline import rule_based_responder
     from credit_risk.llm.followup import grounded_responder
     from credit_risk.llm.judge import rule_judge_responder
+    from credit_risk.llm.policy_diff import faithful_responder
     from credit_risk.llm.policy_qa import extractive_responder
     from credit_risk.llm.prompt_report import echo_notice_responder
     from credit_risk.llm.translation import glossary_responder
@@ -268,6 +279,7 @@ def responders() -> dict[str, tuple[str, Responder]]:
         "notice_judge": ("rule_judge", judge),
         "notice_pairwise": ("rule_judge", judge),
         "policy_qa": ("extractive", extractive_responder()),
+        "policy_change_summary": ("faithful", faithful_responder),
         "notice_translation": ("glossary", glossary_responder),
         "notice_back_translation": ("glossary", glossary_responder),
     }

@@ -276,6 +276,21 @@ The model receives the facts and the question and returns `answerable`, an answe
 
 The scripted set in `llm/eval/followup_questions.yaml` holds 40 questions with their expected outcome. Outcome accuracy, refusal recall over the questions that must be refused and the false refusal rate over those that must be answered are reported for any provider. Two offline responders bound the checks: a grounded responder that answers from the facts, and a careless one that plants one of five faults in every reply (an unsupported reason, an invented number, a promise, a prohibited term or an unknown fact id); the share of careless replies rejected measures the checks, not the model. The gates are lexical. A prohibited-basis question phrased without any listed term passes the second gate and reaches the model, whose reply is still checked, and a question that is off topic but mentions credit passes the third; both are reasons to keep the gates as a first filter and to sample answered questions for review.
 
+### 3.20 Policy change summaries
+
+When the credit policy is revised, staff need to know what changed, and a summary that misstates a threshold is worse than none. `llm.policy_diff` therefore separates finding the changes from describing them. Both versions are parsed into sections by their ids (POL-1, POL-2, ...). A section present in only one version is added or removed; a section present in both is compared title by title and then sentence by sentence, with the sentence lists aligned by `difflib.SequenceMatcher`. Replaced blocks are paired in order as modified sentences and the remainder of a block counts as added or removed. A modified sentence whose numbers differ by exactly one value on each side carries the pair $(v_{	ext{old}}, v_{	ext{new}})$, and its direction is the sign of $v_{	ext{new}} - v_{	ext{old}}$.
+
+The model sees only the list of changes with their ids, never the two full documents, and must return one claim per change citing the ids it rests on. Each claim is checked against the changes it cites:
+
+1. every cited id exists, and every section id named in the claim belongs to a cited change;
+2. every number in the claim, after removing digits inside ids, occurs in the old or the new text of a cited change;
+3. a phrase "from $x$ to $y$" has $x$ in the old text and $y$ in the new text, which catches swapped values that rule 2 accepts;
+4. when the cited changes hold one numeric change, a word for an increase (raised, increased, higher) or a decrease (lowered, reduced, decreased) must agree with its sign.
+
+Rules 3 and 4 matter because a summary of a policy change is mostly about direction: a maximum debt ratio that falls from 0.43 to 0.40 tightens the policy, and reporting it the other way round passes any check that only looks for the right numbers. Words such as tightened or loosened are not checked, since whether a lower number is tighter depends on whether the threshold is a minimum or a maximum. Coverage is the share of changes cited by at least one accepted claim; every change without one is described by a template claim generated from the diff, so omission cannot remove a change from what staff read.
+
+The scripted revision in `policy_edits.yaml` lists the edits and the number of changes of each kind the diff must find. A faithful offline responder writes the template claims and must be accepted in full; a careless one plants one fault per change (a reversed direction, swapped values, an invented number, an unknown change id or an omission) and must be rejected in full. Checks are lexical and cannot judge a claim that is numerically right but describes the wrong rule; claims are short and cite their changes so that a reviewer can verify each one against the quoted text.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.

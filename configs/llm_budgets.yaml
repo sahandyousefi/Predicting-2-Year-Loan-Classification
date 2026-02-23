@@ -20,3 +20,7 @@ followup_answer:
   max_cost: 0.5
   max_calls: 1000
   max_latency_s: 5.0
+policy_change_summary:
+  max_cost: 0.2
+  max_calls: 50
+  max_latency_s: 15.0

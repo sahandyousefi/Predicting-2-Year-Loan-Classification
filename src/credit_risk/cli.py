@@ -1183,6 +1183,43 @@ def _followup(args: argparse.Namespace) -> int:
     return 0
 
 
+def _policy_diff(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.policy_diff import (
+        careless_responder,
+        evaluate_policy_diff,
+        faithful_responder,
+        summarize_changes,
+    )
+
+    if args.provider == "faithful":
+        client: LLMClient = MockLLM(faithful_responder, model="faithful")
+    elif args.provider == "careless":
+        client = MockLLM(careless_responder, model="careless")
+    else:
+        client = get_client(args.provider)
+    if args.old and args.new:
+        old, new = Path(args.old).read_text(), Path(args.new).read_text()
+        result = summarize_changes(old, new, client)
+        summary = {"n_changes": len(result.changes), "coverage": result.coverage}
+    else:
+        result, summary = evaluate_policy_diff(client)
+    for change in result.changes:
+        print(change.render())
+    print()
+    for claim in result.claims:
+        status = (
+            "accepted" if claim.accepted else "rejected: " + "; ".join(claim.problems)
+        )
+        print(f"[{status}] {claim.text} {list(claim.changes)}")
+    for claim in result.template_claims:
+        print(f"[template] {claim.text} {list(claim.changes)}")
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
 def _retrieval_eval(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.retrieval import (
@@ -2238,6 +2275,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="'grounded' or 'careless' offline responders, otherwise an LLM provider",
     )
     p.set_defaults(func=_followup)
+
+    p = sub.add_parser("policy-diff", help="checked summary of policy changes")
+    p.add_argument("--old", default=None, help="old policy markdown")
+    p.add_argument("--new", default=None, help="new policy markdown")
+    p.add_argument(
+        "--provider",
+        default="faithful",
+        help="'faithful' or 'careless' offline responders, otherwise an LLM provider",
+    )
+    p.set_defaults(func=_policy_diff)
 
     p = sub.add_parser("policy-qa", help="policy question answering and faithfulness")
     p.add_argument("--question", default=None, help="answer one question")

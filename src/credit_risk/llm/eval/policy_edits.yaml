@@ -1,0 +1,31 @@
+# Scripted revision of the illustrative credit policy. Each edit replaces text
+# that occurs exactly once, or appends a section. "expected" holds the number
+# of changes of each kind that the structural diff must find.
+edits:
+  - old: " Payments 30 to 89 days past due are assessed through the model only."
+    new: ""
+  - old: "within 5 percentage points of the cut-off"
+    new: "within 3 percentage points of the cut-off"
+  - old: "should not exceed 0.43"
+    new: "should not exceed 0.40"
+  - old: "Income above 15,000 per month"
+    new: "Income above 12,000 per month"
+  - old: "## POL-7 Model use and cut-offs"
+    new: "## POL-7 Model use, cut-offs and referrals"
+  - old: "and explains how to request more detail."
+    new: >-
+      and explains how to request more detail. Notices are also sent by email
+      when the applicant has agreed to electronic delivery.
+  - old: "above 5 percent of decisions"
+    new: "above 8 percent of decisions"
+  - old: "A PSI above 0.25"
+    new: "A PSI above 0.20"
+  - append: |
+      ## POL-12 Hardship programs
+      Borrowers in a documented hardship program are not reported as delinquent for up to 3 months. Accounts that leave the program are monitored for 12 months before a new limit increase is considered.
+expected:
+  modified_sentence: 5
+  removed_sentence: 1
+  added_sentence: 1
+  renamed_section: 1
+  added_section: 1

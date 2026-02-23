@@ -114,7 +114,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 26: LLM applications VII
 
-- [ ] 26.2 Summaries of credit policy changes between two versions, with every claimed change checked against a structural diff of the sections
 - [ ] 26.3 Verbalized confidence of field extraction against agreement-based confidence: reliability curves and expected calibration error on synthetic applications
 - [ ] 26.4 Cascade between a small and a large provider with a confidence gate, evaluated as an accuracy against cost frontier under the task budgets
 
@@ -247,3 +246,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-22: 25.4 Attribution of a change in mean PD between two samples to individual inputs by Shapley values over feature groups, with exact additivity, for monitoring reports
 - [x] 2026-02-23: 25.5 Label noise: sensitivity of AUC, calibration and coefficients to random and feature-dependent label flips, and detection of suspect labels from out-of-fold predictions
 - [x] 2026-02-23: 26.1 Follow-up questions after a decline answered from the reason codes and counterfactual recourse only, with refusal of prohibited-basis and out-of-scope questions, evaluated on a scripted question set
+- [x] 2026-02-23: 26.2 Summaries of credit policy changes between two versions, with every claimed change checked against a structural diff of the sections

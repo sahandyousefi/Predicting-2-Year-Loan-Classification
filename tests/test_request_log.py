@@ -112,8 +112,14 @@ def test_logs_hold_no_personal_data(logged):
         assert detect(line) == [], line
     for value in PII:
         assert value not in text
-    for value in ("3171", "0.97", "0.83"):
-        assert value not in text
+    # Timestamps, latencies and generated ids can contain the input digits by chance.
+    generated = ("timestamp", "latency_ms", "request_id")
+    for record in lines():
+        assert len(record["request_id"]) == 32
+        assert isinstance(record["latency_ms"], float)
+        rest = json.dumps({k: v for k, v in record.items() if k not in generated})
+        for value in ("3171", "0.97", "0.83"):
+            assert value not in rest
 
 
 def test_formatter_drops_fields_outside_the_allowlist():

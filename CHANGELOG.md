@@ -58,6 +58,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - CI installs the `serve` extra, and the registry and API contract tests no longer fail at import when FastAPI or pydantic is missing. Type errors in the complaint metrics and the shadow scorer are fixed, so the mypy step passes again.
 - `credit-risk synthesize` creates the parent directory of the output file instead of failing when it does not exist.
 - The reweighing property test no longer fails the Hypothesis filter health check on some seeds; it now builds samples with every group and outcome cell populated instead of rejecting draws.
+- The request log privacy test no longer fails intermittently when a timestamp or latency happens to contain the digits of an applicant input; generated fields are checked for format and excluded from the substring check.
 
 ## [0.1.0] - 2026-02-14
 

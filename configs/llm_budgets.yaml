@@ -16,3 +16,7 @@ application_extraction:
   max_cost: 2.0
   max_calls: 1000
   max_latency_s: 10.0
+followup_answer:
+  max_cost: 0.5
+  max_calls: 1000
+  max_latency_s: 5.0

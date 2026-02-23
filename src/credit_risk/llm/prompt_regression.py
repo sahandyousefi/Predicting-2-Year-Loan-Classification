@@ -150,6 +150,7 @@ def regression_inputs() -> dict[str, dict[str, str]]:
     from credit_risk.llm.commentary import render_tables
     from credit_risk.llm.complaints import category_list
     from credit_risk.llm.extraction import field_list
+    from credit_risk.llm.followup import DecisionRecord, format_facts
     from credit_risk.llm.retrieval import load_policy_corpus
     from credit_risk.llm.translation import template_notice_es
 
@@ -189,6 +190,12 @@ def regression_inputs() -> dict[str, dict[str, str]]:
         "application_extraction": {
             "fields": field_list(),
             "text": application,
+        },
+        "followup_answer": {
+            "facts": format_facts(
+                DecisionRecord.from_codes(codes, {"rev_util": (0.82, 0.45)})
+            ),
+            "question": "What can I do to get approved next time?",
         },
         "complaint_classification": {
             "categories": category_list(),
@@ -246,6 +253,7 @@ def responders() -> dict[str, tuple[str, Responder]]:
     """Offline responder per task; others use the hash-tagged mock reply."""
     from credit_risk.llm.complaints import keyword_responder
     from credit_risk.llm.extraction_baseline import rule_based_responder
+    from credit_risk.llm.followup import grounded_responder
     from credit_risk.llm.judge import rule_judge_responder
     from credit_risk.llm.policy_qa import extractive_responder
     from credit_risk.llm.prompt_report import echo_notice_responder
@@ -256,6 +264,7 @@ def responders() -> dict[str, tuple[str, Responder]]:
         "adverse_action": ("echo_notice", echo_notice_responder),
         "application_extraction": ("rule_based_extraction", rule_based_responder),
         "complaint_classification": ("keyword_rules", keyword_responder),
+        "followup_answer": ("grounded", grounded_responder),
         "notice_judge": ("rule_judge", judge),
         "notice_pairwise": ("rule_judge", judge),
         "policy_qa": ("extractive", extractive_responder()),

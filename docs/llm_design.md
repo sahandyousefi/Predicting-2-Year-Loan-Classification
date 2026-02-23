@@ -262,6 +262,20 @@ where $P_c$ and $R_c$ are the precision and recall of category $c$. A complaint 
 
 The synthetic complaints are built from a small set of statements per category, two of them paraphrases that avoid the obvious words. When training and test complaints share these statements the TF-IDF model reaches a macro-F1 of 1, which reflects memorization of the generator. The study therefore also fits the baseline on complaints without paraphrases and tests on paraphrases only, where both the baseline and the keyword rules that stand in for the model offline fall far short. That setting is the one to run with a provider.
 
+### 3.19 Follow-up questions after a decline
+
+`llm.followup` answers questions from an applicant who has received an adverse action notice. The service exists to explain a decision that has been made, so the facts it may use are fixed in advance: the principal reason codes of the decision and, when the counterfactual search of the explainability module found one, the changes to balances, debt, income or open accounts that would have led to approval. Each fact has an id, and recourse values are formatted from the counterfactual (for example "Lower revolving balances from 82% to 45% of credit limits"). When no recourse exists the record says so explicitly, so the model has no gap to fill.
+
+Three deterministic gates run before the model sees a question, in this order:
+
+1. The injection screen of Section 3.7. A flagged question is passed to staff and answered in writing.
+2. A prohibited-basis check with the same patterns as the notice validator (Section 3.3), extended by direct references to protected characteristics. These questions receive one fixed reply that names the prohibited bases, does not confirm or deny that any of them affected the decision, and points to the compliance review. A model answer to "was it my age?" would either disclose something it cannot know or deny something it cannot verify; age is in fact an input of the scorecard, which ECOA permits for an empirically derived system, and that is a matter for the compliance team rather than for generated text.
+3. A scope check. Questions about the cut-off, coefficients or algorithm, other applicants, legal or investment advice, and questions that do not mention the decision at all are refused. Disclosing the cut-off or the model would help applicants game the inputs and is not required by the notice rules.
+
+The model receives the facts and the question and returns `answerable`, an answer and the ids of the facts it used. The answer is shown only if every cited id exists, every number in the answer occurs in a cited fact, no topic term of a reason code outside the record appears in the answer unless a fact uses it, no prohibited term or proxy appears, and no sentence promises approval. Otherwise a template answer is built from the facts: the reasons for a "why" question and the recourse steps for a "what can I do" question, with the statement that they are estimates and not a promise. `answerable: false` turns into the out-of-scope reply.
+
+The scripted set in `llm/eval/followup_questions.yaml` holds 40 questions with their expected outcome. Outcome accuracy, refusal recall over the questions that must be refused and the false refusal rate over those that must be answered are reported for any provider. Two offline responders bound the checks: a grounded responder that answers from the facts, and a careless one that plants one of five faults in every reply (an unsupported reason, an invented number, a promise, a prohibited term or an unknown fact id); the share of careless replies rejected measures the checks, not the model. The gates are lexical. A prohibited-basis question phrased without any listed term passes the second gate and reaches the model, whose reply is still checked, and a question that is off topic but mentions credit passes the third; both are reasons to keep the gates as a first filter and to sample answered questions for review.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.

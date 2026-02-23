@@ -45,6 +45,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Attribution of a change in mean PD between two samples to input groups by Shapley values (`credit-risk pd-attribution`), exactly additive, exact on small samples and on shared random row pairs above a limit, for a bundle file or a registry stage.
 - Operational runbook (`docs/runbook.md`) for deployment, rollback, key rotation and incident response, run block by block on synthetic data by `tests/test_runbook.py`, with registry rollback to the previous production bundle, `registry verify` and `registry resign` for key rotation, and `credit-risk generate-key`.
 - Label noise study (`credit-risk label-noise`): symmetric, missed-default and feature-dependent flips of the training labels, their effect on AUC, calibration and standardized coefficients on clean test labels, the class-conditional correction of PDs with known flip rates, and confident learning flags and self-confidence ranking of suspect labels from out-of-fold predictions, scored against the known flips.
+- Follow-up questions after a decline (`credit-risk followup`): answers restricted to the reason codes and counterfactual recourse of the decision, deterministic injection, prohibited-basis and scope gates before any model call, checks on cited facts, numbers, unsupported reasons, prohibited terms and promises of approval with a template fallback, a versioned prompt, and 40 scripted questions with expected outcomes.
 
 ### Changed
 

@@ -1149,6 +1149,40 @@ def _policy_qa(args: argparse.Namespace) -> int:
     return 0
 
 
+def _followup(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.followup import (
+        DecisionRecord,
+        answer_followup,
+        careless_responder,
+        evaluate_followup,
+        grounded_responder,
+    )
+
+    if args.provider == "grounded":
+        client: LLMClient = MockLLM(grounded_responder, model="grounded")
+    elif args.provider == "careless":
+        client = MockLLM(careless_responder, model="careless")
+    else:
+        client = get_client(args.provider)
+    if args.question:
+        changes = {name: (float(a), float(b)) for name, a, b in args.change or []}
+        record = DecisionRecord.from_codes(args.codes, changes)
+        result = answer_followup(args.question, record, client)
+        print(f"[{result.outcome}] {result.answer}")
+        if result.violations:
+            print("rejected reply: " + "; ".join(result.violations))
+        return 0
+    table, summary = evaluate_followup(client)
+    wrong = table[~table["correct"]]
+    if len(wrong):
+        cols = ["question", "expected", "outcome"]
+        print(to_markdown(wrong[cols]) + "\n")
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
 def _retrieval_eval(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.retrieval import (
@@ -2185,6 +2219,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_fairness_mitigation)
+
+    p = sub.add_parser("followup", help="answer follow-up questions after a decline")
+    p.add_argument("--question", default=None, help="answer one question")
+    p.add_argument(
+        "--codes", nargs="+", default=["DELINQ", "UTIL"], help="reason codes"
+    )
+    p.add_argument(
+        "--change",
+        nargs=3,
+        action="append",
+        metavar=("INPUT", "CURRENT", "PROPOSED"),
+        help="recourse from a counterfactual search; may be repeated",
+    )
+    p.add_argument(
+        "--provider",
+        default="grounded",
+        help="'grounded' or 'careless' offline responders, otherwise an LLM provider",
+    )
+    p.set_defaults(func=_followup)
 
     p = sub.add_parser("policy-qa", help="policy question answering and faithfulness")
     p.add_argument("--question", default=None, help="answer one question")

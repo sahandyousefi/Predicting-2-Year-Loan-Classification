@@ -291,6 +291,20 @@ Rules 3 and 4 matter because a summary of a policy change is mostly about direct
 
 The scripted revision in `policy_edits.yaml` lists the edits and the number of changes of each kind the diff must find. A faithful offline responder writes the template claims and must be accepted in full; a careless one plants one fault per change (a reversed direction, swapped values, an invented number, an unknown change id or an omission) and must be rejected in full. Checks are lexical and cannot judge a claim that is numerically right but describes the wrong rule; claims are short and cite their changes so that a reviewer can verify each one against the quoted text.
 
+### 3.21 Verbalized and agreement-based confidence
+
+Section 3.13 attaches to each extracted field the share of $K$ runs that agree with the consensus. A cheaper alternative is to ask the model for a confidence in the same call; prompt `application_extraction` v3 does so, asking for the probability that the value is exactly what the applicant stated and saying what a well calibrated value means. `extract_fields` reads the stated confidence of every accepted value and ignores values outside $[0, 1]$; older prompt versions return none.
+
+Each method attaches a confidence $c_i$ to the value it reports, and $y_i = 1$ when that value equals the stated one ($y_i = 0$ also when the field was not stated). Two properties are measured separately. Calibration asks whether $c$ can be read as a probability: with equal-width bins $B_b$ on $[0, 1]$,
+
+$$
+\mathrm{ECE} = \sum_b \frac{|B_b|}{N} \left| \frac{1}{|B_b|}\sum_{i \in B_b} y_i - \frac{1}{|B_b|}\sum_{i \in B_b} c_i \right|,
+$$
+
+reported with the reliability curve and the Brier score $\frac{1}{N}\sum_i (c_i - y_i)^2$ (Guo et al., 2017). Discrimination asks whether $c$ ranks wrong values below right ones, measured by the AUROC of $c$ for $y$. An abstention rule only needs discrimination, since its threshold is chosen on held-out data (Section 3.13), and no monotone map of $c$ changes the ranking; isotonic regression (Zadrozny and Elkan, 2002) fitted on a calibration split can repair the level but can only lower the AUROC by merging values into ties.
+
+Stated confidences of instruction-tuned models tend to cluster at high values in coarse steps and to separate right from wrong answers only moderately (Tian et al., 2023; Xiong et al., 2024). The offline study draws them that way, from a beta distribution rounded to 0.05 with a slightly lower mean for values the simulated run corrupted, so the offline numbers show how the metrics behave and fix the verbalized ranking by construction. Agreement confidence takes only $K + 1$ values and is a poor probability, since a plurality of two out of five runs is usually right, but it reacts to exactly the errors that vary between runs. It cannot see an error every run makes; Section 3.13 measures that case. With a configured provider the comparison uses the provider's own stated confidence against agreement across prompt versions, and the ranking of the stated confidence is the result of interest.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.
@@ -460,6 +474,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Geifman, Y., and El-Yaniv, R. (2017). Selective classification for deep neural networks. *Advances in Neural Information Processing Systems*, 30.
 - Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security*, 79-90.
+- Guo, C., Pleiss, G., Sun, Y., and Weinberger, K. Q. (2017). On calibration of modern neural networks. *Proceedings of the 34th International Conference on Machine Learning*, 1321-1330.
 - Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Kuttler, H., Lewis, M., Yih, W., Rocktaschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems*, 33.
 - Manning, C. D., Raghavan, P., and Schutze, H. (2008). *Introduction to Information Retrieval*. Cambridge University Press.
 - Min, S., Krishna, K., Lyu, X., Lewis, M., Yih, W., Koh, P. W., Iyyer, M., Zettlemoyer, L., and Hajishirzi, H. (2023). FActScore: Fine-grained atomic evaluation of factual precision in long form text generation. *Proceedings of EMNLP*.
@@ -468,6 +483,9 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Perez, F., and Ribeiro, I. (2022). Ignore previous prompt: Attack techniques for language models. *NeurIPS ML Safety Workshop*.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
 - Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4), 333-389.
+- Tian, K., Mitchell, E., Zhou, A., Sharma, A., Rafailov, R., Yao, H., Finn, C., and Manning, C. D. (2023). Just ask for calibration: Strategies for eliciting calibrated confidence scores from language models fine-tuned with human feedback. *Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing*.
 - Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L., Liu, Q., Liu, T., and Sui, Z. (2024). Large language models are not fair evaluators. *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics*.
 - Wang, X., Wei, J., Schuurmans, D., Le, Q., Chi, E., Narang, S., Chowdhery, A., and Zhou, D. (2023). Self-consistency improves chain of thought reasoning in language models. *International Conference on Learning Representations*.
+- Xiong, M., Hu, Z., Lu, X., Li, Y., Fu, J., He, J., and Hooi, B. (2024). Can LLMs express their uncertainty? An empirical evaluation of confidence elicitation in LLMs. *International Conference on Learning Representations*.
+- Zadrozny, B., and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *Proceedings of the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 694-699.
 - Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin, Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E., and Stoica, I. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *Advances in Neural Information Processing Systems*, 36.

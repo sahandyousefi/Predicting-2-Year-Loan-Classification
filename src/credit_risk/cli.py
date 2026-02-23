@@ -1665,6 +1665,45 @@ def _selective_extract(args: argparse.Namespace) -> int:
     return 0
 
 
+def _confidence(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.synthetic_applications import make_applications
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import get_client
+    from credit_risk.llm.confidence import (
+        VERBAL_VERSION,
+        compare_confidence,
+        confidence_study,
+        confidence_table,
+    )
+
+    sample = make_applications(args.n, seed=args.seed)
+    if args.provider == "rules":
+        scores, curves = confidence_study(
+            sample.texts, sample.gold, args.error_rate, args.runs, seed=args.seed
+        )
+    else:
+        client = get_client(args.provider)
+        table = confidence_table(
+            sample.texts,
+            sample.gold,
+            (client, VERBAL_VERSION),
+            [(client, v) for v in args.versions],
+        )
+        scores, curves = compare_confidence(table)
+    text = to_markdown(scores.round(4))
+    for name, curve in curves.items():
+        text += f"\n\nReliability: {name}\n\n" + to_markdown(curve.round(4))
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        scores.to_csv(out / "confidence.csv", index=False)
+        (out / "confidence.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _consistency(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -2433,6 +2472,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_pii_eval)
+
+    p = sub.add_parser(
+        "confidence", help="verbalized against agreement-based extraction confidence"
+    )
+    p.add_argument("--n", type=int, default=500)
+    p.add_argument("--error-rate", type=float, default=0.1)
+    p.add_argument("--runs", type=int, default=5, help="simulated agreement runs")
+    p.add_argument("--provider", default="rules", help="'rules' or an LLM provider")
+    p.add_argument(
+        "--versions", nargs="+", type=int, default=[1, 2], help="agreement prompts"
+    )
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_confidence)
 
     p = sub.add_parser(
         "selective-extract", help="extraction with abstention by run agreement"

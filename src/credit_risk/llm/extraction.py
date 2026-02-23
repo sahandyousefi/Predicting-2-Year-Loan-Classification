@@ -115,6 +115,7 @@ class ExtractionResult:
     attempts: int = 0
     prompt_fingerprint: str = ""
     redactions: dict[str, int] = field(default_factory=dict)
+    confidence: dict[str, float | None] = field(default_factory=dict)
 
     @property
     def needs_review(self) -> bool:
@@ -212,6 +213,25 @@ def validate_extraction(
     return values, evidence, rejected
 
 
+def stated_confidence(
+    output: dict[str, Any], values: dict[str, Any]
+) -> dict[str, float | None]:
+    """Confidence the model states for each accepted value.
+
+    ``None`` when the field was not accepted or the reply gives no number in
+    [0, 1]; prompts that do not ask for confidence give ``None`` throughout.
+    """
+    items = output.get("fields") or {}
+    out: dict[str, float | None] = {}
+    for name, value in values.items():
+        item = items.get(name)
+        raw = item.get("confidence") if isinstance(item, dict) else None
+        valid = isinstance(raw, (int, float)) and not isinstance(raw, bool)
+        ok = value is not None and valid and 0.0 <= float(raw) <= 1.0
+        out[name] = float(raw) if ok else None
+    return out
+
+
 def field_list(fields: tuple[FieldSpec, ...] = FIELDS) -> str:
     return "\n".join(f"- {f.name}: {f.description}" for f in fields)
 
@@ -257,9 +277,8 @@ def extract_fields(
     for attempt in range(1, max_attempts + 1):
         response = client.complete(system, user, temperature=0.0, json_mode=True)
         try:
-            values, evidence, rejected = validate_extraction(
-                parse_json(response.text), text, fields
-            )
+            output = parse_json(response.text)
+            values, evidence, rejected = validate_extraction(output, text, fields)
         except (json.JSONDecodeError, ValueError) as exc:
             error = f"invalid output: {exc}"
             continue
@@ -270,6 +289,7 @@ def extract_fields(
             attempts=attempt,
             prompt_fingerprint=prompt.fingerprint,
             redactions=counts,
+            confidence=stated_confidence(output, values),
         )
     return ExtractionResult(
         dict(empty),

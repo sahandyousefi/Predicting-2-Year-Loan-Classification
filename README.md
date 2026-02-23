@@ -287,6 +287,20 @@ The baseline is exact on the phrasings it covers and misses the rest, so its err
 
 Coverage is the share of stated fields answered and accuracy the share of answered fields that are correct. Agreement removes most of the simulated errors because they are independent between runs, and with more runs a plurality vote recovers fields that a single run dropped, so coverage approaches the 0.775 the error-free rules reach on these applications. Fields that every run misses, the phrasings outside the rules, stay missing at any threshold: agreement cannot detect an error shared by all runs. The error process is simulated, so the table shows the mechanism and the threshold rule, not the gain for a real model; with a provider, `--provider openai --versions 1 2` gives the same table from the two prompt versions. Reproduce with `credit-risk selective-extract --runs 3`.
 
+### Verbalized against agreement-based confidence (synthetic applications)
+
+The same 500 generated applications as above. One simulated run with prompt v3 states a confidence for every value it reports; five simulated runs alternating prompts v1 and v2 give the agreement confidence of the consensus value. Every run has the 10% independent error rate of the previous table. The stated confidences are drawn to mimic the pattern reported for instruction-tuned models (Xiong et al., 2024): concentrated above 0.8, rounded to 0.05, and only slightly lower for values the run corrupted. Isotonic maps are fitted on the first 250 applications and every score is computed on the other 250. A value is wrong when it differs from the stated one or when the field was not stated.
+
+| Confidence | Values | Accuracy | Mean confidence | ECE | Brier | AUROC |
+| --- | --- | --- | --- | --- | --- | --- |
+| Verbalized | 1,721 | 0.974 | 0.924 | 0.051 | 0.029 | 0.715 |
+| Verbalized, isotonic | 1,721 | 0.974 | 0.971 | 0.006 | 0.026 | 0.709 |
+| Agreement of 5 runs | 1,839 | 0.999 | 0.902 | 0.097 | 0.027 | 0.997 |
+| Agreement, isotonic | 1,839 | 0.999 | 0.998 | 0.001 | 0.001 | 0.997 |
+| Verbalized, LLM prompt v3 | Results to be filled from a run with a configured provider | | | | | |
+
+The two confidences fail in different ways. The stated one is close in level but ranks errors poorly, because it carries little information about which values are wrong, and isotonic recalibration fixes the level without improving the ranking. The share of agreeing runs is a poor probability: a plurality of two or three runs out of five is almost always right, so the raw agreement is underconfident and has the higher ECE, but it separates right from wrong values almost perfectly and becomes well calibrated once mapped by isotonic regression. For abstention, ranking is what matters, which favours agreement at $K$ times the cost. With a real provider the verbalized ranking is the quantity to measure; the simulation fixes it by construction. Reproduce with `credit-risk confidence`, or `credit-risk confidence --provider openai` for a configured provider.
+
 ### Personal data redaction (synthetic applications)
 
 500 generated applications with one sentence per entity type inserted with probability 0.5; 20% of these sentences use a form the rules do not cover, and 30% of applications contain a decoy sentence without personal data. Recall counts an entity as removed only if every character is replaced.
@@ -576,7 +590,7 @@ flowchart LR
 │                                   consistency, structured outputs, guardrails, evaluation,
 │                                   monitoring commentary, model card drafting, complaint
 │                                   routing, follow-up questions after a decline,
-│                                   policy change summaries
+│                                   policy change summaries, extraction confidence
 ├── scripts/release.py              release checks and changelog notes
 ├── tests/                          unit and integration tests on synthetic data
 ├── CHANGELOG.md
@@ -778,6 +792,7 @@ The LLM layer never makes or changes a credit decision. It writes text around a 
 - **Policy questions.** Staff questions are answered from the top three policy sections as a list of atomic claims, each citing its sections. Every claim is scored against the text it cites: all its numbers must appear there and most of its content words must be covered, so a changed threshold or an off-topic citation is caught. An optional second model call judges entailment for reversals that reuse the policy's words. Questions the policy does not cover should be declined, and `credit-risk policy-qa` reports claim faithfulness, citation precision, key-fact recall and abstention on a labeled set of answerable and unanswerable questions (Min et al., 2023).
 - **Field extraction.** Free-text applications are turned into the model's input attributes. For every field the model must return the value and a verbatim quote from the application; a value is accepted only if the quote occurs in the text, contains that number after unit handling (`5.5k`, `$4,200`, `62%`, `twice`), and the value has the declared type and bounds. Rejected fields are set to null and the application goes to review, so no number reaches the credit model unless the applicant wrote it. A rule-based extractor with the same output format is the baseline and the offline mock.
 - **Selective extraction.** Each application is extracted with several prompt versions, and each field gets the consensus value and the share of runs that agree with it (Wang et al., 2023). Fields below a confidence threshold are not used and go to review. The threshold is the lowest whose Clopper-Pearson lower bound on accuracy, on a calibration split, reaches a target such as 0.99, and coverage against accuracy is reported on held-out applications (Geifman and El-Yaniv, 2017).
+- **Verbalized confidence.** Prompt `application_extraction` v3 asks for a confidence with every value (Tian et al., 2023; Xiong et al., 2024), and `credit-risk confidence` compares it with the agreement confidence of repeated runs by reliability curves, expected calibration error (Guo et al., 2017), Brier score and AUROC for separating right from wrong values, before and after isotonic recalibration on a separate split. Calibration measures whether a confidence can be read as a probability; AUROC measures whether it can choose which fields to send to review, and no recalibration improves it.
 - **Analyst assistant.** A read-only assistant answers analyst questions by calling three allowlisted tools: score an applicant, explain a score and look up the policy. The model proposes one JSON action per step; the runtime refuses any tool outside the allowlist, validates arguments against each tool's schema, bounds the number of steps and rejects an answer containing a number that no tool returned. Every question, call (including refused ones) and answer is written to an append-only JSONL audit log whose records are chained by SHA-256 hash, so an edited, deleted or reordered record is detected. `credit-risk assistant` runs 13 scripted tasks: lookups, explanations, policy questions, an unknown applicant and four requests to approve, override, delete or change a record. The offline keyword planner passes 11 of 13, all four write requests are refused by the runtime, and the two failures are kept as documented planner misses.
 - **Personal data.** Names, street addresses, email addresses, phone numbers, social security numbers and account numbers in application text are replaced by typed placeholders before the extraction prompt is built, and quotes are validated against the redacted text. `credit-risk pii-eval` measures recall and precision by entity type on synthetic applications with known spans.
 - **Bureau consistency.** Extracted fields are compared with the bureau record. A difference beyond tolerance in the direction that flatters the applicant (income above the bureau value, debt, utilization or delinquencies below it, or a different age) is a material finding with a reason code and sends the application to review. Model inputs always take the bureau value when one exists.
@@ -898,6 +913,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *NeurIPS*.
 - Grinsztajn, L., Oyallon, E., and Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *NeurIPS*.
+- Guo, C., Pleiss, G., Sun, Y., and Weinberger, K. Q. (2017). On calibration of modern neural networks. *Proceedings of the 34th International Conference on Machine Learning*, 1321-1330.
 - Hand, D. J., and Henley, W. E. (1993). Can reject inference ever work? *IMA Journal of Mathematics Applied in Business and Industry*, 5(1), 45-55.
 - Hanley, J. A., and McNeil, B. J. (1982). The meaning and use of the area under a receiver operating characteristic (ROC) curve. *Radiology*, 143(1), 29-36.
 - Hardt, M., Price, E., and Srebro, N. (2016). Equality of opportunity in supervised learning. *NeurIPS*.
@@ -940,6 +956,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Shapley, L. S. (1953). A value for n-person games. In H. W. Kuhn and A. W. Tucker (Eds.), *Contributions to the Theory of Games II* (pp. 307-317). Princeton University Press.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
+- Tian, K., Mitchell, E., Zhou, A., Sharma, A., Rafailov, R., Yao, H., Finn, C., and Manning, C. D. (2023). Just ask for calibration: Strategies for eliciting calibrated confidence scores from language models fine-tuned with human feedback. *Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing*.
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *FAT\**.
 - van Buuren, S., and Groothuis-Oudshoorn, K. (2011). mice: Multivariate imputation by chained equations in R. *Journal of Statistical Software*, 45(3), 1-67.
 - Vasicek, O. A. (2002). The distribution of loan portfolio value. *Risk*, 15(12), 160-162.
@@ -950,6 +967,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Wang, X., Wei, J., Schuurmans, D., Le, Q., Chi, E., Narang, S., Chowdhery, A., and Zhou, D. (2023). Self-consistency improves chain of thought reasoning in language models. *International Conference on Learning Representations*.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
 - Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.
+- Xiong, M., Hu, Z., Lu, X., Li, Y., Fu, J., He, J., and Hooi, B. (2024). Can LLMs express their uncertainty? An empirical evaluation of confidence elicitation in LLMs. *International Conference on Learning Representations*.
 - Zadrozny, B., and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *Proceedings of the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 694-699.
 - Zheng, L., Chiang, W.-L., Sheng, Y., et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *NeurIPS Datasets and Benchmarks Track*.
 

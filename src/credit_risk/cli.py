@@ -1933,6 +1933,26 @@ def _verify_bundle(args: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
+def _export_onnx(args: argparse.Namespace) -> int:
+    from credit_risk.data.io import load_dataset
+    from credit_risk.features.engineering import build_xy
+    from credit_risk.models.onnx_export import OnnxScorer, parity, save_onnx
+    from credit_risk.models.persistence import load_bundle
+
+    bundle = load_bundle(args.model)
+    try:
+        path = save_onnx(bundle.model, args.output, bundle.features)
+    except TypeError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    X = build_xy(load_dataset(args.data))[0] if args.data else bundle.background
+    report = parity(
+        bundle.model, OnnxScorer(path), X[bundle.features], bundle.threshold
+    )
+    print(json.dumps({**report, "file": str(path)}, indent=2))
+    return 0 if report["export_max_abs"] <= args.tol else 1
+
+
 def _sign_bundle(args: argparse.Namespace) -> int:
     from credit_risk.models.persistence import BundleIntegrityError, resign_bundle
 
@@ -2650,6 +2670,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--data", default=None, help="check the training data hash")
     p.add_argument("--config", default=None, help="check the configuration hash")
     p.set_defaults(func=_verify_bundle)
+
+    p = sub.add_parser("export-onnx", help="ONNX export with a parity check")
+    p.add_argument("model")
+    p.add_argument("output")
+    p.add_argument("--data", default=None, help="rows for the parity check")
+    p.add_argument("--tol", type=float, default=1e-4, help="largest export error")
+    p.set_defaults(func=_export_onnx)
 
     p = sub.add_parser(
         "sign-bundle", help="sign a bundle manifest with CREDIT_RISK_SIGNING_KEY"

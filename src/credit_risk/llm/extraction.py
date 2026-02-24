@@ -226,9 +226,11 @@ def stated_confidence(
     for name, value in values.items():
         item = items.get(name)
         raw = item.get("confidence") if isinstance(item, dict) else None
-        valid = isinstance(raw, (int, float)) and not isinstance(raw, bool)
-        ok = value is not None and valid and 0.0 <= float(raw) <= 1.0
-        out[name] = float(raw) if ok else None
+        out[name] = None
+        if value is None or isinstance(raw, bool):
+            continue
+        if isinstance(raw, (int, float)) and 0.0 <= raw <= 1.0:
+            out[name] = float(raw)
     return out
 
 

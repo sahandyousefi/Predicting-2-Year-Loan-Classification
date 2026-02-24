@@ -135,11 +135,14 @@ class DecisionRecord:
 
     @classmethod
     def from_codes(
-        cls, codes: Sequence[str], changes: Mapping[str, Sequence[float]] = ()
+        cls,
+        codes: Sequence[str],
+        changes: Mapping[str, Sequence[float]] | None = None,
     ) -> DecisionRecord:
         reasons = tuple(ReasonCode(c, REASON_TEXT[c], 1.0) for c in codes)
         return cls(
-            reasons, {k: (float(a), float(b)) for k, (a, b) in dict(changes).items()}
+            reasons,
+            {k: (float(a), float(b)) for k, (a, b) in dict(changes or {}).items()},
         )
 
     def facts(self) -> list[Fact]:

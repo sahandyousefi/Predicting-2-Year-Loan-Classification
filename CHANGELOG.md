@@ -63,6 +63,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `credit-risk synthesize` creates the parent directory of the output file instead of failing when it does not exist.
 - The reweighing property test no longer fails the Hypothesis filter health check on some seeds; it now builds samples with every group and outcome cell populated instead of rejecting draws.
 - The request log privacy test no longer fails intermittently when a timestamp or latency happens to contain the digits of an applicant input; generated fields are checked for format and excluded from the substring check.
+- The mypy step passes again: stated confidences are narrowed by type before conversion, the default of `DecisionRecord.from_codes` matches its annotation, and the swap fault of the policy diff responder checks for a numeric change.
 
 ## [0.1.0] - 2026-02-14
 

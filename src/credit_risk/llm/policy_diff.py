@@ -300,7 +300,7 @@ def careless_responder(system: str, user: str) -> str:
             continue
         if fault == "direction":
             text = re.sub(r"\b(raised|lowered)\b", _flip, text, count=1)
-        elif fault == "swap":
+        elif fault == "swap" and move is not None:
             text = text.replace(
                 f"from {move[0]:,g} to {move[1]:,g}",
                 f"from {move[1]:,g} to {move[0]:,g}",

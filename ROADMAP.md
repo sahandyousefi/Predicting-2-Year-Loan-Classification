@@ -117,7 +117,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 27: Engineering III
 
-- [ ] 27.1 Data lineage in bundle manifests: content hash of the training data, the configuration and the source revision, reported by verify-bundle and the registry
 - [ ] 27.2 ONNX export of the logistic and gradient boosting pipelines as an optional extra, with prediction parity tests
 - [ ] 27.3 Model inventory record with risk tier, owner, intended use and validation dates, generated from a run and validated against a JSON schema
 
@@ -247,3 +246,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-23: 26.2 Summaries of credit policy changes between two versions, with every claimed change checked against a structural diff of the sections
 - [x] 2026-02-23: 26.3 Verbalized confidence of field extraction against agreement-based confidence: reliability curves and expected calibration error on synthetic applications
 - [x] 2026-02-24: 26.4 Cascade between a small and a large provider with a confidence gate, evaluated as an accuracy against cost frontier under the task budgets
+- [x] 2026-02-24: 27.1 Data lineage in bundle manifests: content hash of the training data, the configuration and the source revision, reported by verify-bundle and the registry

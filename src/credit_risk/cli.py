@@ -1888,6 +1888,8 @@ def _benchmark(args: argparse.Namespace) -> int:
 
 
 def _verify_bundle(args: argparse.Namespace) -> int:
+    from credit_risk.data.io import load_dataset
+    from credit_risk.models.lineage import describe, verify_lineage
     from credit_risk.models.persistence import (
         BundleIntegrityError,
         load_bundle,
@@ -1914,7 +1916,21 @@ def _verify_bundle(args: argparse.Namespace) -> int:
         f"({bundle.schema_fingerprint}), {len(bundle.features)} features, "
         f"threshold {bundle.threshold:.4f}"
     )
-    return 0
+    lineage = getattr(bundle, "lineage", {})
+    print(describe(lineage))
+    if args.data is None and args.config is None:
+        return 0
+    problems = verify_lineage(
+        lineage,
+        load_dataset(args.data) if args.data else None,
+        load_config(args.config) if args.config else None,
+    )
+    for problem in problems:
+        print(f"lineage failed: {problem}")
+    if not problems:
+        given = [n for n, v in (("data", args.data), ("config", args.config)) if v]
+        print(f"lineage: matches the given {' and '.join(given)}")
+    return 1 if problems else 0
 
 
 def _sign_bundle(args: argparse.Namespace) -> int:
@@ -2631,6 +2647,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--allow-version", action="store_true", help="accept another minor version"
     )
+    p.add_argument("--data", default=None, help="check the training data hash")
+    p.add_argument("--config", default=None, help="check the configuration hash")
     p.set_defaults(func=_verify_bundle)
 
     p = sub.add_parser(

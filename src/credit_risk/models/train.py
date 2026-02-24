@@ -22,6 +22,7 @@ from credit_risk.config import Config, load_config
 from credit_risk.data.io import load_dataset
 from credit_risk.evaluation.bootstrap import metric_intervals
 from credit_risk.features.engineering import FEATURE_COLUMNS, build_xy
+from credit_risk.models.lineage import build_lineage
 from credit_risk.models.linear import make_logistic
 from credit_risk.models.persistence import ModelBundle, save_bundle
 from credit_risk.monitoring.tracking import log_run, run_fingerprint
@@ -125,6 +126,7 @@ def run(
         threshold=tuned,
         background=X_train.sample(min(500, len(X_train)), random_state=seed),
         metadata={"cv_roc_auc_mean": report["cv_roc_auc_mean"]},
+        lineage=build_lineage(df, cfg),
     )
     save_bundle(bundle, out / "model.joblib")
     metrics = {f"test_{k}": v for k, v in report["test_tuned_threshold"].items()}

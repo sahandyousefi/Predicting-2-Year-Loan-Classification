@@ -123,6 +123,7 @@ class BundleRegistry:
             "metrics": metrics or {},
             "package_version": manifest.get("package_version"),
             "threshold": manifest.get("threshold"),
+            "lineage": manifest.get("lineage") or {},
         }
         index["history"].append(
             {
@@ -276,7 +277,13 @@ class BundleRegistry:
                     raise BundleIntegrityError("file missing")
                 if file_sha256(path) != entry["sha256"]:
                     raise BundleIntegrityError("file differs from the registry hash")
-                check_file(path)
+                manifest = check_file(path)
+                # Older index entries have no lineage to compare.
+                expected = entry.get("lineage")
+                if expected is not None and manifest.get("lineage", {}) != expected:
+                    raise BundleIntegrityError(
+                        "manifest lineage differs from the index"
+                    )
                 status, detail = "ok", ""
             except (BundleIntegrityError, ValueError) as exc:
                 status, detail = "failed", str(exc)
@@ -298,11 +305,15 @@ class BundleRegistry:
                 "stage": e["stage"],
                 "registered_at": e["registered_at"],
                 "threshold": e["threshold"],
+                "data": str((e.get("lineage") or {}).get("data_sha256") or "")[:12],
+                "revision": str((e.get("lineage") or {}).get("source_revision") or "")[
+                    :12
+                ],
                 "note": e["note"],
             }
             for b, e in bundles.items()
         ]
-        cols = ["id", "stage", "registered_at", "threshold", "note"]
+        cols = ["id", "stage", "registered_at", "threshold", "data", "revision", "note"]
         return pd.DataFrame(rows, columns=cols).sort_values("registered_at")
 
     def history(self) -> pd.DataFrame:

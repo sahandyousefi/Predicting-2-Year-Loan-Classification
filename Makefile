@@ -38,7 +38,7 @@ notebooks:
 	jupyter nbconvert --to notebook --execute --inplace notebooks/02_validation_figures.ipynb
 
 docker-build:
-	docker build --target api -t credit-risk-api:latest .
+	docker build --target api --build-arg SOURCE_REVISION=$$(git rev-parse HEAD) -t credit-risk-api:latest .
 
 docker-run:
 	docker run --rm -p 8000:8000 -v $(PWD)/artifacts:/app/artifacts credit-risk-api:latest

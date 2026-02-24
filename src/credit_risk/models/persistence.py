@@ -2,8 +2,9 @@
 
 ``save_bundle`` writes the bundle with joblib and a manifest next to it,
 ``<name>.manifest.json``, holding the SHA-256 hash and size of the bundle
-file, the package version, the input schema version and fingerprint, and the
-feature list. ``load_bundle`` checks, in this order:
+file, the package version, the input schema version and fingerprint, the
+feature list and the data lineage of :mod:`credit_risk.models.lineage`.
+``load_bundle`` checks, in this order:
 
 1. the manifest exists and the file's hash and size match it. This happens
    before unpickling, because loading a pickle runs code and a modified file
@@ -13,7 +14,7 @@ feature list. ``load_bundle`` checks, in this order:
 3. the bundle's schema fingerprint equals the current one;
 4. the features are known model inputs, the explanation background has
    exactly those columns, and the threshold lies in (0, 1);
-5. the manifest agrees with the loaded bundle.
+5. the manifest agrees with the loaded bundle, lineage included.
 
 The hash detects corruption and unrecorded changes, not a deliberate
 replacement of both files. When a signing key is set in
@@ -54,6 +55,7 @@ class ModelBundle:
     package_version: str = __version__
     schema_version: int = SCHEMA_VERSION
     schema_fingerprint: str = field(default_factory=schema_fingerprint)
+    lineage: dict[str, Any] = field(default_factory=dict)
 
 
 class BundleIntegrityError(RuntimeError):
@@ -143,6 +145,7 @@ def _manifest(bundle: ModelBundle, path: Path) -> dict[str, Any]:
         "schema_fingerprint": bundle.schema_fingerprint,
         "features": list(bundle.features),
         "threshold": float(bundle.threshold),
+        "lineage": dict(getattr(bundle, "lineage", {}) or {}),
     }
 
 
@@ -274,6 +277,9 @@ def load_bundle(
     for key in ("package_version", "schema_fingerprint", "features"):
         if manifest.get(key) != getattr(bundle, key, None):
             problems.append(f"manifest {key} does not match the bundle")
+    # Manifests written before lineage existed carry no record to compare.
+    if "lineage" in manifest and manifest["lineage"] != getattr(bundle, "lineage", {}):
+        problems.append("manifest lineage does not match the bundle")
     if problems:
         raise BundleIntegrityError(f"{path.name}: " + "; ".join(problems))
     return bundle

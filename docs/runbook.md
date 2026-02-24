@@ -27,21 +27,21 @@ export CREDIT_RISK_REQUIRE_SIGNED=1
 export CREDIT_RISK_REGISTRY=artifacts/registry
 credit-risk synthesize data/train_v1.csv --n 600 --seed 0
 credit-risk train --data data/train_v1.csv --output-dir artifacts/v1
-credit-risk verify-bundle artifacts/v1/model.joblib
+credit-risk verify-bundle artifacts/v1/model.joblib --data data/train_v1.csv
 ID_V1=$(credit-risk registry register artifacts/v1/model.joblib --reason "initial model")
 credit-risk registry promote $ID_V1 --reason "validation report approved"
 uvicorn credit_risk.serving.api:create_app --factory --host 0.0.0.0 --port 8000
 curl -s http://localhost:8000/version
 ```
 
-`verify-bundle` checks the file against its manifest and the signature before anything is unpickled. On the real data, `credit-risk checklist` and `credit-risk report` on the training output are the evidence for the approval named in the promotion reason.
+`verify-bundle` checks the file against its manifest and the signature before anything is unpickled, prints the lineage record (training data hash, configuration hash and source commit) and, with `--data`, confirms that the bundle was trained on that file. On the real data, `credit-risk checklist` and `credit-risk report` on the training output are the evidence for the approval named in the promotion reason.
 
 A refit enters staging and runs in shadow before promotion:
 
 ```bash
 credit-risk synthesize data/train_v2.csv --n 600 --seed 1
 credit-risk train --data data/train_v2.csv --output-dir artifacts/v2
-credit-risk verify-bundle artifacts/v2/model.joblib
+credit-risk verify-bundle artifacts/v2/model.joblib --data data/train_v2.csv
 ID_V2=$(credit-risk registry register artifacts/v2/model.joblib --reason "quarterly refit")
 export CREDIT_RISK_SHADOW_STAGE=staging
 uvicorn credit_risk.serving.api:create_app --factory --host 0.0.0.0 --port 8000

@@ -1,9 +1,13 @@
 FROM python:3.12-slim AS base
 
+# The image has no git metadata; the build passes the commit for bundle lineage.
+ARG SOURCE_REVISION=""
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    CREDIT_RISK_MODEL=/app/artifacts/model.joblib
+    CREDIT_RISK_MODEL=/app/artifacts/model.joblib \
+    CREDIT_RISK_SOURCE_REVISION=$SOURCE_REVISION
 
 WORKDIR /app
 

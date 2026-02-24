@@ -2067,6 +2067,41 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _inventory(args: argparse.Namespace) -> int:
+    from datetime import date
+    from pathlib import Path
+
+    from credit_risk.models.bundle_registry import BundleRegistry
+    from credit_risk.validation.inventory import (
+        build_record,
+        load_inputs,
+        validate_record,
+        write_record,
+    )
+
+    if args.check:
+        record = json.loads(Path(args.model).read_text())
+    else:
+        inputs = load_inputs(args.inputs) if args.inputs else load_inputs()
+        stage = None
+        if args.registry:
+            registry = BundleRegistry(args.registry)
+            bundle_id = registry.resolve_id(args.model)
+            stage = registry.table().set_index("id")["stage"][bundle_id]
+            model = registry.path(bundle_id)
+        else:
+            model = Path(args.model)
+        as_of = date.fromisoformat(args.as_of) if args.as_of else None
+        record = build_record(model, inputs, as_of, args.metrics, stage)
+    errors = validate_record(record)
+    if args.output and not args.check:
+        write_record(record, args.output)
+    print(json.dumps(record, indent=2))
+    for error in errors:
+        print(f"invalid: {error}", file=sys.stderr)
+    return 1 if errors else 0
+
+
 def _checklist(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -2670,6 +2705,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--data", default=None, help="check the training data hash")
     p.add_argument("--config", default=None, help="check the configuration hash")
     p.set_defaults(func=_verify_bundle)
+
+    p = sub.add_parser("inventory", help="model inventory record of a bundle")
+    p.add_argument("model", help="bundle, registry id with --registry, or record")
+    p.add_argument("--inputs", default=None, help="static fields (YAML)")
+    p.add_argument("--metrics", default=None, help="run report, default metrics.json")
+    p.add_argument("--registry", default=None, help="registry root")
+    p.add_argument("--as-of", default=None, help="date of the record, YYYY-MM-DD")
+    p.add_argument("--output", default=None)
+    p.add_argument("--check", action="store_true", help="validate a record file")
+    p.set_defaults(func=_inventory)
 
     p = sub.add_parser("export-onnx", help="ONNX export with a parity check")
     p.add_argument("model")

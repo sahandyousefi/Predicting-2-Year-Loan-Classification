@@ -1,0 +1,25 @@
+# Fields of the model inventory record that a training run cannot supply.
+# credit-risk inventory adds the artifact, lineage, performance and dates.
+# Owners are roles, not people; the dates are examples for this project.
+name: Two-year delinquency PD model
+status: development
+owner: Head of Retail Credit Risk
+developer: Credit Risk Analytics
+validator: Model Validation
+business_line: Consumer lending
+intended_use: >-
+  Probability of serious delinquency within two years for new applications,
+  used with a cut-off for approve or decline decisions and for reason codes
+  in adverse action notices.
+prohibited_uses:
+  - Pricing or limit setting without a separate calibration study
+  - Applicants outside the population of the development sample
+  - Collections or account management decisions
+dependencies:
+  - LLM adverse action notices (prompt adverse_action)
+  - LLM field extraction from free-text applications (prompt application_extraction)
+risk:
+  materiality: high
+  complexity: medium
+  automated_decision: true
+last_validated: "2026-02-14"

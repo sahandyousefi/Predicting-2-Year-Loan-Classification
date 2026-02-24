@@ -10,6 +10,7 @@ This file tracks the development plan for the credit risk project. The notebook 
 ├── configs/default.yaml          model, split and cost parameters
 ├── configs/llm_budgets.yaml      budgets per LLM task
 ├── configs/monitoring.yaml       alert limits of the monitoring job
+├── configs/model_inventory.yaml  static fields of the model inventory record
 ├── data/README.md                dataset source and download steps
 ├── docs/                         methodology, LLM design, model card, runbook
 ├── notebooks/                    exploration and validation figure notebooks
@@ -117,7 +118,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 27: Engineering III
 
-- [ ] 27.3 Model inventory record with risk tier, owner, intended use and validation dates, generated from a run and validated against a JSON schema
 
 ## Completed
 
@@ -247,3 +247,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-24: 26.4 Cascade between a small and a large provider with a confidence gate, evaluated as an accuracy against cost frontier under the task budgets
 - [x] 2026-02-24: 27.1 Data lineage in bundle manifests: content hash of the training data, the configuration and the source revision, reported by verify-bundle and the registry
 - [x] 2026-02-24: 27.2 ONNX export of the logistic and gradient boosting pipelines as an optional extra, with prediction parity tests
+- [x] 2026-02-24: 27.3 Model inventory record with risk tier, owner, intended use and validation dates, generated from a run and validated against a JSON schema

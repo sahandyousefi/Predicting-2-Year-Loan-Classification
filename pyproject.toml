@@ -58,6 +58,7 @@ credit_risk = [
     "llm/eval/*.yaml",
     "serving/contracts/*/*.json",
     "serving/contracts/*/examples/*.json",
+    "validation/schemas/*.json",
 ]
 
 [tool.pytest.ini_options]

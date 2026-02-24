@@ -18,13 +18,15 @@ the model to satisfy the checker rather than the task.
 The validator implements the subset of JSON Schema used by the task schemas:
 ``type``, ``properties``, ``required``, ``additionalProperties`` (boolean or
 schema), ``items``, ``enum``, ``minimum``, ``maximum``, ``minLength``,
-``minItems`` and ``maxItems``.
+``pattern``, ``minItems`` and ``maxItems``. It is also used for records
+outside the LLM tasks, such as the model inventory.
 """
 
 from __future__ import annotations
 
 import json
 import random
+import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -206,6 +208,14 @@ def validate_schema(value: Any, schema: Schema, path: str = "$") -> list[SchemaE
             )
     if isinstance(value, str) and len(value.strip()) < schema.get("minLength", 0):
         errors.append(SchemaError(path, "length", "string is empty"))
+    if (
+        isinstance(value, str)
+        and "pattern" in schema
+        and re.search(schema["pattern"], value) is None
+    ):
+        errors.append(
+            SchemaError(path, "pattern", f"{value!r} does not match the pattern")
+        )
     if isinstance(value, list):
         errors.extend(_validate_array(value, schema, path))
     if isinstance(value, dict):

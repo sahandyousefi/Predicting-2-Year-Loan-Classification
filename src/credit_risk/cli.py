@@ -1704,6 +1704,63 @@ def _confidence(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cascade(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.synthetic_applications import make_applications
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.cache import load_budgets
+    from credit_risk.llm.cascade import (
+        MeteredClient,
+        Prices,
+        cascade_records,
+        cascade_study,
+        evaluate_cascade,
+    )
+    from credit_risk.llm.client import OpenAICompatibleLLM
+
+    budgets = load_budgets(args.budgets) if args.budgets else load_budgets()
+    budget = budgets["application_extraction"]
+    sample = make_applications(args.n, seed=args.seed)
+    if args.provider == "rules":
+        curve, summary = cascade_study(
+            sample.texts,
+            sample.gold,
+            args.gate,
+            args.small_error,
+            args.large_error,
+            budget,
+            args.batch,
+            args.tolerance,
+            args.seed,
+        )
+    else:
+        small = MeteredClient(
+            OpenAICompatibleLLM(model=args.small_model),
+            Prices(*args.small_prices).usage(),
+        )
+        large = MeteredClient(
+            OpenAICompatibleLLM(model=args.large_model),
+            Prices(*args.large_prices).usage(),
+        )
+        versions = (3,) if args.gate == "verbal" else tuple(args.versions)
+        records = cascade_records(
+            sample.texts, sample.gold, small, large, args.gate, versions
+        )
+        curve, summary = evaluate_cascade(
+            records, budget, args.batch, tolerance=args.tolerance, seed=args.seed
+        )
+    text = to_markdown(curve.round(4))
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        curve.to_csv(out / "cascade.csv", index=False)
+        (out / "cascade.json").write_text(json.dumps(summary, indent=2, default=float))
+    print(text)
+    print(json.dumps(summary, indent=2, default=float))
+    return 0
+
+
 def _consistency(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -2486,6 +2543,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_confidence)
+
+    p = sub.add_parser(
+        "cascade", help="small to large provider cascade with a confidence gate"
+    )
+    p.add_argument("--n", type=int, default=500)
+    p.add_argument("--gate", choices=["verbal", "agreement"], default="verbal")
+    p.add_argument("--small-error", type=float, default=0.08, help="rules only")
+    p.add_argument("--large-error", type=float, default=0.02, help="rules only")
+    p.add_argument("--provider", default="rules", help="'rules' or 'openai'")
+    p.add_argument("--small-model", default=None)
+    p.add_argument("--large-model", default=None)
+    p.add_argument("--small-prices", nargs=2, type=float, default=[0.00015, 0.0006])
+    p.add_argument("--large-prices", nargs=2, type=float, default=[0.0025, 0.01])
+    p.add_argument(
+        "--versions", nargs="+", type=int, default=[1, 2], help="agreement prompts"
+    )
+    p.add_argument("--batch", type=int, default=500, help="batch the budget is for")
+    p.add_argument("--tolerance", type=float, default=0.01)
+    p.add_argument("--budgets", default=None)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_cascade)
 
     p = sub.add_parser(
         "selective-extract", help="extraction with abstention by run agreement"

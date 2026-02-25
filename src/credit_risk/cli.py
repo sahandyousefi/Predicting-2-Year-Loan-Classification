@@ -493,6 +493,45 @@ def _selection_stability(args: argparse.Namespace) -> int:
     return 0
 
 
+def _learning_curve(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.learning_curve import (
+        extrapolate,
+        learning_curve,
+        summarize_curve,
+    )
+
+    if args.data:
+        df = load_dataset(args.data)
+    else:
+        df = make_synthetic(
+            SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
+        )
+    raw = learning_curve(df, sizes=args.sizes, repeats=args.repeats, seed=args.seed)
+    summary = summarize_curve(raw)
+    fit = extrapolate(summary, delta=args.delta)
+    columns = ["model", "size", "repeats", "auc", "auc_low", "auc_high", "brier"]
+    columns += ["calibration_slope"]
+    text = (
+        to_markdown(summary[columns].round(4))
+        + "\n\nInverse power law fit to the mean AUC\n\n"
+        + to_markdown(fit.round(4))
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        raw.to_csv(out / "learning_curve_runs.csv", index=False)
+        summary.to_csv(out / "learning_curve.csv", index=False)
+        fit.to_csv(out / "learning_curve_fit.csv", index=False)
+        (out / "learning_curve.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -2302,6 +2341,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_selection_stability)
+
+    p = sub.add_parser("learning-curve", help="metrics against training sample size")
+    p.add_argument("--data", default=None, help="labeled data; synthetic if absent")
+    p.add_argument("--n", type=int, default=20000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument(
+        "--sizes",
+        nargs="+",
+        type=int,
+        default=[250, 500, 1000, 2000, 4000, 8000, 14000],
+        help="training sizes; larger than the pool are dropped",
+    )
+    p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--delta", type=float, default=0.005, help="gap to the asymptote")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_learning_curve)
 
     p = sub.add_parser("missing-data", help="missingness mechanisms and imputation")
     p.add_argument("--data", default=None, help="complete data; synthetic if absent")

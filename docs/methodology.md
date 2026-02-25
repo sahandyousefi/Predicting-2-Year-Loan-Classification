@@ -565,6 +565,14 @@ The interval for $\hat\Phi$ is a percentile bootstrap over the $M$ runs. It desc
 
 Instability concentrates where features are redundant. An L1 penalty picks one of a group of correlated features almost arbitrarily, and the choice changes between samples while the fitted risk does not; an Information Value screen is univariate and keeps every member of the group. Both behaviours are visible in the selection frequencies $\hat p_f$, which are reported per feature. Selecting by frequency across resamples, stability selection (Meinshausen and Bühlmann, 2010), or grouping the transforms of one attribute before selection, addresses the first; a correlation-cluster step, as in Section 14.3, addresses the second.
 
+### 16.6 Learning curves
+
+For a model family fitted on $n$ training rows drawn from a population, the expected test AUC is an increasing, concave function of $n$ in most applications. The curve is estimated by fitting the model on stratified subsamples of sizes $n_1 < \dots < n_K$ drawn without replacement from a training pool, evaluating each fit on a fixed test sample, and repeating the draws to obtain a band at every size. The band describes variation over training samples for a fixed test sample; it does not include the sampling error of the test sample, which is common to all sizes.
+
+Discrimination alone hides how a model behaves on small samples, so the calibration slope is reported with it: the coefficient $\beta$ of the recalibration model $\operatorname{logit} P(y = 1 \mid \hat p) = \alpha + \beta \operatorname{logit} \hat p$ (Cox, 1958). A slope below 1 means the PDs are too extreme, the usual signature of overfitting, and it can be severe while the AUC is acceptable. The capacity of each learner is held fixed across sizes (no early stopping, fixed number of trees), so the curve measures the effect of data, not of a size-dependent tuning rule.
+
+The mean AUC is fitted by least squares with the inverse power law $\operatorname{AUC}(n) = a - b\,n^{-c}$, $b, c > 0$ (Figueroa et al., 2012). The asymptote $a$ is the best AUC the family can reach on this population, and $n_\delta = (b/\delta)^{1/c}$ is the size at which the expected gap to it equals $\delta$. These quantities are only meaningful when the observed sizes cover the bend of the curve. When they do not, $a$ and $c$ trade off against each other and the standard error of $a$ from the fit is large; the fit is then reported as not identified, and only projections to sizes close to the largest observed one are used. Learning curves of different families can cross: on samples where the signal is close to additive on the log-odds scale a logistic model leads at every size, while trees overtake it on large samples when the signal has interactions or thresholds (Perlich et al., 2003).
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -583,12 +591,14 @@ Instability concentrates where features are redundant. An L1 penalty picks one o
 - Cawley, G. C., and Talbot, N. L. C. (2010). On over-fitting in model selection and subsequent selection bias in performance evaluation. *Journal of Machine Learning Research*, 11, 2079-2107.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 785-794.
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
+- Cox, D. R. (1958). Two further applications of a model for binary regression. *Biometrika*, 45(3/4), 562-565.
 - Crook, J., and Banasik, J. (2004). Does reject inference really improve the performance of application scoring models? *Journal of Banking and Finance*, 28(4), 857-874.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
 - European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
+- Figueroa, R. L., Zeng-Treitler, Q., Kandula, S., and Ngo, L. H. (2012). Predicting sample size required for classification performance. *BMC Medical Informatics and Decision Making*, 12, 8.
 - Frénay, B., and Verleysen, M. (2014). Classification in the presence of label noise: A survey. *IEEE Transactions on Neural Networks and Learning Systems*, 25(5), 845-869.
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *Annals of Statistics*, 29(5), 1189-1232.
 - Friedman, J. H., and Popescu, B. E. (2008). Predictive learning via rule ensembles. *The Annals of Applied Statistics*, 2(3), 916-954.
@@ -624,6 +634,7 @@ Instability concentrates where features are redundant. An L1 penalty picks one o
 - Northcutt, C. G., Jiang, L., and Chuang, I. L. (2021). Confident learning: Estimating uncertainty in dataset labels. *Journal of Artificial Intelligence Research*, 70, 1373-1411.
 - Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
 - Paul, P., Pennell, M. L., and Lemeshow, S. (2013). Standardizing the power of the Hosmer-Lemeshow goodness of fit test in large data sets. *Statistics in Medicine*, 32(1), 67-80.
+- Perlich, C., Provost, F., and Simonoff, J. S. (2003). Tree induction vs. logistic regression: A learning-curve analysis. *Journal of Machine Learning Research*, 4, 211-255.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
 - Rubin, D. B. (1976). Inference and missing data. *Biometrika*, 63(3), 581-592.

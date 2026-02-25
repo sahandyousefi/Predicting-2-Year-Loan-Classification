@@ -54,6 +54,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Model inventory record (`credit-risk inventory`): static fields from `configs/model_inventory.yaml`, artifact, lineage and performance from the verified bundle and run, status from the registry stage, a risk tier from materiality, complexity and automation with revalidation dates, a JSON Schema, and checks of validator independence and date consistency. The structured output validator gained `pattern`.
 - Predictive multiplicity study (`credit-risk multiplicity`): Rashomon sets of logistic and boosting models over hyperparameters and bootstrap resamples within an AUC tolerance on a validation sample, with ambiguity and discrepancy of decisions at the cut-off on a test sample, the same measures at a fixed decline rate, and the PD range by band of the chosen model.
 - Feature selection stability (`credit-risk selection-stability`): L1 logistic selection over a grid of penalties and Information Value screens on shared bootstrap samples, with the Nogueira stability estimator, a bootstrap interval over runs, the mean Jaccard index and selection frequencies per feature.
+- Learning curves (`credit-risk learning-curve`): AUC, Brier score and calibration slope of logistic regression and histogram boosting on stratified subsamples of increasing size with bands over repeated draws, and an inverse power law fit with the asymptote, its standard error, projections and the size needed to come within a tolerance of the asymptote.
 
 ### Changed
 

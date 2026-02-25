@@ -56,6 +56,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Feature selection stability (`credit-risk selection-stability`): L1 logistic selection over a grid of penalties and Information Value screens on shared bootstrap samples, with the Nogueira stability estimator, a bootstrap interval over runs, the mean Jaccard index and selection frequencies per feature.
 - Learning curves (`credit-risk learning-curve`): AUC, Brier score and calibration slope of logistic regression and histogram boosting on stratified subsamples of increasing size with bands over repeated draws, and an inverse power law fit with the asymptote, its standard error, projections and the size needed to come within a tolerance of the asymptote.
 - Time-ordered cross-validation study (`credit-risk temporal-cv`): expanding-window folds over vintages against stratified random folds for selecting among model families and recency weight half-lives, on synthetic vintages with drifting coefficients, with the future AUC of each selection, regret, optimism and rank correlation with the future AUC.
+- Cost-sensitive training study (`credit-risk cost-sensitive`): applicant-level break-even cut-offs on unweighted PDs against a profit-optimal global cut-off, class weights, cost-proportionate example weights and balanced weights, with illustrative exposure and LGD per applicant, realized profit with paired bootstrap intervals, approval and bad rates, and the calibration of each score.
 
 ### Changed
 

@@ -581,6 +581,14 @@ The difference matters most for choices whose value depends on time. A recency w
 
 The study draws vintages from a generator in which two log-odds coefficients move linearly in opposite directions, so the relation changes while the attainable AUC changes less. Each candidate is scored by both schemes on the development vintages and refitted on all of them to obtain the AUC on held-out later vintages. For each scheme the report gives the selected candidate, its future AUC, the regret $\max_j \operatorname{AUC}^{\mathrm{future}}_j - \operatorname{AUC}^{\mathrm{future}}_{\hat\jmath}$, the optimism $\operatorname{AUC}^{\mathrm{cv}}_j - \operatorname{AUC}^{\mathrm{future}}_j$ and the Spearman correlation between the cross-validated and future scores over candidates. Time-ordered folds are still optimistic when drift continues past the development sample, because they measure one-step-ahead performance averaged over the history, while the future sample can lie several steps ahead.
 
+### 16.8 Cost-sensitive training and post-hoc cut-offs
+
+Approving applicant $i$ earns $m_i E_i$ if the loan performs and loses $L_i E_i$ if it defaults; declining earns nothing. With a calibrated PD $p_i$ the expected value of approval is $(1 - p_i)\,m_i E_i - p_i L_i E_i$, which is positive when $p_i < m_i/(m_i + L_i)$. The Bayes decision therefore needs only a calibrated PD and the cost ratio of the applicant; exposure scales both outcomes and drops out of the cut-off, while LGD and margin do not (Elkan, 2001).
+
+The alternative is to put the costs into training. Weighting each training row by the cost of misclassifying it, $L_i E_i$ for a default and $m_i E_i$ for a good loan, and declining when the weighted score reaches 0.5, approximates the same decision rule (Zadrozny et al., 2003): for a correctly specified logistic model, class weights in the ratio $c = L/m$ shift the intercept by $\ln c$, which moves the 0.5 threshold to $m/(m + L)$ on the unweighted scale. Example weights carry applicant-level costs into the fit, which a single cut-off on an unweighted model cannot.
+
+The two routes differ in what they leave behind. The post-hoc route keeps calibrated PDs, so pricing, capital, expected credit loss and monitoring use the same scores as the decision, and a change in LGD or margin changes the cut-off without refitting. The weighted route produces scores that are not probabilities, by design, and its decisions are tied to the costs at training time. With misspecification or limited data the weighted fit can in principle allocate capacity to the region near the decision boundary and improve on it, which is the case the comparison tests. Profit differences are evaluated by a paired bootstrap over test applicants because profit per applicant is heavy-tailed when exposures vary, and a difference of a few percent needs a large test sample to be detected.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -606,6 +614,7 @@ The study draws vintages from a generator in which two log-odds coefficients mov
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
+- Elkan, C. (2001). The foundations of cost-sensitive learning. *Proceedings of the 17th International Joint Conference on Artificial Intelligence*, 973-978.
 - European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
 - Figueroa, R. L., Zeng-Treitler, Q., Kandula, S., and Ngo, L. H. (2012). Predicting sample size required for classification performance. *BMC Medical Informatics and Decision Making*, 12, 8.
 - Frénay, B., and Verleysen, M. (2014). Classification in the presence of label noise: A survey. *IEEE Transactions on Neural Networks and Learning Systems*, 25(5), 845-869.
@@ -668,3 +677,4 @@ The study draws vintages from a generator in which two log-odds coefficients mov
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
 - Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.
 - Zadrozny, B., and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *Proceedings of the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 694-699.
+- Zadrozny, B., Langford, J., and Abe, N. (2003). Cost-sensitive learning by cost-proportionate example weighting. *Proceedings of the 3rd IEEE International Conference on Data Mining*, 435-442.

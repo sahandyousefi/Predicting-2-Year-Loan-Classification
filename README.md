@@ -29,7 +29,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Models | L1 logistic regression, WoE scorecard with points scaling, histogram gradient boosting, XGBoost, LightGBM, optional monotonic constraints on the boosting models, PyTorch MLP with piecewise linear encoding of numerical inputs, penalized spline GAM with shape functions and effective degrees of freedom, non-negative stacked ensemble on out-of-fold predictions, discrete-time hazard model for time to default |
 | Tuning | Optuna (TPE) with nested cross-validation to separate selection from evaluation |
 | Evaluation | ROC-AUC, Gini, KS, PR-AUC, lift and gain tables, DeLong test, Brier score, ECE, Hosmer-Lemeshow, Platt, isotonic and beta calibration selected by cross-validated log loss, stratified bootstrap intervals for every reported metric, out-of-time validation by application month |
-| Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, sensitivity grid and tornado analysis of the cut-off to those assumptions, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals |
+| Decisions | Profit-maximizing cut-off from PD, LGD, EAD and margin, sensitivity grid and tornado analysis of the cut-off to those assumptions, Mondrian conformal sets with an approve, decline or refer rule, Venn-Abers PD intervals, cost-weighted training against applicant-level cut-offs on calibrated PDs |
 | Explainability | Exact linear SHAP and TreeSHAP, reason codes grouped to borrower attributes, PDP and ICE, counterfactual explanations with actionable recourse, stability of reason codes under input noise and model refits, global surrogate trees with held-out fidelity by depth |
 | Fairness | Approval rates, disparate impact and equal opportunity difference by age band, mitigation by group-specific cut-offs and reweighing with the profit cost of each constraint |
 | Reporting | ROC, reliability, cumulative gain, score separation, profit curve, PDP/ICE and vintage figures built without global plotting state, self-contained HTML validation report from a saved model and its holdout sample |
@@ -278,6 +278,23 @@ Twelve vintages of 1,000 synthetic applicants with a 15% default rate, in which 
 | Time-ordered | Logistic, $h = 2$ | 0.751 | 0.000 | 0.67 |
 
 Random folds rank the unweighted fits first for both families, because a random validation fold contains every vintage and down-weighting old data only reduces the effective sample. Time-ordered folds validate on the vintage after the training data, which is the situation the deployed model faces, and they select the shortest half-life in every draw, the best candidate on the future sample. Both schemes overstate the future AUC, the time-ordered one by about a quarter less: the drift continues past the end of the development sample, and the future vintages lie one and two steps ahead of it. On the benchmark data, which have no application date, the scheme needs the synthetic vintage column; results there are to be filled from a full run. Reproduce with `credit-risk temporal-cv`.
+
+### Cost-sensitive training (synthetic data)
+
+50,000 synthetic applicants with a 15% default rate, split 60/20/20. Exposure is three times monthly income within 1,000 and 50,000, LGD is 0.25 for applicants with a real estate loan and 0.55 otherwise, and the margin is 0.08 of exposure; the benchmark has no loan amount or collateral, so these are assumptions of the study. The applicant-level cut-off declines when the PD of an unweighted model reaches $m_i/(m_i + L_i)$; the global cut-off is chosen for profit on the validation sample; the weighted strategies decline when the score of a model trained with class weights, cost-proportionate example weights or balanced class weights reaches 0.5. Profit is realized on the 10,000 test applicants; intervals are paired bootstrap intervals for the difference to the applicant-level cut-off of the same model.
+
+| Model | Strategy | Approval rate | Bad rate, approved | Profit per applicant | Difference (95% interval) | ECE |
+| --- | --- | --- | --- | --- | --- | --- |
+| Logistic | Applicant cut-off | 0.762 | 0.088 | 606 | | 0.006 |
+| Logistic | Global cut-off, 0.195 | 0.789 | 0.087 | 596 | -10 (-35 to 11) | 0.006 |
+| Logistic | Class weights | 0.793 | 0.087 | 595 | -11 (-35 to 11) | 0.207 |
+| Logistic | Example weights | 0.770 | 0.083 | 606 | -1 (-23 to 20) | 0.225 |
+| Logistic | Balanced weights | 0.698 | 0.076 | 587 | -19 (-38 to 0) | 0.271 |
+| Boosting | Applicant cut-off | 0.760 | 0.090 | 598 | | 0.006 |
+| Boosting | Example weights | 0.776 | 0.086 | 591 | -7 (-29 to 14) | 0.219 |
+| Boosting | Balanced weights | 0.700 | 0.078 | 583 | -15 (-32 to 2) | 0.263 |
+
+No strategy improves on the applicant-level cut-off applied to calibrated PDs, and none differs from it by more than the sampling error of 10,000 applicants with heavy-tailed exposures. Example weights come closest, as the only training-side strategy that sees the applicant-level LGD; a single cut-off and class weights treat secured and unsecured applicants alike. Balanced weights, a common default, decline six points more applicants than the cost-based rule and lose the most. The decisive difference is in the scores: the weighted models average 0.35 to 0.42 against a default rate of 0.15, so they cannot be used as PDs for pricing, capital or expected credit loss, and every change in costs would require retraining instead of a new cut-off. Reproduce with `credit-risk cost-sensitive`.
 
 ### Interaction strength (synthetic data)
 
@@ -655,7 +672,7 @@ flowchart LR
 │   │                               rating stability across refits, expected maximum profit,
 │   │                               missing data study, label noise, multiplicity,
 │   │                               feature selection stability, learning curves,
-│   │                               time-ordered cross-validation
+│   │                               time-ordered cross-validation, cost-sensitive training
 │   ├── explain/                    SHAP, reason codes, PDP/ICE, counterfactuals, fairness,
 │   │                               global surrogate trees, H-statistics
 │   ├── monitoring/                 drift, monitoring job, CUSUM and EWMA charts, PD change attribution,
@@ -793,6 +810,8 @@ This section summarizes the approach; [docs/methodology.md](docs/methodology.md)
 **Learning curves.** Whether more development data is worth collecting, and which model family benefits from it, is read from learning curves (Perlich et al., 2003). `evaluation/learning_curve.py` fits each model on stratified subsamples of increasing size, evaluates AUC, Brier score and the calibration slope of Cox (1958) on a fixed test sample with bands over repeated draws, and fits $\operatorname{AUC}(n) = a - b\,n^{-c}$ to the mean AUC (Figueroa et al., 2012). The asymptote $a$ and the size $n_\delta = (b/\delta)^{1/c}$ at which the gap falls below $\delta$ are reported only when the standard error of $a$ is small; a curve that has not bent supports near projections only.
 
 **Time-ordered cross-validation.** Random folds treat applicants as exchangeable, while a deployed model scores vintages it has not seen. `evaluation/temporal_cv.py` compares stratified K-fold cross-validation with expanding-window folds over vintages (Tashman, 2000; Bergmeir and Benítez, 2012) as a basis for model selection, on synthetic vintages whose risk drivers change over time. Candidates differ in family and in the half-life of an exponential recency weight; each scheme is judged by the future AUC of the candidate it selects, its regret against the best candidate, its optimism and the rank correlation between its scores and the future AUC.
+
+**Cost-sensitive training.** Misclassification costs can enter at training, through class or example weights, or at the decision, through the cut-off. `evaluation/cost_sensitive.py` compares an unweighted model with the applicant-level break-even PD $m_i/(m_i + L_i)$ (Elkan, 2001), a single profit-optimal cut-off, class weights from mean costs, cost-proportionate example weights $L_i E_i$ for defaults and $m_i E_i$ for good loans with a decision at 0.5 (Zadrozny et al., 2003), and balanced class weights. Strategies are compared on realized profit with paired bootstrap intervals, on approval and bad rates, and on the calibration of their scores as PDs.
 
 **Missing data.** Scoring data will have missing values, and how they arise decides which treatment is safe. `evaluation/missing_data.py` injects missing values under the three mechanisms of Rubin (1976): missing completely at random, at random given an observed input, and not at random, where the probability $\sigma(a + s\,z)$ depends on the normal score $z$ of the value itself and $a$ is solved to give the target rate. The raw inputs are imputed before the engineered features are derived, so a ratio is computed from an imputed income instead of being imputed separately from it. The strategies are median imputation, median imputation with missing indicators, iterative imputation by chained Bayesian ridge regressions (van Buuren and Groothuis-Oudshoorn, 2011), all followed by a logistic model, and gradient boosting with its native handling, which learns at each split on which side missing values go. Every strategy sees the same draws, and the loss in AUC is measured against the same model family on complete data.
 
@@ -1009,6 +1028,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
+- Elkan, C. (2001). The foundations of cost-sensitive learning. *Proceedings of the 17th International Joint Conference on Artificial Intelligence*, 973-978.
 - European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
 - Figueroa, R. L., Zeng-Treitler, Q., Kandula, S., and Ngo, L. H. (2012). Predicting sample size required for classification performance. *BMC Medical Informatics and Decision Making*, 12, 8.
 - Frénay, B., and Verleysen, M. (2014). Classification in the presence of label noise: A survey. *IEEE Transactions on Neural Networks and Learning Systems*, 25(5), 845-869.
@@ -1081,6 +1101,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.
 - Xiong, M., Hu, Z., Lu, X., Li, Y., Fu, J., He, J., and Hooi, B. (2024). Can LLMs express their uncertainty? An empirical evaluation of confidence elicitation in LLMs. *International Conference on Learning Representations*.
 - Zadrozny, B., and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *Proceedings of the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 694-699.
+- Zadrozny, B., Langford, J., and Abe, N. (2003). Cost-sensitive learning by cost-proportionate example weighting. *Proceedings of the 3rd IEEE International Conference on Data Mining*, 435-442.
 - Zheng, L., Chiang, W.-L., Sheng, Y., et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *NeurIPS Datasets and Benchmarks Track*.
 
 ## License

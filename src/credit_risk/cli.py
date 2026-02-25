@@ -564,6 +564,47 @@ def _temporal_cv(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cost_sensitive(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.cost_sensitive import (
+        applicant_costs,
+        cost_sensitive_study,
+    )
+
+    if args.data:
+        df = load_dataset(args.data)
+    else:
+        df = make_synthetic(
+            SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
+        )
+    costs = applicant_costs(
+        df,
+        margin=args.margin,
+        lgd_secured=args.lgd_secured,
+        lgd_unsecured=args.lgd_unsecured,
+    )
+    result = cost_sensitive_study(
+        df, models=args.models, n_boot=args.n_boot, seed=args.seed, costs=costs
+    )
+    text = (
+        to_markdown(result.summary.round(4))
+        + "\n\nProfit per applicant against the applicant-level cut-off\n\n"
+        + to_markdown(result.differences.round(3))
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        result.summary.to_csv(out / "cost_sensitive.csv", index=False)
+        result.differences.to_csv(out / "cost_sensitive_differences.csv", index=False)
+        (out / "cost_sensitive.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -2413,6 +2454,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_temporal_cv)
+
+    p = sub.add_parser(
+        "cost-sensitive", help="cost-weighted training against cut-off choice"
+    )
+    p.add_argument("--data", default=None, help="labeled data; synthetic if absent")
+    p.add_argument("--n", type=int, default=50000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument("--models", nargs="+", default=["logistic", "hist_gbm"])
+    p.add_argument("--margin", type=float, default=0.08)
+    p.add_argument("--lgd-secured", type=float, default=0.25)
+    p.add_argument("--lgd-unsecured", type=float, default=0.55)
+    p.add_argument("--n-boot", type=int, default=500)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_cost_sensitive)
 
     p = sub.add_parser("missing-data", help="missingness mechanisms and imputation")
     p.add_argument("--data", default=None, help="complete data; synthetic if absent")

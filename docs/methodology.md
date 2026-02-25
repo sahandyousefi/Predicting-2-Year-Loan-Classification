@@ -551,6 +551,20 @@ A decision can differ for two reasons: the models rank applicants differently, o
 
 The measures depend on the candidate set: a richer family or more resamples can only enlarge $\mathcal{R}_\varepsilon$, so ambiguity is a lower bound on the multiplicity of the problem, conditional on the families considered. $\varepsilon$ should be set from the sampling error of the AUC on the validation sample, for example the half-width of its DeLong interval, so that the set contains the models that the data cannot rule out.
 
+### 16.5 Stability of feature selection
+
+A selection procedure applied to $M$ bootstrap samples gives a binary matrix $Z \in \{0,1\}^{M \times d}$ with $Z_{if} = 1$ when feature $f$ is selected in run $i$. With $\hat p_f = \frac{1}{M}\sum_i Z_{if}$, $s_f^2 = \frac{M}{M-1}\hat p_f(1 - \hat p_f)$ and $\bar k = \frac{1}{M}\sum_{i,f} Z_{if}$, the estimator of Nogueira et al. (2018) is
+
+$$
+\hat\Phi(Z) = 1 - \frac{\frac{1}{d}\sum_{f=1}^{d} s_f^2}{\frac{\bar k}{d}\left(1 - \frac{\bar k}{d}\right)}.
+$$
+
+The numerator is the average variance of the selection indicators and the denominator its value when every run draws a set of size $\bar k$ uniformly at random, so $\hat\Phi$ is 1 when all runs agree, has expectation 0 under random selection, and is defined when set sizes vary, as they do under an L1 penalty or a threshold on Information Value. Pairwise measures such as the Jaccard index lack the correction for chance: two random sets of 9 out of 13 features share about 6, so a Jaccard index near 0.5 can be no better than chance at that size.
+
+The interval for $\hat\Phi$ is a percentile bootstrap over the $M$ runs. It describes the Monte Carlo and sampling uncertainty of the estimate for the given data-generating sample, not the variation across portfolios. The same bootstrap samples are used for every procedure, so differences between procedures are paired.
+
+Instability concentrates where features are redundant. An L1 penalty picks one of a group of correlated features almost arbitrarily, and the choice changes between samples while the fitted risk does not; an Information Value screen is univariate and keeps every member of the group. Both behaviours are visible in the selection frequencies $\hat p_f$, which are reported per feature. Selecting by frequency across resamples, stability selection (Meinshausen and Bühlmann, 2010), or grouping the transforms of one attribute before selection, addresses the first; a correlation-cluster step, as in Section 14.3, addresses the second.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -602,9 +616,11 @@ The measures depend on the candidate set: a richer family or more resamples can 
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems*, 30.
 - Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., Katz, R., Himmelfarb, J., Bansal, N., and Lee, S.-I. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56-67.
 - Marx, C. T., Calmon, F. P., and Ustun, B. (2020). Predictive multiplicity in classification. *Proceedings of the 37th International Conference on Machine Learning*, PMLR 119.
+- Meinshausen, N., and Bühlmann, P. (2010). Stability selection. *Journal of the Royal Statistical Society: Series B*, 72(4), 417-473.
 - Nadeau, C., and Bengio, Y. (2003). Inference for the generalization error. *Machine Learning*, 52(3), 239-281.
 - Natarajan, N., Dhillon, I. S., Ravikumar, P., and Tewari, A. (2013). Learning with noisy labels. *Advances in Neural Information Processing Systems*, 26.
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *Proceedings of the 22nd International Conference on Machine Learning*, 625-632.
+- Nogueira, S., Sechidis, K., and Brown, G. (2018). On the stability of feature selection algorithms. *Journal of Machine Learning Research*, 18(174), 1-54.
 - Northcutt, C. G., Jiang, L., and Chuang, I. L. (2021). Confident learning: Estimating uncertainty in dataset labels. *Journal of Artificial Intelligence Research*, 70, 1373-1411.
 - Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
 - Paul, P., Pennell, M. L., and Lemeshow, S. (2013). Standardizing the power of the Hosmer-Lemeshow goodness of fit test in large data sets. *Statistics in Medicine*, 32(1), 67-80.

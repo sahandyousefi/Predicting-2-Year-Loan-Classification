@@ -457,6 +457,42 @@ def _multiplicity(args: argparse.Namespace) -> int:
     return 0
 
 
+def _selection_stability(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.selection_stability import (
+        default_selectors,
+        selection_stability_study,
+    )
+
+    if args.data:
+        df = load_dataset(args.data)
+    else:
+        df = make_synthetic(
+            SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
+        )
+    selectors = default_selectors(args.C, args.iv_threshold, args.top_k)
+    result = selection_stability_study(
+        df, selectors, n_boot=args.n_boot, seed=args.seed
+    )
+    text = (
+        to_markdown(result.summary.round(3))
+        + "\n\nSelection frequency\n\n"
+        + to_markdown(result.frequencies.round(2))
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        result.summary.to_csv(out / "selection_stability.csv", index=False)
+        result.frequencies.to_csv(out / "selection_frequencies.csv", index=False)
+        (out / "selection_stability.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -2246,6 +2282,26 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_multiplicity)
+
+    p = sub.add_parser(
+        "selection-stability", help="stability of feature selection by bootstrap"
+    )
+    p.add_argument("--data", default=None, help="labeled data; synthetic if absent")
+    p.add_argument("--n", type=int, default=10000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument(
+        "--C",
+        nargs="+",
+        type=float,
+        default=[0.002, 0.005, 0.02, 0.1],
+        help="inverse penalties of the L1 selectors",
+    )
+    p.add_argument("--iv-threshold", type=float, default=0.02)
+    p.add_argument("--top-k", type=int, default=5)
+    p.add_argument("--n-boot", type=int, default=50)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_selection_stability)
 
     p = sub.add_parser("missing-data", help="missingness mechanisms and imputation")
     p.add_argument("--data", default=None, help="complete data; synthetic if absent")

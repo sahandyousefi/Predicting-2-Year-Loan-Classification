@@ -536,6 +536,21 @@ The study draws flips under three mechanisms: symmetric ($\rho_0 = \rho_1 = \rho
 
 Suspect labels are found by confident learning (Northcutt et al., 2021). With out-of-fold probabilities $\hat p_i$ from $K$-fold cross-validation, the per-class thresholds are $t_1 = \operatorname{mean}\{\hat p_i : \tilde y_i = 1\}$ and $t_0 = \operatorname{mean}\{1 - \hat p_i : \tilde y_i = 0\}$, and row $i$ is flagged when the probability of the class it does not carry reaches that class's threshold. Rows are also ranked by self-confidence, the probability given to the observed label, so that a reviewer can work from the top of a list of fixed length. Out-of-fold probabilities are needed because a model scored on its own training rows has partly fitted the errors. Detection can only find labels that disagree with the inputs: a missed default on an applicant who looks risky is found, one on an applicant who looks safe is not, and at a low base rate the latter are the majority. Flagged rows are for review against source records, not for relabelling or deletion by rule, since removing hard but correct cases biases the PD downwards.
 
+### 16.4 Predictive multiplicity
+
+Let $\mathcal{M}$ be a set of fitted candidate models and $A(m)$ the AUC of model $m$ on a validation sample. The $\varepsilon$-Rashomon set is $\mathcal{R}_\varepsilon = \{m \in \mathcal{M} : A(m) \ge \max_{m'} A(m') - \varepsilon\}$, the models that a validation exercise could not tell apart from the best one $m_0$ (Breiman, 2001). With decisions $d_m(x) = 1\{p_m(x) \ge c\}$ at a PD cut-off $c$, the measures of Marx et al. (2020) on a test sample are
+
+$$
+\text{ambiguity} = \frac{1}{n}\sum_{i=1}^{n} \max_{m \in \mathcal{R}_\varepsilon} 1\{d_m(x_i) \ne d_{m_0}(x_i)\}, \qquad
+\text{discrepancy} = \max_{m \in \mathcal{R}_\varepsilon} \frac{1}{n}\sum_{i=1}^{n} 1\{d_m(x_i) \ne d_{m_0}(x_i)\}.
+$$
+
+Ambiguity is the share of applicants whose decision depends on which of the equally good models is deployed; discrepancy is the largest share that a switch to any one of them would change. The candidates are generated over hyperparameters and over bootstrap resamples of the training data, so the set reflects both modelling choices and sampling variability. Membership is decided on the validation sample and the measures are computed on a separate test sample, because a set chosen and measured on the same applicants understates disagreement.
+
+A decision can differ for two reasons: the models rank applicants differently, or they rank alike but place the PDs at different levels relative to a fixed cut-off. The second is removed by recalibration and the first is not, so both are reported: the measures above, and the same measures when every member declines the share $q$ declined by $m_0$, its $\lceil qn \rceil$ highest PDs. The per-applicant range $\max_{m} p_m(x) - \min_{m} p_m(x)$ over the set, tabulated by band of $p_{m_0}(x)$, shows where the contested applicants sit; with a smooth model class they are those near the cut-off, which is an argument for a referral band rather than a single threshold.
+
+The measures depend on the candidate set: a richer family or more resamples can only enlarge $\mathcal{R}_\varepsilon$, so ambiguity is a lower bound on the multiplicity of the problem, conditional on the families considered. $\varepsilon$ should be set from the sampling error of the AUC on the validation sample, for example the half-width of its DeLong interval, so that the set contains the models that the data cannot rule out.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -548,6 +563,7 @@ Suspect labels are found by confident learning (Northcutt et al., 2021). With ou
 - Bellotti, T., and Crook, J. (2009). Credit scoring with macroeconomic variables using survival analysis. *Journal of the Operational Research Society*, 60(12), 1699-1707.
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
+- Breiman, L. (2001). Statistical modeling: The two cultures. *Statistical Science*, 16(3), 199-231.
 - Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review*, 78(1), 1-3.
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Cawley, G. C., and Talbot, N. L. C. (2010). On over-fitting in model selection and subsequent selection bias in performance evaluation. *Journal of Machine Learning Research*, 11, 2079-2107.
@@ -585,6 +601,7 @@ Suspect labels are found by confident learning (Northcutt et al., 2021). With ou
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *International Conference on Learning Representations*.
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *Advances in Neural Information Processing Systems*, 30.
 - Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., Katz, R., Himmelfarb, J., Bansal, N., and Lee, S.-I. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56-67.
+- Marx, C. T., Calmon, F. P., and Ustun, B. (2020). Predictive multiplicity in classification. *Proceedings of the 37th International Conference on Machine Learning*, PMLR 119.
 - Nadeau, C., and Bengio, Y. (2003). Inference for the generalization error. *Machine Learning*, 52(3), 239-281.
 - Natarajan, N., Dhillon, I. S., Ravikumar, P., and Tewari, A. (2013). Learning with noisy labels. *Advances in Neural Information Processing Systems*, 26.
 - Niculescu-Mizil, A., and Caruana, R. (2005). Predicting good probabilities with supervised learning. *Proceedings of the 22nd International Conference on Machine Learning*, 625-632.

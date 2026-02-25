@@ -121,7 +121,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 28: Validation and modeling V
 
-- [ ] 28.1 Predictive multiplicity: a Rashomon set of models within an AUC tolerance of the best fit, with ambiguity and discrepancy of approve and decline decisions at the cut-off and the range of PD each applicant receives across the set
 - [ ] 28.2 Stability of feature selection across bootstrap samples for L1 logistic regression and the Information Value screen, measured by the Nogueira stability index with confidence intervals
 - [ ] 28.3 Learning curves: AUC, Brier score and calibration slope against training sample size with bootstrap bands, and an inverse power law fit to estimate the gain from more data
 - [ ] 28.4 Time-ordered cross-validation over synthetic vintages (expanding window) against random folds, comparing the hyperparameters selected and the optimism of the cross-validated AUC against a later vintage
@@ -269,3 +268,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-24: 27.1 Data lineage in bundle manifests: content hash of the training data, the configuration and the source revision, reported by verify-bundle and the registry
 - [x] 2026-02-24: 27.2 ONNX export of the logistic and gradient boosting pipelines as an optional extra, with prediction parity tests
 - [x] 2026-02-24: 27.3 Model inventory record with risk tier, owner, intended use and validation dates, generated from a run and validated against a JSON schema
+- [x] 2026-02-25: 28.1 Predictive multiplicity: a Rashomon set of models within an AUC tolerance of the best fit, with ambiguity and discrepancy of approve and decline decisions at the cut-off and the range of PD each applicant receives across the set

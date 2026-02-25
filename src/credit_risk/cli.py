@@ -416,6 +416,47 @@ def _label_noise(args: argparse.Namespace) -> int:
     return 0
 
 
+def _multiplicity(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.config import CostConfig
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.multiplicity import multiplicity_study
+
+    if args.data:
+        df = load_dataset(args.data)
+    else:
+        df = make_synthetic(
+            SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
+        )
+    result = multiplicity_study(
+        df,
+        epsilons=args.epsilons,
+        n_resamples=args.resamples,
+        cutoff=args.cutoff,
+        cost=CostConfig(lgd=args.lgd, margin=args.margin),
+        reference_epsilon=args.reference_epsilon,
+        seed=args.seed,
+    )
+    text = (
+        f"PD cut-off {result.cutoff:.4f}\n\n"
+        + to_markdown(result.by_epsilon.round(4))
+        + f"\n\nBy baseline PD band (epsilon {result.reference_epsilon})\n\n"
+        + to_markdown(result.by_band.round(4))
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        result.candidates.to_csv(out / "multiplicity_candidates.csv", index=False)
+        result.by_epsilon.to_csv(out / "multiplicity.csv", index=False)
+        result.by_band.to_csv(out / "multiplicity_by_band.csv", index=False)
+        (out / "multiplicity.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -2185,6 +2226,26 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_label_noise)
+
+    p = sub.add_parser("multiplicity", help="decisions across near-optimal models")
+    p.add_argument("--data", default=None, help="labeled data; synthetic if absent")
+    p.add_argument("--n", type=int, default=10000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument(
+        "--epsilons",
+        nargs="+",
+        type=float,
+        default=[0.0, 0.0025, 0.005, 0.01, 0.02],
+        help="AUC tolerances of the Rashomon set",
+    )
+    p.add_argument("--resamples", type=int, default=6, help="fits per configuration")
+    p.add_argument("--cutoff", type=float, default=None, help="break-even if absent")
+    p.add_argument("--lgd", type=float, default=0.45)
+    p.add_argument("--margin", type=float, default=0.08)
+    p.add_argument("--reference-epsilon", type=float, default=0.005)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_multiplicity)
 
     p = sub.add_parser("missing-data", help="missingness mechanisms and imputation")
     p.add_argument("--data", default=None, help="complete data; synthetic if absent")

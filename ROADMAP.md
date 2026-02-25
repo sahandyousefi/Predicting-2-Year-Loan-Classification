@@ -119,6 +119,27 @@ This file tracks the development plan for the credit risk project. The notebook 
 ## Phase 27: Engineering III
 
 
+## Phase 28: Validation and modeling V
+
+- [ ] 28.1 Predictive multiplicity: a Rashomon set of models within an AUC tolerance of the best fit, with ambiguity and discrepancy of approve and decline decisions at the cut-off and the range of PD each applicant receives across the set
+- [ ] 28.2 Stability of feature selection across bootstrap samples for L1 logistic regression and the Information Value screen, measured by the Nogueira stability index with confidence intervals
+- [ ] 28.3 Learning curves: AUC, Brier score and calibration slope against training sample size with bootstrap bands, and an inverse power law fit to estimate the gain from more data
+- [ ] 28.4 Time-ordered cross-validation over synthetic vintages (expanding window) against random folds, comparing the hyperparameters selected and the optimism of the cross-validated AUC against a later vintage
+- [ ] 28.5 Cost-sensitive training against post-hoc thresholding: class weights and example-dependent costs from exposure against an unweighted model with a cost-optimal cut-off, compared on realized profit and calibration
+
+## Phase 29: LLM applications VIII
+
+- [ ] 29.1 Chunking study for policy retrieval: whole sections, fixed word windows with overlap and sentence windows, compared on recall@k, MRR and context length per query
+- [ ] 29.2 Self-consistency check for notices: agreement of the cited reasons across sampled generations as a flag for unsupported content, with detection rates on the adversarial set
+- [ ] 29.3 Demonstration selection for extraction prompts: zero-shot, random and nearest-neighbour few-shot examples, compared on field accuracy and prompt length
+- [ ] 29.4 Retrieval against full-context prompting for policy questions, compared on claim-level faithfulness, answer accuracy and prompt tokens
+
+## Phase 30: Engineering IV
+
+- [ ] 30.1 Smoke test that runs every command line entry point on a small synthetic sample, with a coverage report and a minimum coverage threshold in CI
+- [ ] 30.2 JSON schemas for the files under configs/, checked in tests and on load with messages that name the offending key
+- [ ] 30.3 Constraints file of the tested dependency versions and a weekly CI job against the newest releases
+
 ## Completed
 
 - [x] 2026-02-02: 1.1 Package layout under src/credit_risk with pyproject.toml and optional extras

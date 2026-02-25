@@ -121,7 +121,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 28: Validation and modeling V
 
-- [ ] 28.4 Time-ordered cross-validation over synthetic vintages (expanding window) against random folds, comparing the hyperparameters selected and the optimism of the cross-validated AUC against a later vintage
 - [ ] 28.5 Cost-sensitive training against post-hoc thresholding: class weights and example-dependent costs from exposure against an unweighted model with a cost-optimal cut-off, compared on realized profit and calibration
 
 ## Phase 29: LLM applications VIII
@@ -269,3 +268,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-25: 28.1 Predictive multiplicity: a Rashomon set of models within an AUC tolerance of the best fit, with ambiguity and discrepancy of approve and decline decisions at the cut-off and the range of PD each applicant receives across the set
 - [x] 2026-02-25: 28.2 Stability of feature selection across bootstrap samples for L1 logistic regression and the Information Value screen, measured by the Nogueira stability index with confidence intervals
 - [x] 2026-02-25: 28.3 Learning curves: AUC, Brier score and calibration slope against training sample size with bands over repeated subsamples, and an inverse power law fit to estimate the gain from more data
+- [x] 2026-02-25: 28.4 Time-ordered cross-validation over synthetic vintages (expanding window) against random folds, comparing the hyperparameters selected and the optimism of the cross-validated AUC against a later vintage

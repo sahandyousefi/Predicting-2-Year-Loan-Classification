@@ -55,6 +55,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Predictive multiplicity study (`credit-risk multiplicity`): Rashomon sets of logistic and boosting models over hyperparameters and bootstrap resamples within an AUC tolerance on a validation sample, with ambiguity and discrepancy of decisions at the cut-off on a test sample, the same measures at a fixed decline rate, and the PD range by band of the chosen model.
 - Feature selection stability (`credit-risk selection-stability`): L1 logistic selection over a grid of penalties and Information Value screens on shared bootstrap samples, with the Nogueira stability estimator, a bootstrap interval over runs, the mean Jaccard index and selection frequencies per feature.
 - Learning curves (`credit-risk learning-curve`): AUC, Brier score and calibration slope of logistic regression and histogram boosting on stratified subsamples of increasing size with bands over repeated draws, and an inverse power law fit with the asymptote, its standard error, projections and the size needed to come within a tolerance of the asymptote.
+- Time-ordered cross-validation study (`credit-risk temporal-cv`): expanding-window folds over vintages against stratified random folds for selecting among model families and recency weight half-lives, on synthetic vintages with drifting coefficients, with the future AUC of each selection, regret, optimism and rank correlation with the future AUC.
 
 ### Changed
 

@@ -532,6 +532,38 @@ def _learning_curve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _temporal_cv(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.temporal_cv import temporal_cv_study
+
+    half_lives = [None if h == "none" else float(h) for h in args.half_lives]
+    candidates = [(m, h) for m in args.models for h in half_lives]
+    result = temporal_cv_study(
+        candidates=candidates,
+        n_per_vintage=args.n_per_vintage,
+        n_vintages=args.n_vintages,
+        n_future=args.n_future,
+        min_train=args.min_train,
+        repeats=args.repeats,
+        seed=args.seed,
+    )
+    text = (
+        to_markdown(result.candidates.round(4))
+        + "\n\nSelection by scheme\n\n"
+        + to_markdown(result.selection.round(4))
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        result.candidates.to_csv(out / "temporal_cv.csv", index=False)
+        result.selection.to_csv(out / "temporal_cv_selection.csv", index=False)
+        (out / "temporal_cv.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _drift(args: argparse.Namespace) -> int:
     from credit_risk.data.io import load_dataset
     from credit_risk.data.schema import FEATURES
@@ -2358,6 +2390,29 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_learning_curve)
+
+    p = sub.add_parser(
+        "temporal-cv", help="time-ordered against random folds under drift"
+    )
+    p.add_argument("--n-per-vintage", type=int, default=1000)
+    p.add_argument("--n-vintages", type=int, default=12)
+    p.add_argument("--n-future", type=int, default=2, help="held-out last vintages")
+    p.add_argument(
+        "--min-train", type=int, default=4, help="vintages in the first fold"
+    )
+    p.add_argument(
+        "--models", nargs="+", default=["logistic", "hist_gbm"], help="model families"
+    )
+    p.add_argument(
+        "--half-lives",
+        nargs="+",
+        default=["none", "8", "4", "2"],
+        help="recency weight half-lives in vintages, or none",
+    )
+    p.add_argument("--repeats", type=int, default=3)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_temporal_cv)
 
     p = sub.add_parser("missing-data", help="missingness mechanisms and imputation")
     p.add_argument("--data", default=None, help="complete data; synthetic if absent")

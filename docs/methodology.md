@@ -573,6 +573,14 @@ Discrimination alone hides how a model behaves on small samples, so the calibrat
 
 The mean AUC is fitted by least squares with the inverse power law $\operatorname{AUC}(n) = a - b\,n^{-c}$, $b, c > 0$ (Figueroa et al., 2012). The asymptote $a$ is the best AUC the family can reach on this population, and $n_\delta = (b/\delta)^{1/c}$ is the size at which the expected gap to it equals $\delta$. These quantities are only meaningful when the observed sizes cover the bend of the curve. When they do not, $a$ and $c$ trade off against each other and the standard error of $a$ from the fit is large; the fit is then reported as not identified, and only projections to sizes close to the largest observed one are used. Learning curves of different families can cross: on samples where the signal is close to additive on the log-odds scale a logistic model leads at every size, while trees overtake it on large samples when the signal has interactions or thresholds (Perlich et al., 2003).
 
+### 16.7 Time-ordered cross-validation
+
+Let the development sample consist of vintages $t = 0, \dots, T - 1$. Random $K$-fold cross-validation estimates the performance of a model fitted on a random $(K-1)/K$ of the sample and applied to the rest, which is the target only when applicants of all vintages are exchangeable. The quantity of interest for a deployed model is the performance on vintages after $T - 1$. The expanding-window scheme mimics it: for $k = k_0, \dots, T - 1$ the model is fitted on vintages $t < k$ and validated on vintage $k$, and the score is the mean over $k$ (Tashman, 2000; Bergmeir and Benítez, 2012). It uses fewer rows per fit than random folds and its early folds rest on short histories, so its estimates are noisier; what it gains is the direction of time.
+
+The difference matters most for choices whose value depends on time. A recency weight $w_i = 2^{-(t_{\mathrm{ref}} - t_i)/h}$, with $t_{\mathrm{ref}}$ the latest training vintage and half-life $h$, trades effective sample size for relevance under drift (Gama et al., 2014). Under random folds the validation rows come from every vintage, so a short half-life is penalized for its smaller effective sample and never rewarded for relevance; under time-ordered folds it is rewarded exactly when the relation between inputs and default is moving.
+
+The study draws vintages from a generator in which two log-odds coefficients move linearly in opposite directions, so the relation changes while the attainable AUC changes less. Each candidate is scored by both schemes on the development vintages and refitted on all of them to obtain the AUC on held-out later vintages. For each scheme the report gives the selected candidate, its future AUC, the regret $\max_j \operatorname{AUC}^{\mathrm{future}}_j - \operatorname{AUC}^{\mathrm{future}}_{\hat\jmath}$, the optimism $\operatorname{AUC}^{\mathrm{cv}}_j - \operatorname{AUC}^{\mathrm{future}}_j$ and the Spearman correlation between the cross-validated and future scores over candidates. Time-ordered folds are still optimistic when drift continues past the development sample, because they measure one-step-ahead performance averaged over the history, while the future sample can lie several steps ahead.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -583,6 +591,7 @@ The mean AUC is fitted by least squares with the inverse power law $\operatornam
 - Basel Committee on Banking Supervision (2005). *Studies on the Validation of Internal Rating Systems*. Working Paper No. 14, Bank for International Settlements.
 - Basel Committee on Banking Supervision (2006). *International Convergence of Capital Measurement and Capital Standards: A Revised Framework*. Bank for International Settlements.
 - Bellotti, T., and Crook, J. (2009). Credit scoring with macroeconomic variables using survival analysis. *Journal of the Operational Research Society*, 60(12), 1699-1707.
+- Bergmeir, C., and Benítez, J. M. (2012). On the use of cross-validation for time series predictor evaluation. *Information Sciences*, 191, 192-213.
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
 - Breiman, L. (2001). Statistical modeling: The two cultures. *Statistical Science*, 16(3), 199-231.
@@ -604,6 +613,7 @@ The mean AUC is fitted by least squares with the inverse power law $\operatornam
 - Friedman, J. H., and Popescu, B. E. (2008). Predictive learning via rule ensembles. *The Annals of Applied Statistics*, 2(3), 916-954.
 - Frye, J. (2000). Depressing recoveries. *Risk*, 13(11), 108-111.
 - Frye, J., and Jacobs, M. (2012). Credit loss and systematic loss given default. *Journal of Credit Risk*, 8(1).
+- Gama, J., Žliobaitė, I., Bifet, A., Pechenizkiy, M., and Bouchachia, A. (2014). A survey on concept drift adaptation. *ACM Computing Surveys*, 46(4), 44.
 - Goldstein, A., Kapelner, A., Bleich, J., and Pitkin, E. (2015). Peeking inside the black box: Visualizing statistical learning with plots of individual conditional expectation. *Journal of Computational and Graphical Statistics*, 24(1), 44-65.
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *Advances in Neural Information Processing Systems*, 35.
@@ -643,6 +653,7 @@ The mean AUC is fitted by least squares with the inverse power law $\operatornam
 - Shapley, L. S. (1953). A value for n-person games. In H. W. Kuhn and A. W. Tucker (Eds.), *Contributions to the Theory of Games II* (pp. 307-317). Princeton University Press.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
+- Tashman, L. J. (2000). Out-of-sample tests of forecasting accuracy: An analysis and review. *International Journal of Forecasting*, 16(4), 437-450.
 - Thomas, L. C., Edelman, D. B., and Crook, J. N. (2002). *Credit Scoring and Its Applications*. SIAM.
 - Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. *Journal of the Royal Statistical Society: Series B*, 58(1), 267-288.
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *Proceedings of the Conference on Fairness, Accountability, and Transparency*, 10-19.

@@ -1338,6 +1338,43 @@ def _policy_qa(args: argparse.Namespace) -> int:
     return 0
 
 
+def _context_study(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.policy_qa import context_study, extractive_responder
+    from credit_risk.llm.retrieval import (
+        BM25Retriever,
+        Chunk,
+        Retriever,
+        TfidfRetriever,
+        dense_retriever,
+        load_eval_queries,
+        load_policy_corpus,
+    )
+
+    chunks = load_policy_corpus()
+    builders: dict[str, Callable[[list[Chunk]], Retriever]] = {
+        "tfidf": TfidfRetriever,
+        "bm25": BM25Retriever,
+        "dense": dense_retriever,
+    }
+    retrievers = {name: builders[name](chunks) for name in args.retrievers}
+    if args.provider == "rules":
+        client: LLMClient = MockLLM(extractive_responder(), model="extractive")
+    else:
+        client = get_client(args.provider)
+    paraphrases = [
+        {"question": q["query"], "relevant": q["relevant"]}
+        for q in load_eval_queries()
+        if q.get("kind") == "paraphrase"
+    ]
+    table = context_study(
+        client, retrievers, chunks, ks=args.k, paraphrases=paraphrases
+    )
+    print(to_markdown(table.round(3)))
+    return 0
+
+
 def _followup(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.client import LLMClient, MockLLM, get_client
@@ -2821,6 +2858,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--judge", default=None, help="provider for the claim judge")
     p.add_argument("--k", type=int, default=3)
     p.set_defaults(func=_policy_qa)
+
+    p = sub.add_parser(
+        "context-study", help="retrieved sections against the full policy"
+    )
+    p.add_argument(
+        "--retrievers",
+        nargs="+",
+        choices=["tfidf", "bm25", "dense"],
+        default=["tfidf", "bm25"],
+    )
+    p.add_argument("--k", type=int, nargs="+", default=[1, 2, 3, 5])
+    p.add_argument(
+        "--provider", default="rules", help="'rules' for the extractive reader"
+    )
+    p.set_defaults(func=_context_study)
 
     p = sub.add_parser("assistant", help="read-only analyst assistant and its tasks")
     p.add_argument("--question", default=None, help="answer one question")

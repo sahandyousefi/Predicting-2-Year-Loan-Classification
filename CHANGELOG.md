@@ -60,6 +60,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Chunking study for policy retrieval (`credit-risk chunking-study`): whole sections, word windows with overlap, sentence windows and sentences without their heading, with section-level recall@k, MRR with paired bootstrap intervals, context length and recall at a fixed word budget.
 - Self-consistency check for adverse action notices (`credit-risk self-consistency`): support of each statement and sentence in notices sampled for the same codes, a majority rule for the code sequence, thresholds calibrated on honest samples, and detection rates on the red-team set alone and together with the lexical validator.
 - Demonstration selection for field extraction (`credit-risk demo-selection`): zero-shot, random and nearest-neighbour few-shot examples from a labeled pool, with field accuracy and prompt tokens; synthetic applications now record the quote of every stated field.
+- Retrieval against full-context prompting for policy questions (`credit-risk context-study`): context recall on covered and paraphrased questions, answer accuracy, claim faithfulness, citation precision and prompt tokens per retriever and number of sections.
 
 ### Changed
 

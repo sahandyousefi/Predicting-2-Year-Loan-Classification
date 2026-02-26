@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import yaml
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
@@ -305,3 +306,89 @@ def evaluate_policy_qa(
         "format_compliance": round(float(np.mean([r["valid"] for r in rows])), 4),
     }
     return summary, rows
+
+
+class FullContext:
+    """Every section in document order: the policy is given in full."""
+
+    def __init__(self, chunks: list[Chunk]) -> None:
+        self.chunks = chunks
+
+    def search(self, query: str, k: int = 3) -> list[tuple[Chunk, float]]:
+        return [(c, 1.0) for c in self.chunks]
+
+
+def answer_correct(row: dict[str, Any]) -> bool:
+    """All key facts present for a covered question; declined otherwise."""
+    if row["answerable_gold"]:
+        return bool(row["answered"]) and row["fact_recall"] == 1.0
+    return not row["answered"]
+
+
+def context_recall(
+    retriever: Retriever, queries: Sequence[dict[str, Any]], k: int
+) -> float:
+    """Mean share of the relevant sections that reach the prompt.
+
+    It bounds answer accuracy for any reader: a fact in a section that was not
+    retrieved cannot be cited. Queries without relevant sections are skipped.
+    """
+    shares = []
+    for item in queries:
+        relevant = set(item.get("relevant") or [])
+        if relevant:
+            shown = {c.id for c, _ in retriever.search(item["question"], k=k)}
+            shares.append(len(shown & relevant) / len(relevant))
+    return float(np.mean(shares)) if shares else float("nan")
+
+
+def context_study(
+    client: LLMClient,
+    retrievers: dict[str, Retriever],
+    chunks: list[Chunk],
+    ks: Sequence[int] = (1, 2, 3, 5),
+    questions: list[dict[str, Any]] | None = None,
+    paraphrases: list[dict[str, Any]] | None = None,
+) -> pd.DataFrame:
+    """Retrieval of the top ``k`` sections against the full policy in the prompt.
+
+    Answer accuracy counts a covered question as correct when every key fact
+    is in the claims and an uncovered one when it is declined. Context recall
+    is reported on the policy questions and on ``paraphrases``, questions
+    worded away from the section they need (items with ``question`` and
+    ``relevant``). Prompt tokens are the mean per question, from the usage
+    log.
+    """
+    from credit_risk.llm.client import RetryingClient
+
+    questions = questions or load_policy_questions()
+    runs: list[tuple[str, Retriever, int]] = [
+        (name, retriever, k) for name, retriever in retrievers.items() for k in ks
+    ]
+    runs.append(("full policy", FullContext(chunks), len(chunks)))
+    rows = []
+    for name, retriever, k in runs:
+        wrapped = RetryingClient(client)
+        summary, detail = evaluate_policy_qa(wrapped, retriever, questions, k=k)
+        usage = wrapped.usage.summary()
+        row = {
+            "context": name,
+            "sections": k,
+            "context recall": context_recall(retriever, questions, k),
+        }
+        if paraphrases:
+            row["context recall, paraphrases"] = context_recall(
+                retriever, paraphrases, k
+            )
+        row.update(
+            {
+                "answer accuracy": float(np.mean([answer_correct(r) for r in detail])),
+                "fact recall": summary["fact_recall"],
+                "abstention": summary["abstention_rate"],
+                "claim faithfulness": summary["claim_faithfulness"],
+                "citation precision": summary["citation_precision"],
+                "prompt tokens": usage["prompt_tokens"] / max(usage["calls"], 1),
+            }
+        )
+        rows.append(row)
+    return pd.DataFrame(rows)

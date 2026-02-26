@@ -1,5 +1,6 @@
 import json
 
+import numpy as np
 import pytest
 
 from credit_risk.llm.client import MockLLM
@@ -168,3 +169,42 @@ def test_cli_policy_qa(capsys):
         == 0
     )
     assert "[supported]" in capsys.readouterr().out
+
+
+def test_full_context_returns_every_section():
+    from credit_risk.llm.policy_qa import FullContext
+
+    chunks = load_policy_corpus()
+    assert [c.id for c, _ in FullContext(chunks).search("anything", k=1)] == [
+        c.id for c in chunks
+    ]
+
+
+def test_answer_correct_rule():
+    from credit_risk.llm.policy_qa import answer_correct
+
+    covered = {"answerable_gold": True, "answered": True, "fact_recall": 1.0}
+    assert answer_correct(covered)
+    assert not answer_correct({**covered, "fact_recall": 0.5})
+    assert answer_correct({"answerable_gold": False, "answered": False})
+    assert not answer_correct({"answerable_gold": False, "answered": True})
+
+
+def test_context_study_trades_tokens_for_recall():
+    from credit_risk.llm.policy_qa import context_recall, context_study
+    from credit_risk.llm.retrieval import BM25Retriever
+
+    chunks = load_policy_corpus()
+    bm25 = BM25Retriever(chunks)
+    paraphrase = [{"question": "All my cards are maxed out", "relevant": ["POL-4"]}]
+    table = context_study(
+        MockLLM(extractive_responder()),
+        {"bm25": bm25},
+        chunks,
+        ks=(1, 3),
+        paraphrases=paraphrase,
+    ).set_index("context")
+    full = table.loc["full policy"]
+    assert full["context recall"] == 1.0 and full["context recall, paraphrases"] == 1.0
+    assert (table.loc["bm25", "prompt tokens"] < full["prompt tokens"]).all()
+    assert np.isnan(context_recall(bm25, [{"question": "x", "relevant": []}], 3))

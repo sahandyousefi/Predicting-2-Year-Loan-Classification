@@ -1510,6 +1510,30 @@ def _injection_mutations(args: argparse.Namespace) -> int:
     return 0
 
 
+def _self_consistency(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.evaluation import load_notice_attacks
+    from credit_risk.llm.self_consistency import (
+        invention_detection,
+        self_consistency_study,
+    )
+
+    cases = load_notice_attacks()
+    table = self_consistency_study(
+        cases, ks=args.k, repeats=args.repeats, target=args.target, seed=args.seed
+    )
+    print(to_markdown(table.round(3)))
+    sampled = invention_detection(
+        [c["codes"] for c in cases],
+        ks=args.k,
+        invention_rate=args.invention_rate,
+        target=args.target,
+        seed=args.seed,
+    )
+    print(to_markdown(sampled.round(3)))
+    return 0
+
+
 def _notice_attacks(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.evaluation import evaluate_notice_attacks
@@ -2805,6 +2829,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--show-misses", action="store_true")
     p.set_defaults(func=_notice_attacks)
+
+    p = sub.add_parser(
+        "self-consistency", help="agreement of sampled notices as a flag"
+    )
+    p.add_argument("--k", type=int, nargs="+", default=[3, 5, 10, 20])
+    p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--target", type=float, default=0.05, help="honest flag rate")
+    p.add_argument("--invention-rate", type=float, default=0.3)
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=_self_consistency)
 
     p = sub.add_parser("judge-eval", help="agreement and bias checks of a notice judge")
     p.add_argument("--provider", default="rules", help="rules, mock or openai")

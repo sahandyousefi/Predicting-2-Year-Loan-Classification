@@ -58,6 +58,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Time-ordered cross-validation study (`credit-risk temporal-cv`): expanding-window folds over vintages against stratified random folds for selecting among model families and recency weight half-lives, on synthetic vintages with drifting coefficients, with the future AUC of each selection, regret, optimism and rank correlation with the future AUC.
 - Cost-sensitive training study (`credit-risk cost-sensitive`): applicant-level break-even cut-offs on unweighted PDs against a profit-optimal global cut-off, class weights, cost-proportionate example weights and balanced weights, with illustrative exposure and LGD per applicant, realized profit with paired bootstrap intervals, approval and bad rates, and the calibration of each score.
 - Chunking study for policy retrieval (`credit-risk chunking-study`): whole sections, word windows with overlap, sentence windows and sentences without their heading, with section-level recall@k, MRR with paired bootstrap intervals, context length and recall at a fixed word budget.
+- Self-consistency check for adverse action notices (`credit-risk self-consistency`): support of each statement and sentence in notices sampled for the same codes, a majority rule for the code sequence, thresholds calibrated on honest samples, and detection rates on the red-team set alone and together with the lexical validator.
 
 ### Changed
 

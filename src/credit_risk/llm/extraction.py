@@ -245,6 +245,7 @@ def extract_fields(
     max_attempts: int = 2,
     version: int | None = None,
     redact_pii: bool = True,
+    examples: str = "",
 ) -> ExtractionResult:
     """Extract and validate structured fields from one application.
 
@@ -256,6 +257,10 @@ def extract_fields(
     With ``redact_pii``, personal data is replaced by typed placeholders
     before the prompt is built, and quotes are checked against the redacted
     text.
+
+    ``examples`` holds rendered demonstrations
+    (:mod:`credit_risk.llm.demonstrations`), appended to the system message.
+    The prompt fingerprint is that of the template, without the examples.
     """
     prompt = load_prompt("application_extraction", version)
     screen = screen_user_text(text, max_chars=MAX_CHARS)
@@ -275,6 +280,8 @@ def extract_fields(
         text = redaction.text
         counts = {k: v for k, v in redaction.counts.items() if v}
     system, user = prompt.render(fields=field_list(fields), text=text)
+    if examples:
+        system = f"{system.rstrip()}\n\n{examples}"
     error = ""
     for attempt in range(1, max_attempts + 1):
         response = client.complete(system, user, temperature=0.0, json_mode=True)

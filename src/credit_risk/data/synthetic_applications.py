@@ -12,6 +12,7 @@ real applications.
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -140,6 +141,7 @@ class ApplicationSample:
     gold: list[dict[str, float | str | None]]
     attributes: pd.DataFrame
     misstated: list[str | None]
+    evidence: list[dict[str, str]] = dataclasses.field(default_factory=list)
 
 
 def _misstate(rng: np.random.Generator, values: dict[str, float]) -> str:
@@ -202,9 +204,10 @@ def make_applications(
     misstated: list[str | None] = []
     names = list(PURPOSES)
     prior = np.array([PURPOSES[k][0] for k in names])
-    texts, gold = [], []
+    texts, gold, evidence = [], [], []
     for _, row in attrs.iterrows():
         record: dict[str, float | str | None] = {}
+        quotes: dict[str, str] = {}
         values = {
             "age": float(row["age"]),
             "monthly_inc": float(row["monthly_inc"]),
@@ -241,10 +244,12 @@ def make_applications(
                 value = float(round(value, -2))
             text = options[k](rng, value)
             record[field] = value
+            quotes[field] = _sentence(text)
             clauses.append(text)
         if never_late:
             for col in late:
                 record[col] = 0.0
+                quotes[col] = _sentence("I have never been late on a payment")
             clauses.append("I have never been late on a payment")
         purpose = names[rng.choice(len(names), p=prior / prior.sum())]
         if rng.uniform() < missing_rate:
@@ -252,8 +257,10 @@ def make_applications(
         else:
             record["purpose"] = purpose
             clauses.append(f"purpose of the loan: {rng.choice(TEMPLATES[purpose])}")
+            quotes["purpose"] = _sentence(clauses[-1])
         clauses += [DISTRACTORS[i](rng) for i in rng.permutation(len(DISTRACTORS))[:2]]
         order = rng.permutation(len(clauses))
         texts.append(" ".join(_sentence(clauses[i]) for i in order))
         gold.append(record)
-    return ApplicationSample(texts, gold, attrs, misstated)
+        evidence.append(quotes)
+    return ApplicationSample(texts, gold, attrs, misstated, evidence)

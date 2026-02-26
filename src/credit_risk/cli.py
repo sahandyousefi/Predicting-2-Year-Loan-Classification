@@ -1819,6 +1819,37 @@ def _llm_budget(args: argparse.Namespace) -> int:
     return 0
 
 
+def _demo_selection(args: argparse.Namespace) -> int:
+    from credit_risk.data.synthetic_applications import make_applications
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.demonstrations import (
+        demonstration_study,
+        make_pool,
+        pattern_learning_responder,
+    )
+
+    test = make_applications(args.n, hard_rate=args.hard_rate, seed=args.seed)
+    labeled = make_applications(args.pool, hard_rate=args.hard_rate, seed=args.seed + 1)
+    if args.provider == "rules":
+        client: LLMClient = MockLLM(pattern_learning_responder, "pattern-learner")
+    else:
+        client = get_client(args.provider)
+    table = demonstration_study(
+        test.texts,
+        test.gold,
+        make_pool(labeled.texts, labeled.gold, labeled.evidence),
+        shots=args.shots,
+        client=client,
+        seed=args.seed,
+    )
+    columns = [c for c in table.columns if not c.startswith("accuracy ")]
+    print(to_markdown(table[columns].round(3)))
+    if args.output:
+        table.to_csv(args.output, index=False)
+    return 0
+
+
 def _extract_eval(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic_applications import make_applications
     from credit_risk.evaluation.compare import to_markdown
@@ -2936,6 +2967,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_extract_eval)
+
+    p = sub.add_parser("demo-selection", help="few-shot examples for extraction")
+    p.add_argument("--n", type=int, default=300)
+    p.add_argument("--pool", type=int, default=300, help="labeled applications")
+    p.add_argument("--shots", type=int, nargs="+", default=[1, 2, 4, 8])
+    p.add_argument("--hard-rate", type=float, default=0.3)
+    p.add_argument(
+        "--provider", default="rules", help="'rules' for the offline learner"
+    )
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_demo_selection)
 
     p = sub.add_parser("pii-eval", help="redaction of personal data in applications")
     p.add_argument("--n", type=int, default=500)

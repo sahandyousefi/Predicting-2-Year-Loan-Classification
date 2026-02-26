@@ -37,7 +37,7 @@ This project estimates the probability that a borrower becomes 90 or more days p
 | Model risk | Leakage audit with a single-feature AUC screen, post-outcome column names and train-test duplicate rows, adversarial validation of development against scoring samples with shift drivers and importance weights, variance inflation factors, correlation clusters and coefficient sign checks against the expected direction of risk, validation checklist generated from a run with every item linked to its evidence, reproducibility check that retrains from the same data, configuration and seed, segmentation analysis of thin-file borrowers, rating stability and grade migration across refits, sensitivity to label noise with confident learning detection of suspect labels, predictive multiplicity of near-optimal models with decision ambiguity and discrepancy, stability of feature selection across bootstrap samples, learning curves with an inverse power law projection of the gain from more data, time-ordered against random cross-validation for model selection under drift |
 | Monitoring | PSI and characteristic stability, scheduled monitoring job with amber and red alerts on drift, calibration and discrimination, CUSUM and EWMA charts on the score and on observed against expected defaults with simulated run lengths, champion-challenger tests with swap-set analysis, run fingerprints, MLflow tracking with a JSON fallback |
 | Serving | Batch scoring CLI, FastAPI service with request validation and a versioned schema checked for backward compatibility, shadow scoring of a challenger bundle with a disagreement report, structured JSON request logs free of personal data, request size and per-client rate limits, Docker Compose stack, Streamlit app for scoring and explaining one applicant |
-| LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices with a self-consistency check over sampled notices, Spanish notices verified by back-translation, hybrid lexical and dense retrieval over credit policy with a chunking study, redaction of personal data before any prompt, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding, routing of customer complaints to regulatory categories against a TF-IDF baseline, answers to follow-up questions after a decline restricted to the reason codes and recourse, with refusal of prohibited-basis and out-of-scope questions, summaries of policy changes checked against a structural diff, consistency checks against bureau data, LLM judge checked for agreement with reviewers (Cohen's kappa), position bias and self-preference, monitoring commentary and model card sections with every number checked against its source table and unverified sentences removed, schema validation with a bounded repair loop, evaluation harness, prompt injection screening |
+| LLM | Provider-agnostic client, versioned prompts, grounded adverse action notices with a self-consistency check over sampled notices, Spanish notices verified by back-translation, hybrid lexical and dense retrieval over credit policy with a chunking study, redaction of personal data before any prompt, policy question answering with claim-level faithfulness scoring, structured field extraction with quote-level grounding and nearest-neighbour selection of few-shot examples, routing of customer complaints to regulatory categories against a TF-IDF baseline, answers to follow-up questions after a decline restricted to the reason codes and recourse, with refusal of prohibited-basis and out-of-scope questions, summaries of policy changes checked against a structural diff, consistency checks against bureau data, LLM judge checked for agreement with reviewers (Cohen's kappa), position bias and self-preference, monitoring commentary and model card sections with every number checked against its source table and unverified sentences removed, schema validation with a bounded repair loop, evaluation harness, prompt injection screening |
 
 ## Results
 
@@ -352,6 +352,24 @@ and `credit-risk pd-attribution reference.csv current.csv --model artifacts/mode
 | LLM, prompt v1 | Results to be filled from a run with a configured provider | | | |
 
 The baseline is exact on the phrasings it covers and misses the rest, so its errors are all omissions; per field, accuracy ranges from 0.68 (age) to 1.00 (purpose). The quote check makes fabricated values impossible to accept, but not a correct number assigned to the wrong field, which the tests show with a deliberately misattributing mock. Reproduce with `credit-risk extract-eval --n 500 --provider rules`, or `--provider openai` with the `LLM_*` variables set.
+
+### Demonstration selection for extraction (synthetic applications)
+
+300 test applications and a separate labeled pool of 300, both with 30% of fields in phrasings the rules do not cover. The examples block of the extraction prompt holds none, $m$ random pool applications, or the $m$ pool applications nearest to the test application by cosine similarity of word unigram and bigram TF-IDF vectors (Liu et al., 2022). Each example shows the application and its stated fields with value and quote. The offline extractor applies the rules and then fills fields they missed with patterns induced from the examples in its prompt: the quote with its number replaced by a number slot. Prompt tokens are the mean per application.
+
+| Examples | $m$ | Field accuracy | Applications fully correct | Prompt tokens |
+| --- | --- | --- | --- | --- |
+| None | 0 | 0.780 | 0.090 | 432 |
+| Random | 1 | 0.815 | 0.127 | 767 |
+| Random | 2 | 0.854 | 0.227 | 1,085 |
+| Random | 4 | 0.897 | 0.343 | 1,713 |
+| Random | 8 | 0.941 | 0.583 | 2,958 |
+| Nearest | 1 | 0.865 | 0.260 | 774 |
+| Nearest | 2 | 0.904 | 0.377 | 1,089 |
+| Nearest | 4 | 0.944 | 0.580 | 1,725 |
+| Nearest | 8 | 0.984 | 0.863 | 3,005 |
+
+Nearest-neighbour examples reach the accuracy of twice as many random ones, which halves the added prompt length for a given accuracy; the gap is widest in whole applications extracted without error. No configuration produces a hallucinated field, because induced patterns only read a number from a quote that exists in the application. The learner is a mechanism, not a model: it gains only when an example shows the same phrasing for the same field, so these figures bound what retrieval of examples can do when the examples are the only source of the missing phrasings. Real models also generalize from examples to unseen phrasings and are sensitive to their order; the most similar example is placed last, next to the application. Reproduce with `credit-risk demo-selection`, or pass `--provider` for a real model.
 
 ### Selective extraction (synthetic applications)
 
@@ -795,6 +813,7 @@ credit-risk notice-es --codes DELINQ UTIL   # --eval for the labeled Spanish set
 credit-risk noise-robustness --rates 0 0.02 0.05 0.1 0.2 --n 500
 credit-risk pii-eval --n 500 --hard-rate 0.2
 credit-risk selective-extract --runs 3 --target 0.99
+credit-risk demo-selection --shots 1 2 4 8
 credit-risk assistant --question "What is the PD of applicant A0004?" --audit-log audit.jsonl
 ```
 
@@ -1089,6 +1108,7 @@ See [docs/methodology.md](docs/methodology.md) for the full statistical design, 
 - Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS*.
 - Lopez-Paz, D., and Oquab, M. (2017). Revisiting classifier two-sample tests. *International Conference on Learning Representations*.
 - Loshchilov, I., and Hutter, F. (2019). Decoupled weight decay regularization. *ICLR*.
+- Liu, J., Shen, D., Zhang, Y., Dolan, B., Carin, L., and Chen, W. (2022). What makes good in-context examples for GPT-3? *Proceedings of Deep Learning Inside Out (DeeLIO 2022): The 3rd Workshop on Knowledge Extraction and Integration for Deep Learning Architectures*, 100-114.
 - Lucas, J. M., and Saccucci, M. S. (1990). Exponentially weighted moving average control schemes: properties and enhancements. *Technometrics*, 32(1), 1-12.
 - Lundberg, S. M., and Lee, S.-I. (2017). A unified approach to interpreting model predictions. *NeurIPS*.
 - Manakul, P., Liusie, A., and Gales, M. J. F. (2023). SelfCheckGPT: Zero-resource black-box hallucination detection for generative large language models. *Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing*, 9004-9017.

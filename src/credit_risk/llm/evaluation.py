@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -93,6 +94,7 @@ def evaluate_extraction(
     texts: list[str],
     gold: list[dict],
     redact_pii: bool = True,
+    examples: Sequence[str] | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     """Field-level accuracy of application extraction against gold values.
 
@@ -104,12 +106,17 @@ def evaluate_extraction(
 
     Returns the per-field table and a summary with micro-averaged accuracy,
     the share of applications extracted without any error, the review rate
-    and token usage.
+    and token usage. ``examples`` gives the demonstrations for each
+    application, as rendered by :mod:`credit_risk.llm.demonstrations`.
     """
     from credit_risk.llm.extraction import FIELDS, extract_fields
 
     wrapped = client if isinstance(client, RetryingClient) else RetryingClient(client)
-    results = [extract_fields(text, wrapped, redact_pii=redact_pii) for text in texts]
+    shots = list(examples) if examples is not None else [""] * len(texts)
+    results = [
+        extract_fields(text, wrapped, redact_pii=redact_pii, examples=ex)
+        for text, ex in zip(texts, shots)
+    ]
     rows = []
     for spec in FIELDS:
         stated = correct = missed = wrong = absent = halluc = rejected = 0

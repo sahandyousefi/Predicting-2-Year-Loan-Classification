@@ -441,6 +441,21 @@ A misstatement can only be caught if the field is stated and extracted, so detec
 
 Every retriever finds the right section for most queries that share its words and for about half of the paraphrases. Fusion does not improve on the best single retriever here, and no difference to the baseline is distinguishable from zero with 24 queries. The paraphrase gap is the case for a trained sentence encoder: with the `embed` extra installed, Sentence-BERT replaces LSA as the dense component. The settings ($k_1 = 1.2$, $b = 0.75$, eight LSA dimensions, $c = 60$) were fixed before evaluation and not tuned on these queries. Reproduce with `credit-risk retrieval-eval`.
 
+### Chunking for policy retrieval (illustrative policy)
+
+The same 24 queries with BM25 over six chunkings of the policy. Sub-chunks keep the id of their section, so a hit on any window of a relevant section counts; the heading is prepended to every window unless stated. Context words are the words of the top three chunks; the last column instead fills the context in rank order up to 120 words, which compares strategies at equal prompt length.
+
+| Chunking | Chunks | Words per chunk | Recall@3, lexical | Recall@3, paraphrase | MRR | MRR difference (95% CI) | Context words, top 3 | Recall at 120 words |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Whole sections | 11 | 41.3 | 1.00 | 0.57 | 0.698 | baseline | 120.8 | 0.73 |
+| 20 words, overlap 5 | 31 | 19.4 | 0.85 | 0.50 | 0.681 | -0.017 (-0.062, 0.039) | 60.3 | 0.79 |
+| 40 words, overlap 10 | 14 | 35.1 | 0.95 | 0.57 | 0.693 | -0.005 (-0.009, -0.001) | 109.3 | 0.73 |
+| One sentence | 25 | 19.5 | 0.95 | 0.50 | 0.694 | -0.004 (-0.075, 0.076) | 59.0 | 0.79 |
+| Two sentences, stride 1 | 14 | 37.5 | 0.95 | 0.57 | 0.692 | -0.006 (-0.012, -0.001) | 108.4 | 0.73 |
+| One sentence, no heading | 25 | 17.2 | 0.95 | 0.50 | 0.645 | -0.053 (-0.098, -0.019) | 52.1 | 0.79 |
+
+At a fixed number of chunks, whole sections give the best recall because each chunk carries more text. At a fixed prompt length the ranking reverses: sentences and 20-word windows fit more sections into 120 words and recover 0.79 of the relevant sections against 0.73. The heading matters more than the window size; removing it from sentence chunks is the only change whose MRR loss is clearly distinguishable from zero. The narrow intervals for 40-word and two-sentence windows come from five paraphrases whose first relevant hit already sits low in the ranking and moves down a little further: the loss is consistent in sign but too small to matter. The policy sections are short (26 to 57 words), so the differences between strategies are likely to be larger on a policy library with long sections. Reproduce with `credit-risk chunking-study`.
+
 ### Complaint routing (synthetic complaints)
 
 Generated complaints about credit decisions in six categories: missing or unclear adverse action reasons, inaccurate bureau data, fair lending, pricing and disclosure, privacy, and application handling. Each complaint has an opening line, one or two statements of the issue and, in 40% of cases, a sentence about another category's topic. A share of statements are paraphrases without the category's usual words. The baseline is a multinomial logistic regression on TF-IDF word uni- and bigrams fitted on 600 complaints; both methods are scored on 400 complaints from an independent draw. Complaints the router sends to review count as misses. Intervals are 95% paired bootstrap intervals over test complaints.
@@ -759,6 +774,7 @@ credit-risk draft-card artifacts/metrics.json --provider rules --output reports/
 credit-risk prompt-regression                 # --update-lock for new versions
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
 credit-risk retrieval-eval --k 3
+credit-risk chunking-study --retriever bm25 --budget 120
 credit-risk complaints --train-hard-rate 0 --test-hard-rate 1
 credit-risk notice-es --codes DELINQ UTIL   # --eval for the labeled Spanish set
 credit-risk noise-robustness --rates 0 0.02 0.05 0.1 0.2 --n 500

@@ -1431,6 +1431,25 @@ def _retrieval_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _chunking_study(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.chunking import chunking_study
+    from credit_risk.llm.retrieval import load_eval_queries, load_policy_corpus
+
+    table = chunking_study(
+        load_policy_corpus(),
+        load_eval_queries(),
+        retriever=args.retriever,
+        k=args.k,
+        budget=args.budget,
+        n_boot=args.n_boot,
+    )
+    if args.output:
+        table.to_csv(args.output, index=False)
+    print(to_markdown(table.round(3)))
+    return 0
+
+
 def _assistant(args: argparse.Namespace) -> int:
     from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
     from credit_risk.evaluation.compare import to_markdown
@@ -2765,6 +2784,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--n-boot", type=int, default=2000)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_retrieval_eval)
+
+    p = sub.add_parser("chunking-study", help="chunking strategies for retrieval")
+    p.add_argument("--retriever", choices=["tfidf", "bm25", "lsa"], default="bm25")
+    p.add_argument("--k", type=int, default=3)
+    p.add_argument("--budget", type=int, default=120, help="context words")
+    p.add_argument("--n-boot", type=int, default=2000)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_chunking_study)
 
     p = sub.add_parser(
         "injection-mutations", help="injection screen on mutated attacks"

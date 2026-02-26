@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "credit_risk/monitoring/v1",
+  "title": "Monitoring limits",
+  "description": "configs/monitoring.yaml: amber and red limits of credit-risk monitor. Missing keys take the defaults in AlertThresholds.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "input_psi": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10
+      },
+      "description": "[amber, red] limits on the PSI of any input"
+    },
+    "score_psi": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10
+      },
+      "description": "[amber, red] limits on the PSI of the score"
+    },
+    "approval_rate_change": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "description": "[amber, red] limits on the absolute change in the approval rate"
+    },
+    "ece_excess": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "description": "[amber, red] limits on the ECE in excess of its noise floor"
+    },
+    "oe_ratio_deviation": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10
+      },
+      "description": "[amber, red] limits on |observed / expected - 1|"
+    },
+    "hl_pvalue": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "description": "[amber, red] Hosmer-Lemeshow p-values; lower is worse"
+    },
+    "auc_drop": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "description": "[amber, red] limits on the fall in ROC-AUC"
+    },
+    "min_outcomes": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

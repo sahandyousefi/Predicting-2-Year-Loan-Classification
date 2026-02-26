@@ -206,6 +206,12 @@ def validate_schema(value: Any, schema: Schema, path: str = "$") -> list[SchemaE
             errors.append(
                 SchemaError(path, "range", f"{value} above {schema['maximum']}")
             )
+        if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
+            limit = schema["exclusiveMinimum"]
+            errors.append(SchemaError(path, "range", f"{value} not above {limit}"))
+        if "exclusiveMaximum" in schema and value >= schema["exclusiveMaximum"]:
+            limit = schema["exclusiveMaximum"]
+            errors.append(SchemaError(path, "range", f"{value} not below {limit}"))
     if isinstance(value, str) and len(value.strip()) < schema.get("minLength", 0):
         errors.append(SchemaError(path, "length", "string is empty"))
     if (

@@ -62,6 +62,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Demonstration selection for field extraction (`credit-risk demo-selection`): zero-shot, random and nearest-neighbour few-shot examples from a labeled pool, with field accuracy and prompt tokens; synthetic applications now record the quote of every stated field.
 - Retrieval against full-context prompting for policy questions (`credit-risk context-study`): context recall on covered and paraphrased questions, answer accuracy, claim faithfulness, citation precision and prompt tokens per retriever and number of sections.
 - Smoke test that runs every command line entry point on a small synthetic sample and fails when a command has no case.
+- JSON Schemas for `configs/default.yaml`, `monitoring.yaml`, `llm_budgets.yaml` and `model_inventory.yaml`, checked when each file is loaded, with problems reported by the dotted path of the key and the closest allowed name for an unknown key; the schema validator gains `exclusiveMinimum` and `exclusiveMaximum`.
 
 ### Changed
 

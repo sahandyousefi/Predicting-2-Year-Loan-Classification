@@ -127,7 +127,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 30: Engineering IV
 
-- [ ] 30.2 JSON schemas for the files under configs/, checked in tests and on load with messages that name the offending key
 - [ ] 30.3 Constraints file of the tested dependency versions and a weekly CI job against the newest releases
 
 ## Completed
@@ -269,3 +268,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-26: 29.3 Demonstration selection for extraction prompts: zero-shot, random and nearest-neighbour few-shot examples, compared on field accuracy and prompt length
 - [x] 2026-02-26: 29.4 Retrieval against full-context prompting for policy questions, compared on claim-level faithfulness, answer accuracy and prompt tokens
 - [x] 2026-02-26: 30.1 Smoke test that runs every command line entry point on a small synthetic sample, with a coverage report and a minimum coverage threshold in CI
+- [x] 2026-02-26: 30.2 JSON schemas for the files under configs/, checked in tests and on load with messages that name the offending key

@@ -6,6 +6,8 @@ from typing import Any
 
 import yaml
 
+from credit_risk.validation.config_schema import check_config
+
 DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "default.yaml"
 
 
@@ -65,10 +67,14 @@ def _build(cls: type, values: dict[str, Any] | None) -> Any:
 
 
 def load_config(path: str | Path | None = None) -> Config:
-    """Load a YAML config, falling back to dataclass defaults for missing keys."""
+    """Load a YAML config, falling back to dataclass defaults for missing keys.
+
+    The file is checked against ``schemas/config.schema.json`` first, so a
+    misspelled key or an out-of-range value is reported by its dotted path.
+    """
     path = Path(path) if path else DEFAULT_CONFIG
     raw = yaml.safe_load(path.read_text()) if path.exists() else {}
-    raw = raw or {}
+    raw = check_config(raw, "config", str(path))
     unknown = set(raw) - {"data", "model", "cost", "output_dir"}
     if unknown:
         raise ValueError(f"Unknown top-level keys: {sorted(unknown)}")

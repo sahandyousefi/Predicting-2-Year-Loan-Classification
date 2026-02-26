@@ -27,7 +27,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import yaml
 from sklearn.metrics import roc_auc_score
 
 from credit_risk.data.schema import FEATURES, TARGET
@@ -66,7 +65,9 @@ class AlertThresholds:
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> AlertThresholds:
-        raw = yaml.safe_load(Path(path).read_text()) or {}
+        from credit_risk.validation.config_schema import load_yaml
+
+        raw = load_yaml(path, "monitoring")
         unknown = set(raw) - set(cls.__dataclass_fields__)
         if unknown:
             raise ValueError(f"unknown thresholds: {sorted(unknown)}")

@@ -29,8 +29,6 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from credit_risk.llm.structured import SchemaError, validate_schema
 from credit_risk.models.persistence import check_file, load_bundle
 
@@ -210,8 +208,10 @@ def validate_record(record: dict[str, Any]) -> list[SchemaError]:
 
 
 def load_inputs(path: str | Path = INVENTORY_FILE) -> dict[str, Any]:
-    """Static inventory fields from YAML."""
-    return yaml.safe_load(Path(path).read_text()) or {}
+    """Static inventory fields from YAML, checked against their schema."""
+    from credit_risk.validation.config_schema import load_yaml
+
+    return load_yaml(path, "model_inventory_inputs")
 
 
 def write_record(record: dict[str, Any], path: str | Path) -> Path:

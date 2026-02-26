@@ -26,7 +26,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import yaml
 
 from credit_risk.llm.client import BudgetExceeded, LLMClient, LLMResponse, UsageLog
 
@@ -238,5 +237,7 @@ class BudgetedClient:
 
 def load_budgets(path: str | Path = BUDGET_FILE) -> dict[str, Budget]:
     """Budgets per task from YAML, for example ``adverse_action: {max_cost: 0.5}``."""
-    raw = yaml.safe_load(Path(path).read_text()) or {}
+    from credit_risk.validation.config_schema import load_yaml
+
+    raw = load_yaml(path, "llm_budgets")
     return {task: Budget(**(limits or {})) for task, limits in raw.items()}

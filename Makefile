@@ -1,4 +1,4 @@
-.PHONY: install install-all lint typecheck format test prompt-check train serve app notebooks docker-build docker-run compose-up compose-down dist clean
+.PHONY: install install-all lint typecheck format test coverage prompt-check train serve app notebooks docker-build docker-run compose-up compose-down dist clean
 
 CONFIG ?= configs/default.yaml
 
@@ -21,6 +21,9 @@ format:
 
 test:
 	pytest -q
+
+coverage:
+	pytest -q --cov --cov-report=term-missing
 
 prompt-check:
 	credit-risk prompt-regression
@@ -54,5 +57,5 @@ dist:
 	twine check --strict dist/*
 
 clean:
-	rm -rf artifacts .pytest_cache .ruff_cache build dist *.egg-info
+	rm -rf artifacts .pytest_cache .ruff_cache .coverage coverage.xml htmlcov build dist *.egg-info
 	find . -name "__pycache__" -type d -prune -exec rm -rf {} +

@@ -61,6 +61,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Self-consistency check for adverse action notices (`credit-risk self-consistency`): support of each statement and sentence in notices sampled for the same codes, a majority rule for the code sequence, thresholds calibrated on honest samples, and detection rates on the red-team set alone and together with the lexical validator.
 - Demonstration selection for field extraction (`credit-risk demo-selection`): zero-shot, random and nearest-neighbour few-shot examples from a labeled pool, with field accuracy and prompt tokens; synthetic applications now record the quote of every stated field.
 - Retrieval against full-context prompting for policy questions (`credit-risk context-study`): context recall on covered and paraphrased questions, answer accuracy, claim faithfulness, citation precision and prompt tokens per retriever and number of sections.
+- Smoke test that runs every command line entry point on a small synthetic sample and fails when a command has no case.
 
 ### Changed
 
@@ -68,6 +69,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `extract_fields` redacts personal data before building the prompt and checks quotes against the redacted text; pass `redact_pii=False` to send the screened text unchanged.
 - `load_bundle` refuses a bundle without a manifest unless called with `verify=False`. Bundles saved by earlier versions must be saved again or loaded explicitly as trusted.
 - Batch scoring of 10,000 rows is about 20 times faster: reason codes are selected for all rows with one stable sort instead of a per-row loop. Equal contributions are now ordered by reason code.
+- CI measures line coverage with pytest-cov, fails below 90% and keeps the XML report as an artifact (`make coverage` locally).
 
 ### Fixed
 

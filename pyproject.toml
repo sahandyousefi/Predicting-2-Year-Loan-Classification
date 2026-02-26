@@ -24,6 +24,7 @@ credit-risk = "credit_risk.cli:main"
 [project.optional-dependencies]
 dev = [
     "pytest>=7.4",
+    "pytest-cov>=4.1",
     "ruff>=0.5",
     "pre-commit>=3.5",
     "hypothesis>=6.90",
@@ -63,6 +64,15 @@ credit_risk = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["credit_risk"]
+
+[tool.coverage.report]
+# CI installs neither the boosting, tuning, SHAP nor PyTorch extras, so code
+# behind them is not exercised there; the threshold allows for that.
+fail_under = 90
+skip_covered = true
 
 [tool.mypy]
 files = ["src"]

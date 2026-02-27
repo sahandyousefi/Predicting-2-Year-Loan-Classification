@@ -63,6 +63,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Retrieval against full-context prompting for policy questions (`credit-risk context-study`): context recall on covered and paraphrased questions, answer accuracy, claim faithfulness, citation precision and prompt tokens per retriever and number of sections.
 - Smoke test that runs every command line entry point on a small synthetic sample and fails when a command has no case.
 - JSON Schemas for `configs/default.yaml`, `monitoring.yaml`, `llm_budgets.yaml` and `model_inventory.yaml`, checked when each file is loaded, with problems reported by the dotted path of the key and the closest allowed name for an unknown key; the schema validator gains `exclusiveMinimum` and `exclusiveMaximum`.
+- Pinned versions of the tested dependencies for Python 3.10 and 3.12 under `constraints/`, used by CI, releases and the monitoring job, with `scripts/constraints.py` to check them against `pyproject.toml`, `make constraints` to resolve them again, and a weekly workflow that tests the newest releases.
 
 ### Changed
 
@@ -80,6 +81,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The reweighing property test no longer fails the Hypothesis filter health check on some seeds; it now builds samples with every group and outcome cell populated instead of rejecting draws.
 - The request log privacy test no longer fails intermittently when a timestamp or latency happens to contain the digits of an applicant input; generated fields are checked for format and excluded from the substring check.
 - The mypy step passes again: stated confidences are narrowed by type before conversion, the default of `DecisionRecord.from_codes` matches its annotation, and the swap fault of the policy diff responder checks for a numeric change.
+- The test of logged rejections no longer depends on how the installed pytest captures loggers that do not propagate.
+- The `gbm` extra requires XGBoost below 3.1 on Python 3.10, where the last SHAP release cannot read newer XGBoost models and TreeSHAP failed.
 
 ## [0.1.0] - 2026-02-14
 

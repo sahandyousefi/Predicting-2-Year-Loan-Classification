@@ -1,0 +1,31 @@
+name: Dependencies
+
+# CI and releases install the versions pinned under constraints/. This job
+# installs the newest releases that pyproject.toml allows, so that an upstream
+# change shows up here and not in an unrelated commit.
+on:
+  schedule:
+    # Wednesdays at 05:43 UTC
+    - cron: "43 5 * * 3"
+  workflow_dispatch:
+
+jobs:
+  newest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install newest releases
+        run: >
+          pip install --upgrade --upgrade-strategy eager
+          -e ".[dev,report,serve,onnx,gbm,tune,explain]"
+      - name: Versions that differ from the pins
+        run: python scripts/constraints.py compare | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Test
+        run: pytest -q

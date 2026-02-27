@@ -708,7 +708,7 @@ flowchart LR
 
 ```
 .
-├── .github/workflows/              CI, release and weekly monitoring workflows
+├── .github/workflows/              CI, release, weekly monitoring and dependency workflows
 ├── app/streamlit_app.py            single-applicant scoring app
 ├── configs/default.yaml            split, model and cost parameters
 ├── configs/llm_budgets.yaml        cost, call and latency budgets per LLM task
@@ -754,7 +754,8 @@ flowchart LR
 │                                   routing, follow-up questions after a decline,
 │                                   policy change summaries, extraction confidence,
 │                                   small to large provider cascade
-├── scripts/release.py              release checks and changelog notes
+├── constraints/                    tested dependency versions for Python 3.10 and 3.12
+├── scripts/                        release checks, checks on the pinned versions
 ├── tests/                          unit and integration tests on synthetic data
 ├── CHANGELOG.md
 ├── Dockerfile                      API and Streamlit app stages
@@ -775,6 +776,8 @@ pip install -e ".[report]"         # matplotlib for validation figures
 pip install -e ".[onnx]"           # skl2onnx, ONNX Runtime and onnxmltools for ONNX export
 pip install -e ".[app]"            # Streamlit for the single-applicant app
 ```
+
+To install the exact versions used in CI, add `-c constraints/python3.12.txt` (or `python3.10.txt`) to any of these commands.
 
 Download the dataset as described in `data/README.md`, then:
 
@@ -1052,6 +1055,8 @@ make coverage
 ```
 
 Tests run on synthetic data only and cover validation, features, every model family, metrics against reference implementations (for example KS against `scipy.stats.ks_2samp` and the DeLong AUC against scikit-learn), additivity of attributions, the API, and the LLM checks with mock providers. `tests/test_properties.py` uses Hypothesis to check invariants on generated inputs rather than fixed examples: KS and Gini stay in range and are unchanged by increasing transforms of the score, gain tables account for every row, WoE bins are ordered with monotonic event rates and non-negative IV contributions, linear attributions add up to the log-odds for any input, reason codes are positive, ordered and capped, PSI is zero for identical samples, the prior shift preserves rank order and inverts exactly, IRB capital is non-negative and linear in LGD, and reweighing makes group and outcome independent whenever every cell is populated. The reason code property found that a contribution below the reporting precision could be listed as a reason with a value of zero; eligibility is now decided on the reported value. Every file under `configs/` has a JSON Schema in `validation/schemas/` and is checked against it when it is loaded, before any value is used; each violation names the dotted path of its key (`cost.lgd: 1.5 above 1`, or `cost.lgdd: unknown key; did you mean 'lgd'?`), and a test checks the committed files against their schemas. `tests/test_cli_smoke.py` runs every `credit-risk` command once on a small synthetic sample and a bundle trained in the test, and fails when a command is added without a case, so no entry point can break unnoticed. GitHub Actions runs lint and tests on Python 3.10 and 3.12, measures line coverage of the package and fails below 90%, and mypy with `check_untyped_defs` over the whole package on Python 3.12. Bringing the package to a clean type check fixed, among smaller annotation issues, a retry wrapper whose signature did not match the client protocol it wraps. Tests that need optional extras are skipped when the extra is not installed.
+
+`pyproject.toml` declares version ranges; `constraints/python3.10.txt` and `constraints/python3.12.txt` pin the versions the suite is tested with, including transitive dependencies. CI, the release workflow and the weekly monitoring job install against these pins, so a failed build points to a change in this repository. `.github/workflows/dependencies.yml` installs the newest releases allowed by the ranges once a week without the pins, lists the versions that differ and runs the tests, which separates upstream breakage from local changes. `scripts/constraints.py check` fails when a tested dependency has no pin or a pin outside its declared range, and `make constraints` resolves the pins again. PyTorch, MLflow and the LLM provider packages are not pinned because CI does not run them. Resolving the pins exposed one incompatibility: the last SHAP release for Python 3.10 cannot read models of XGBoost 3.1 and later, so the `gbm` extra caps XGBoost there.
 
 ## Releases
 

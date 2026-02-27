@@ -18,12 +18,16 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+          cache-dependency-path: constraints/*.txt
       - name: Install
-        run: pip install -e ".[dev,report,serve,onnx]"
+        run: >
+          pip install -c constraints/python${{ matrix.python-version }}.txt
+          -e ".[dev,report,serve,onnx]"
       - name: Lint
         run: |
           ruff check .
           ruff format --check .
+          python scripts/constraints.py check
       # One type check is enough; it runs on the newest interpreter.
       - name: Type check
         if: matrix.python-version == '3.12'

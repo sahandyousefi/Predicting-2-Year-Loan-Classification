@@ -16,7 +16,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install
-        run: pip install -e .
+        run: pip install -c constraints/python3.12.txt -e .
       # The job runs on synthetic samples so that it works without the
       # benchmark data. In production the current sample comes from the
       # scoring database and the registry persists between runs.

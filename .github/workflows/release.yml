@@ -19,7 +19,7 @@ jobs:
       - name: Check tag, version and changelog
         run: python scripts/release.py check "$GITHUB_REF_NAME"
       - name: Install
-        run: pip install -e ".[dev]" build twine
+        run: pip install -c constraints/python3.12.txt -e ".[dev]" build twine
       - name: Test
         run: pytest -q
       - name: Build

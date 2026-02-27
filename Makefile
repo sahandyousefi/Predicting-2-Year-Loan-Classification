@@ -1,6 +1,7 @@
-.PHONY: install install-all lint typecheck format test coverage prompt-check train serve app notebooks docker-build docker-run compose-up compose-down dist clean
+.PHONY: install install-all lint typecheck format test coverage constraints prompt-check train serve app notebooks docker-build docker-run compose-up compose-down dist clean
 
 CONFIG ?= configs/default.yaml
+TESTED_EXTRAS = dev report serve onnx gbm tune explain app
 
 install:
 	pip install -e ".[dev]"
@@ -24,6 +25,17 @@ test:
 
 coverage:
 	pytest -q --cov --cov-report=term-missing
+
+# Needs uv. Run the tests with the new pins before committing them.
+constraints:
+	for v in 3.10 3.12; do \
+		{ sed -n '/^#/p' constraints/python$$v.txt; \
+		uv pip compile pyproject.toml $(addprefix --extra ,$(TESTED_EXTRAS)) \
+			--upgrade --python-version $$v --python-platform linux \
+			--no-annotate --no-header --quiet; } > constraints/python$$v.tmp \
+		&& mv constraints/python$$v.tmp constraints/python$$v.txt || exit 1; \
+	done
+	python scripts/constraints.py check
 
 prompt-check:
 	credit-risk prompt-regression

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 
 import pytest
 
@@ -134,8 +135,10 @@ def test_health_is_never_throttled(bundle):
     assert all(client.get("/health").status_code == 200 for _ in range(10))
 
 
-def test_rejections_are_logged(bundle, caplog):
+def test_rejections_are_logged(bundle, caplog, monkeypatch):
     client = _client(bundle, clock=Clock(), rate_per_second=1, burst=1)
+    # The service logger does not propagate, and caplog listens on the root.
+    monkeypatch.setattr(logging.getLogger("credit_risk.requests"), "propagate", True)
     client.post("/score", json=APPLICANT)
     with caplog.at_level("WARNING", logger="credit_risk.requests"):
         client.post("/score", json=APPLICANT)

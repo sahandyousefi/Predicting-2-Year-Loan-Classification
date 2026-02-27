@@ -1,6 +1,6 @@
 # Commands
 
-Examples of the `credit-risk` commands by topic. Every study command runs on synthetic data when no file is given; `credit-risk synthesize data/synthetic.csv` writes a sample for the commands that need one. The studies behind the tables of [results.md](results.md) name their own command, and `credit-risk <command> --help` lists the options.
+Examples of the `credit-risk` commands by topic. Every study command runs on synthetic data when no file is given; `credit-risk synthesize data/synthetic.csv` writes a sample for the commands that need one. The studies behind the tables of [results.md](results.md) name their own command, and [cli_reference.md](cli_reference.md) lists every argument.
 
 ## Data and training
 

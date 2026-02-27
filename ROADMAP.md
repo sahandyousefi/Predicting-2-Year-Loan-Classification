@@ -132,7 +132,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 31: Documentation II
 
-- [ ] 31.2 Command reference generated from the argument parser, and tests that every relative link, anchor and `credit-risk` command in the documentation resolves
 
 ## Phase 32: Validation and modeling VI
 
@@ -295,3 +294,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-26: 30.2 JSON schemas for the files under configs/, checked in tests and on load with messages that name the offending key
 - [x] 2026-02-27: 30.3 Constraints file of the tested dependency versions and a weekly CI job against the newest releases
 - [x] 2026-02-27: 31.1 README reduced to the problem, design, main findings and usage, with the detailed study results moved to docs/results.md grouped by topic
+- [x] 2026-02-27: 31.2 Command reference generated from the argument parser, and tests that every relative link, anchor and `credit-risk` command in the documentation resolves

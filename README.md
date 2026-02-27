@@ -162,6 +162,7 @@ The client works with any OpenAI-compatible endpoint and with a deterministic mo
 | [methodology.md](docs/methodology.md) | Notation, derivations, assumptions and references |
 | [components.md](docs/components.md) | Each part of the package with its module and command |
 | [commands.md](docs/commands.md) | Command examples by topic |
+| [cli_reference.md](docs/cli_reference.md) | Every command with its arguments and defaults, generated from the parser |
 | [llm_design.md](docs/llm_design.md) | Architecture, checks, evaluation and failure modes of the LLM layer |
 | [model_card.md](docs/model_card.md) | Intended use, metrics and limitations of the model |
 | [serving.md](docs/serving.md) | API contract, model bundles, registry, shadow scoring, logs and limits |
@@ -171,7 +172,7 @@ The client works with any OpenAI-compatible endpoint and with a deterministic mo
 
 ## Testing and CI
 
-Tests run offline on synthetic data. They compare metrics with reference implementations, check invariants with property-based tests, run every command and every step of the runbook, and exercise the LLM checks with faulty replies. GitHub Actions runs linting, type checks and tests on Python 3.10 and 3.12 with pinned dependencies and fails below 90% line coverage; weekly jobs test the newest dependency releases and run the monitoring job on synthetic samples.
+Tests run offline on synthetic data. They compare metrics with reference implementations, check invariants with property-based tests, run every command and every step of the runbook, check that the documentation refers only to commands, files and links that exist, and exercise the LLM checks with faulty replies. GitHub Actions runs linting, type checks and tests on Python 3.10 and 3.12 with pinned dependencies and fails below 90% line coverage; weekly jobs test the newest dependency releases and run the monitoring job on synthetic samples.
 
 ```bash
 make lint typecheck test

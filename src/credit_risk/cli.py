@@ -5,6 +5,7 @@ import json
 import sys
 from collections.abc import Callable, Sequence
 
+from credit_risk.cli_help import add_missing_help
 from credit_risk.config import load_config
 
 
@@ -3339,6 +3340,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--base-rate", type=float, default=0.5)
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(func=_synthesize)
+
+    for name, command in sub.choices.items():
+        add_missing_help(name, command)
     return parser
 
 

@@ -1,4 +1,4 @@
-.PHONY: install install-all lint typecheck format test coverage constraints prompt-check train serve app notebooks docker-build docker-run compose-up compose-down dist clean
+.PHONY: install install-all lint typecheck format test coverage docs constraints prompt-check train serve app notebooks docker-build docker-run compose-up compose-down dist clean
 
 CONFIG ?= configs/default.yaml
 TESTED_EXTRAS = dev report serve onnx gbm tune explain app
@@ -25,6 +25,10 @@ test:
 
 coverage:
 	pytest -q --cov --cov-report=term-missing
+
+docs:
+	python scripts/docs.py write
+	python scripts/docs.py check
 
 # Needs uv. Run the tests with the new pins before committing them.
 constraints:

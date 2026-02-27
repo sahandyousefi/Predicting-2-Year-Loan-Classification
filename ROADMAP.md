@@ -128,6 +128,29 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 30: Engineering IV
 
+## Phase 31: Documentation II
+
+- [ ] 31.1 README reduced to the problem, design, main findings and usage, with the detailed study results moved to docs/results.md grouped by topic
+- [ ] 31.2 Command reference generated from the argument parser, and tests that every relative link, anchor and `credit-risk` command in the documentation resolves
+
+## Phase 32: Validation and modeling VI
+
+- [ ] 32.1 H-measure with the cost distribution derived from the LGD and margin assumptions, compared with AUC and expected maximum profit on models whose ROC curves cross
+- [ ] 32.2 Upper confidence bounds for the PDs of low-default grades (Pluto and Tasche), with independent and correlated defaults, and their effect on IRB capital
+- [ ] 32.3 Off-policy evaluation of a new cut-off from logged decisions with a small random approval share: inverse propensity, self-normalized and doubly robust estimates against the known profit of synthetic applicants
+- [ ] 32.4 Subgroup calibration audit over intersections of inputs, with multicalibration post-processing and its effect on discrimination and approvals
+
+## Phase 33: LLM applications IX
+
+- [ ] 33.1 Prediction-powered inference for notice and answer quality: LLM judge scores on many outputs corrected by a small reviewed sample, with coverage and interval width against the reviewed sample alone
+- [ ] 33.2 Paired tests for prompt version changes: exact McNemar test, sequential stopping and the number of cases needed to detect a given change in accuracy
+- [ ] 33.3 Indirect prompt injection through retrieved policy sections and complaint text, with detection and containment rates for the assistant and the question answering path
+- [ ] 33.4 Conformal risk control for claim filtering in policy answers: a bound on the expected share of unsupported claims that reach the reader
+
+## Phase 34: Engineering V
+
+- [ ] 34.1 Mutation testing of the metric, capital and reason code modules, with surviving mutants reviewed and covered by new tests
+- [ ] 34.2 Latency budget of the scoring path checked in CI against a stored baseline with a tolerance for runner noise
 
 ## Completed
 

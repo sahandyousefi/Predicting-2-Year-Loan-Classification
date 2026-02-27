@@ -72,6 +72,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `load_bundle` refuses a bundle without a manifest unless called with `verify=False`. Bundles saved by earlier versions must be saved again or loaded explicitly as trusted.
 - Batch scoring of 10,000 rows is about 20 times faster: reason codes are selected for all rows with one stable sort instead of a per-row loop. Equal contributions are now ordered by reason code.
 - CI measures line coverage with pytest-cov, fails below 90% and keeps the XML report as an artifact (`make coverage` locally).
+- The README is a short front page with the main findings. The studies moved to `docs/results.md`, grouped by topic, the description of each part to `docs/components.md`, and the serving, testing and release sections to `docs/serving.md` and `docs/development.md`; `docs/commands.md` holds the command examples.
 
 ### Fixed
 

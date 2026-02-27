@@ -34,6 +34,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Staging and expected credit loss (synthetic data)](#staging-and-expected-credit-loss-synthetic-data)
   - [LGD and downturn LGD (synthetic data)](#lgd-and-downturn-lgd-synthetic-data)
   - [Long-run default rate and margin of conservatism (synthetic data)](#long-run-default-rate-and-margin-of-conservatism-synthetic-data)
+  - [PD bounds for low-default grades (illustrative portfolio)](#pd-bounds-for-low-default-grades-illustrative-portfolio)
 - [Validation and monitoring](#validation-and-monitoring)
   - [Power of the validation tests (closed form)](#power-of-the-validation-tests-closed-form)
   - [Rating stability across refits (synthetic data)](#rating-stability-across-refits-synthetic-data)
@@ -429,6 +430,30 @@ Twenty years of default rates from a portfolio that starts with 5,000 accounts a
 | Capital change, calibration to average plus MoC | +9.6% |
 
 Over 400 simulated years, a 90% upper bound from every 5-year window covers the true long-run rate in 84.8% of windows with the autocorrelation adjustment and 79.0% without it; from 10- and 20-year windows the adjusted bound covers in every window and the unadjusted bound in about 95%. A window shorter than one cycle can lie entirely in a benign phase, which no estimation-error margin corrects; that is a data deficiency for MoC category A. Reproduce with `credit-risk moc`.
+
+### PD bounds for low-default grades (illustrative portfolio)
+
+One year of defaults in five grades of 9,000 accounts in total, with 19 defaults and none in the best grade. Each bound is the 90% upper confidence limit of Pluto and Tasche (2006), which pools a grade with all worse grades. The correlated version averages over a common factor with asset correlation 0.12, and the scaled version rescales it to the upper bound of the portfolio PD (1.31%) under the same correlation. The last columns are the IRB capital per unit of exposure for other retail with LGD 45%.
+
+| Grade | Accounts | Defaults | Default rate | Bound, independent | Bound, correlated | Scaled | $K$, default rate | $K$, independent | $K$, scaled |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G1 | 1,500 | 0 | 0.00% | 0.29% | 1.31% | 0.80% | 0.36% | 1.85% | 3.30% |
+| G2 | 2,500 | 1 | 0.04% | 0.35% | 1.51% | 0.92% | 0.45% | 2.08% | 3.53% |
+| G3 | 3,000 | 4 | 0.13% | 0.50% | 1.98% | 1.20% | 1.10% | 2.57% | 3.95% |
+| G4 | 1,500 | 8 | 0.53% | 1.01% | 3.33% | 2.03% | 2.68% | 3.67% | 4.66% |
+| G5 | 500 | 6 | 1.20% | 2.10% | 5.42% | 3.29% | 3.94% | 4.69% | 5.09% |
+| All | 9,000 | 19 | 0.21% | 0.59% | 2.15% | 1.31% | 1.22% | 2.62% | 3.90% |
+
+Coverage over 2,000 simulated years with true grade PDs of 0.05%, 0.1%, 0.2%, 0.5% and 1.5%, as the share of years in which the bound lies at or above the true PD:
+
+| True correlation | Assumed | G1 | G3 | G5 | All grades at once |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 1.000 | 1.000 | 0.944 | 0.944 |
+| 0 | 0.12 | 1.000 | 1.000 | 1.000 | 1.000 |
+| 0.12 | 0 | 0.943 | 0.752 | 0.635 | 0.617 |
+| 0.12 | 0.12 | 1.000 | 0.980 | 0.929 | 0.929 |
+
+Grade G1 had no default, but its bound is that of the whole portfolio, 19 defaults among 9,000 accounts, because nothing in the data shows that G1 is better than the other grades by a given amount: 0.29% if defaults are independent and 1.31% if one good year may explain the low count. The assumption about correlation is the important one: bounds that ignore it hold in all grades in only 62% of years when defaults share a factor, although their nominal confidence is 90%. Accounting for it multiplies the bounds by 2.6 to 4.5, because a single year is one draw of the factor however many accounts it contains, and average capital rises from 1.22% at the observed rates to 3.90% with the scaled bounds. Coverage in the better grades is above nominal by design, since their bound assumes that all worse grades are as good as they are. Several years of data narrow the bounds more than additional accounts do; this version uses one year. Reproduce with `credit-risk low-default`.
 
 ## Validation and monitoring
 

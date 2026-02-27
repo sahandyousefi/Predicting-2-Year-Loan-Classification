@@ -66,6 +66,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Pinned versions of the tested dependencies for Python 3.10 and 3.12 under `constraints/`, used by CI, releases and the monitoring job, with `scripts/constraints.py` to check them against `pyproject.toml`, `make constraints` to resolve them again, and a weekly workflow that tests the newest releases.
 - Command reference `docs/cli_reference.md` generated from the argument parser (`make docs`), a description for every command line argument, and a check that links, commands, options, `make` targets and files named in the documentation exist.
 - H-measure (`credit-risk h-measure`) with a cost distribution derived from uncertain LGD and margin, computed exactly on the ROC hull, next to AUC and expected maximum profit for fitted models and for binormal scores with equal AUC and crossing ROC curves.
+- Upper confidence bounds for the PDs of low-default grades (`credit-risk low-default`) by the most prudent estimation principle, with independent or correlated defaults, rescaling to the portfolio PD, their effect on IRB capital and a simulation of their coverage.
 
 ### Changed
 

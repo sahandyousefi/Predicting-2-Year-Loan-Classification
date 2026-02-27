@@ -516,6 +516,23 @@ Notice generation under a cached, budgeted client.
 | `--price-prompt` | `0.00015` | per 1k tokens |
 | `--price-completion` | `0.0006` | per 1k tokens |
 
+## low-default
+
+PD bounds for grades with few defaults.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--accounts` | `1500 2500 3000 1500 500` | accounts per grade, best grade first |
+| `--defaults` | `0 1 4 8 6` | defaults per grade |
+| `--confidence` | `0.9` | one-sided confidence of the upper bound |
+| `--rho` | `0.12` | asset correlation |
+| `--lgd` | `0.45` | loss given default |
+| `--asset-class` | `other_retail` | IRB asset class of the capital formula; one of `corporate`, `mortgage`, `revolving`, `other_retail` |
+| `--true-pds` | `0.0005 0.001 0.002 0.005 0.015` | grade PDs of the coverage simulation |
+| `--n-sim` | `2000` | simulated years; 0 skips the study |
+| `--seed` | `0` | random seed |
+| `--output-dir` |  | directory for the output files |
+
 ## missing-data
 
 Missingness mechanisms and imputation.

@@ -24,6 +24,10 @@ CASES: dict[str, str] = {
     "compare": "--data {data} --output-dir {tmp}/compare --models logistic scorecard",
     "emp": "--data {data} --output-dir {tmp}/emp --models logistic --n-boot 20",
     "h-measure": "--n 1500 --models logistic --n-boot 10 --output-dir {tmp}/h_measure",
+    "low-default": (
+        "--accounts 300 200 --defaults 0 2 --true-pds 0.002 0.01 --n-sim 50 "
+        "--output-dir {tmp}/low_default"
+    ),
     "label-noise": "--n 1500 --rates 0 0.1 --repeats 1 --output-dir {tmp}/label_noise",
     "multiplicity": (
         "--n 1500 --epsilons 0 0.01 --resamples 2 --output-dir {tmp}/multiplicity"

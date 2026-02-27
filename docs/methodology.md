@@ -488,6 +488,20 @@ The calibration sample is split into five stratified folds. Each map is fitted o
 
 A miscalibrated PD changes decisions only through the cut-off. With margin $m$ and $\mathrm{LGD}$ the rule approves when $q < m/(m + \mathrm{LGD})$, so each map is refitted on the whole calibration sample and the approval rate, bad rate among approved applicants and realized profit per applicant are reported on an independent test sample. Since the three maps are monotone, they rank applicants almost identically, and differences in profit come from where each places the cut-off on the score scale. For a well-specified logistic model, balanced class weights shift every log-odds by about $\operatorname{logit} 0.5 - \operatorname{logit}\pi$ (Section 5); both Platt and beta calibration contain that shift, so on such scores they agree, and beta calibration only pays off when the distortion is asymmetric.
 
+### 15.6 Grades with few defaults
+
+In the best grades a year may bring no default at all, and the observed rate is then no estimate of the PD. Let grades $g = 1, \dots, G$ run from best to worst with $n_g$ accounts and $d_g$ defaults, and assume only that $p_1 \le \dots \le p_G$. The most prudent estimation principle of Pluto and Tasche (2006) takes the largest $p_g$ this ordering allows, which is reached when $p_g = p_{g+1} = \dots = p_G$. Grade $g$ is therefore pooled with all worse grades, $N_g = \sum_{k \ge g} n_k$ and $D_g = \sum_{k \ge g} d_k$, and its bound at confidence $\gamma$ solves
+
+$$
+\int_{-\infty}^{\infty} \sum_{i=0}^{D_g} \binom{N_g}{i}\, p(z)^i \{1 - p(z)\}^{N_g - i}\, \varphi(z)\, dz = 1 - \gamma, \qquad p(z) = \Phi\!\left(\frac{\Phi^{-1}(\hat p_g) - \sqrt{\rho}\,z}{\sqrt{1 - \rho}}\right),
+$$
+
+where $p(z)$ is the conditional PD of Section 13.2. With $\rho = 0$ this is the upper Clopper-Pearson limit, which for $D_g = 0$ reduces to $1 - (1 - \gamma)^{1/N_g}$. The integral is evaluated on an even grid of 801 points over $[-8, 8]$ and the equation is solved on the probit scale. Where a better grade has an unusual number of defaults the pooled bounds can fall from one grade to the next, and a running maximum restores the order.
+
+The grade bounds hold one at a time under the worst case for each grade, so together they overstate the portfolio. They can be multiplied by a common factor that makes their account-weighted mean equal to the upper bound of the portfolio PD, or to the portfolio default rate, which keeps the ratios between grades.
+
+**Assumptions and limits.** The confidence level is a choice of policy and not an estimate; the capital effect should be shown for more than one level. The asset correlation is assumed, since a low-default sample cannot identify it, and the coverage simulation shows that setting it to zero is the costly error. The method uses one period. With several years the factor is drawn again, with autocorrelation, in each of them, and the bounds tighten; that extension is not implemented. The bounds quantify estimation error and take the place of $\mathrm{MoC}_C$ of Section 15.4 for such grades; adding both would count the same uncertainty twice.
+
 ## 16. Model selection and data quality
 
 ### 16.1 Expected maximum profit
@@ -679,6 +693,7 @@ where the denominator is the loss of a rule that rejects everyone or no one. $H$
 - Paul, P., Pennell, M. L., and Lemeshow, S. (2013). Standardizing the power of the Hosmer-Lemeshow goodness of fit test in large data sets. *Statistics in Medicine*, 32(1), 67-80.
 - Perlich, C., Provost, F., and Simonoff, J. S. (2003). Tree induction vs. logistic regression: A learning-curve analysis. *Journal of Machine Learning Research*, 4, 211-255.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
+- Pluto, K., and Tasche, D. (2006). Estimating probabilities of default for low default portfolios. In B. Engelmann and R. Rauhmeier (Eds.), *The Basel II Risk Parameters*. Springer.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
 - Rubin, D. B. (1976). Inference and missing data. *Biometrika*, 63(3), 581-592.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.

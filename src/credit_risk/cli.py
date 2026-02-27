@@ -1281,6 +1281,60 @@ def _moc(args: argparse.Namespace) -> int:
     return 0
 
 
+def _low_default(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.portfolio.low_default import (
+        coverage_study,
+        low_default_table,
+        upper_pd,
+    )
+
+    table = low_default_table(
+        args.accounts,
+        args.defaults,
+        args.confidence,
+        args.rho,
+        lgd=args.lgd,
+        asset_class=args.asset_class,
+    )
+    total = sum(args.accounts), sum(args.defaults)
+    parts = [
+        to_markdown(table.round(5)),
+        f"Portfolio default rate {total[1] / total[0]:.4%}, upper bound "
+        f"{upper_pd(*total, args.confidence):.4%} with independent defaults and "
+        f"{upper_pd(*total, args.confidence, args.rho):.4%} with correlation "
+        f"{args.rho:g}",
+    ]
+    coverage = None
+    if args.n_sim:
+        rhos = sorted({0.0, args.rho})
+        coverage = coverage_study(
+            args.accounts,
+            args.true_pds,
+            args.confidence,
+            rhos=rhos,
+            assumed=rhos,
+            n_sim=args.n_sim,
+            seed=args.seed,
+        )
+        parts.append(
+            f"Coverage of the {args.confidence:.0%} bounds over {args.n_sim} "
+            f"simulated years\n\n{to_markdown(coverage.round(3))}"
+        )
+    text = "\n\n".join(parts)
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        table.to_csv(out / "low_default.csv", index=False)
+        if coverage is not None:
+            coverage.to_csv(out / "low_default_coverage.csv", index=False)
+        (out / "low_default.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _calibration_select(args: argparse.Namespace) -> int:
     from sklearn.model_selection import train_test_split
 
@@ -2860,6 +2914,44 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_moc)
+
+    p = sub.add_parser("low-default", help="PD bounds for grades with few defaults")
+    p.add_argument(
+        "--accounts",
+        type=int,
+        nargs="+",
+        default=[1500, 2500, 3000, 1500, 500],
+        help="accounts per grade, best grade first",
+    )
+    p.add_argument(
+        "--defaults",
+        type=int,
+        nargs="+",
+        default=[0, 1, 4, 8, 6],
+        help="defaults per grade",
+    )
+    p.add_argument("--confidence", type=float, default=0.9)
+    p.add_argument("--rho", type=float, default=0.12, help="asset correlation")
+    p.add_argument("--lgd", type=float, default=0.45)
+    p.add_argument(
+        "--asset-class",
+        choices=["corporate", "mortgage", "revolving", "other_retail"],
+        default="other_retail",
+        help="IRB asset class of the capital formula",
+    )
+    p.add_argument(
+        "--true-pds",
+        type=float,
+        nargs="+",
+        default=[0.0005, 0.001, 0.002, 0.005, 0.015],
+        help="grade PDs of the coverage simulation",
+    )
+    p.add_argument(
+        "--n-sim", type=int, default=2000, help="simulated years; 0 skips the study"
+    )
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_low_default)
 
     p = sub.add_parser(
         "calibration-select",

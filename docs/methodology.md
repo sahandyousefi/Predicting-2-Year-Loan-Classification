@@ -589,6 +589,28 @@ The alternative is to put the costs into training. Weighting each training row b
 
 The two routes differ in what they leave behind. The post-hoc route keeps calibrated PDs, so pricing, capital, expected credit loss and monitoring use the same scores as the decision, and a change in LGD or margin changes the cut-off without refitting. The weighted route produces scores that are not probabilities, by design, and its decisions are tied to the costs at training time. With misspecification or limited data the weighted fit can in principle allocate capacity to the region near the decision boundary and improve on it, which is the case the comparison tests. Profit differences are evaluated by a paired bootstrap over test applicants because profit per applicant is heavy-tailed when exposures vary, and a difference of a few percent needs a large test sample to be detected.
 
+### 16.9 H-measure
+
+Let rejecting a good borrower cost $m$ and approving a defaulter cost $\mathrm{LGD}$. Only the share $c = m/(m + \mathrm{LGD})$ matters for the choice of cut-off, and it equals the break-even PD. With the notation of Section 16.1 the normalized loss per applicant is
+
+$$
+Q(t; c) = c\,\pi_0 R_0(t) + (1 - c)\,\pi_1 \{1 - R_1(t)\}.
+$$
+
+Hand (2009) shows that AUC is a linear function of the expected minimum loss when $c$ is averaged over a distribution that depends on the score distribution of the model itself, so comparing two models by AUC applies different costs to each. The H-measure fixes one density $w$ for all models,
+
+$$
+H = 1 - \frac{\int_0^1 \min_t Q(t; c)\, w(c)\, dc}{\int_0^1 \min\{c\,\pi_0, (1 - c)\,\pi_1\}\, w(c)\, dc},
+$$
+
+where the denominator is the loss of a rule that rejects everyone or no one. $H$ is 0 for a score without information and 1 for perfect separation.
+
+**Computation.** For fixed $c$ the loss is linear in $(R_0, R_1)$, so the minimum lies on a vertex $j$ of the ROC hull. Moving from vertex $j$ to $j + 1$ pays when $c < \tau_j = \pi_1 \Delta R_{1,j} / (\pi_1 \Delta R_{1,j} + \pi_0 \Delta R_{0,j})$, the observed default rate among the applicants on that edge. The bounds $\tau_j$ decrease along the hull, and vertex $j$ is optimal on $(\tau_j, \tau_{j-1})$. With $w$ the $\mathrm{Beta}(a, b)$ density, the integrals of $w$ and $c\,w$ over an interval are differences of $I_c(a, b)$ and of $\frac{a}{a+b} I_c(a + 1, b)$, with $I_c$ the regularized incomplete beta function, so $H$ is exact for the empirical ROC curve.
+
+**Choice of the cost distribution.** LGD and margin are given independent Beta distributions with the means of the configuration and stated standard deviations. The mean and variance of $c$ are computed on a grid of quantiles and matched by a Beta distribution. The standard deviations are assumptions, and the result should be reported with them. Without cost information, Hand and Anagnostopoulos (2014) propose $\mathrm{Beta}(1 + \pi_1, 1 + \pi_0)$, whose mode is the default rate; it is reported alongside.
+
+**Relation to EMP.** Both criteria average the best achievable outcome over uncertain costs. EMP works in units of the loan, so settings with large losses count for more, while $H$ divides each setting by $m + \mathrm{LGD}$ and weights all values of $c$ by $w$ alone. EMP therefore answers how much profit a model adds, and $H$ how much of the avoidable loss it removes over the plausible range of cut-offs. They can rank models with crossing ROC curves differently, as the binormal example in [results.md](results.md#h-measure-under-the-lending-costs-synthetic-data) shows. Both depend on the prior, which should be that of the portfolio.
+
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -627,6 +649,8 @@ The two routes differ in what they leave behind. The post-hoc route keeps calibr
 - Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232.
 - Gorishniy, Y., Rubachev, I., and Babenko, A. (2022). On embeddings for numerical features in tabular deep learning. *Advances in Neural Information Processing Systems*, 35.
 - Grinsztajn, L., Oyallon, E., and Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *Advances in Neural Information Processing Systems*, 35.
+- Hand, D. J. (2009). Measuring classifier performance: A coherent alternative to the area under the ROC curve. *Machine Learning*, 77(1), 103-123.
+- Hand, D. J., and Anagnostopoulos, C. (2014). A better Beta for the H measure of classification performance. *Pattern Recognition Letters*, 40, 41-46.
 - Hand, D. J., and Henley, W. E. (1993). Can reject inference ever work? *IMA Journal of Mathematics Applied in Business and Industry*, 5(1), 45-55.
 - Hardt, M., Price, E., and Srebro, N. (2016). Equality of opportunity in supervised learning. *Advances in Neural Information Processing Systems*, 29.
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.

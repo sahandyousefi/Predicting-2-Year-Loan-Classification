@@ -381,6 +381,24 @@ Spline GAM shape functions and comparison.
 
 Print a new random signing key.
 
+## h-measure
+
+H-measure under the lending costs.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--config` |  | YAML configuration; package defaults if absent |
+| `--data` |  | labeled data; synthetic if absent |
+| `--n` | `12000` | number of synthetic rows |
+| `--base-rate` | `0.15` | default rate of the synthetic data |
+| `--models` | `logistic gam scorecard hist_gbm` | models from the registry |
+| `--prior` |  | portfolio default rate |
+| `--lgd-std` | `0.2` | uncertainty of the LGD |
+| `--margin-std` | `0.03` | uncertainty of the margin |
+| `--n-boot` | `500` | bootstrap replicates |
+| `--seed` | `0` | random seed |
+| `--output-dir` |  | directory for the output files |
+
 ## injection-mutations
 
 Injection screen on mutated attacks.

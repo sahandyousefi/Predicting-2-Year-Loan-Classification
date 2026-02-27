@@ -268,6 +268,67 @@ def _emp(args: argparse.Namespace) -> int:
     return 0
 
 
+def _h_measure(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from sklearn.model_selection import train_test_split
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.emp import EMPParams
+    from credit_risk.evaluation.h_measure import (
+        crossing_scores,
+        h_table,
+        lending_costs,
+    )
+    from credit_risk.features.engineering import build_xy
+    from credit_risk.models.registry import build_model
+
+    cfg = load_config(args.config)
+    if args.data:
+        df = load_dataset(args.data)
+    else:
+        df = make_synthetic(
+            SyntheticSpec(n=args.n, base_rate=args.base_rate, seed=args.seed)
+        )
+    X, y = build_xy(df)
+    X_tr, X_te, y_tr, y_te = train_test_split(
+        X,
+        y,
+        test_size=cfg.data.test_size,
+        stratify=y,
+        random_state=cfg.data.random_state,
+    )
+    costs = lending_costs(cfg.cost.lgd, cfg.cost.margin, args.lgd_std, args.margin_std)
+    params = EMPParams(roi=cfg.cost.margin)
+    fitted = {
+        name: build_model(name).fit(X_tr, y_tr).predict_proba(X_te)[:, 1]
+        for name in args.models
+    }
+    models = h_table(
+        fitted, y_te, costs, args.prior, params, args.n_boot, seed=args.seed
+    )
+    y_cross, scores = crossing_scores(base_rate=args.base_rate, seed=args.seed)
+    crossing = h_table(scores, y_cross, costs, args.prior, params, n_boot=20)
+    crossing = crossing.drop(columns=["h_diff_vs_best", "diff_ci_low", "diff_ci_high"])
+    low, high = costs.interval()
+    text = (
+        f"Break-even PD: Beta({costs.a:.2f}, {costs.b:.2f}), mean {costs.mean:.3f}, "
+        f"90% interval {low:.3f} to {high:.3f}\n\n"
+        f"{to_markdown(models.round(4))}\n\n"
+        f"Crossing ROC curves with equal AUC\n\n{to_markdown(crossing.round(4))}"
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        models.to_csv(out / "h_measure.csv", index=False)
+        crossing.to_csv(out / "h_measure_crossing.csv", index=False)
+        (out / "h_measure.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _missing_data(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -2472,6 +2533,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--roi", type=float, default=0.2644, help="return on a good loan")
     p.add_argument("--n-boot", type=int, default=500)
     p.set_defaults(func=_emp)
+
+    p = sub.add_parser("h-measure", help="H-measure under the lending costs")
+    p.add_argument("--config", default=None)
+    p.add_argument("--data", default=None, help="labeled data; synthetic if absent")
+    p.add_argument("--n", type=int, default=12000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument(
+        "--models", nargs="+", default=["logistic", "gam", "scorecard", "hist_gbm"]
+    )
+    p.add_argument("--prior", type=float, default=None, help="portfolio default rate")
+    p.add_argument("--lgd-std", type=float, default=0.2, help="uncertainty of the LGD")
+    p.add_argument(
+        "--margin-std", type=float, default=0.03, help="uncertainty of the margin"
+    )
+    p.add_argument("--n-boot", type=int, default=500)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_h_measure)
 
     p = sub.add_parser("label-noise", help="label noise sensitivity and detection")
     p.add_argument("--data", default=None, help="clean data; synthetic if absent")

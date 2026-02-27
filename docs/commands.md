@@ -23,6 +23,7 @@ credit-risk checklist --model artifacts/model.joblib --scoring applicants.csv
 
 ```bash
 credit-risk oot data.csv --cutoff 2020-07 --shift 1.0
+credit-risk h-measure --lgd-std 0.2 --margin-std 0.03 --prior 0.05
 credit-risk collinearity --vif-threshold 10 --corr-threshold 0.8
 credit-risk conformal holdout.csv --model artifacts/model.joblib --alpha 0.05 0.1
 credit-risk power --aucs 0.72 --drops 0.02 0.05 --pds 0.005 0.02 --multipliers 1.5 2

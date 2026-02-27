@@ -65,6 +65,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - JSON Schemas for `configs/default.yaml`, `monitoring.yaml`, `llm_budgets.yaml` and `model_inventory.yaml`, checked when each file is loaded, with problems reported by the dotted path of the key and the closest allowed name for an unknown key; the schema validator gains `exclusiveMinimum` and `exclusiveMaximum`.
 - Pinned versions of the tested dependencies for Python 3.10 and 3.12 under `constraints/`, used by CI, releases and the monitoring job, with `scripts/constraints.py` to check them against `pyproject.toml`, `make constraints` to resolve them again, and a weekly workflow that tests the newest releases.
 - Command reference `docs/cli_reference.md` generated from the argument parser (`make docs`), a description for every command line argument, and a check that links, commands, options, `make` targets and files named in the documentation exist.
+- H-measure (`credit-risk h-measure`) with a cost distribution derived from uncertain LGD and margin, computed exactly on the ROC hull, next to AUC and expected maximum profit for fitted models and for binormal scores with equal AUC and crossing ROC curves.
 
 ### Changed
 

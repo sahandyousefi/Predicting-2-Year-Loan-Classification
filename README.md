@@ -37,6 +37,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | Question | Finding |
 | --- | --- |
 | Does calibration matter for the cut-off? | With balanced class weights and no calibration, the break-even rule approves 4.3% of applicants; after Platt scaling it approves 72.5% and profit per applicant rises from 0.003 to 0.027 of the loan ([study](docs/results.md#calibration-map-and-cut-off-synthetic-data)) |
+| Is AUC enough to choose a model? | Three scores with the same AUC of 0.78 avoid between 28% and 34% of the expected loss at a 15% default rate and between 9% and 30% at 5%, because their ROC curves cross ([study](docs/results.md#h-measure-under-the-lending-costs-synthetic-data)) |
 | Should costs enter at training or at the cut-off? | No class or example weighting earns more than an applicant-level cut-off on calibrated PDs, and the weighted scores can no longer be read as PDs ([study](docs/results.md#cost-sensitive-training-synthetic-data)) |
 | Do equally good models agree on applicants? | Among models within 0.005 AUC of the best, one applicant in five gets a different decision from some model ([study](docs/results.md#predictive-multiplicity-synthetic-data)) |
 | How should models be selected under drift? | Expanding-window folds pick the best candidate on future vintages in every draw; random folds give up 0.010 AUC ([study](docs/results.md#time-ordered-cross-validation-synthetic-data)) |
@@ -52,7 +53,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | --- | --- |
 | Data and features | Schema validation, synthetic generators with the benchmark schema, ratio and delinquency severity features, Weight of Evidence binning, text embeddings |
 | Models | L1 logistic regression, points-based scorecard, spline GAM, histogram boosting, XGBoost and LightGBM with optional monotonic constraints, PyTorch MLP, stacking, discrete-time hazard model, two-stage LGD |
-| Evaluation | AUC with DeLong tests, KS, Gini, Brier score, ECE, bootstrap intervals, nested cross-validation, out-of-time validation, expected maximum profit, learning curves |
+| Evaluation | AUC with DeLong tests, KS, Gini, Brier score, ECE, bootstrap intervals, nested cross-validation, out-of-time validation, expected maximum profit and H-measure under the lending costs, learning curves |
 | Decisions | Platt, isotonic and beta calibration, prior-shift correction, profit-based cut-offs and their sensitivity, conformal sets with a referral zone |
 | Explainability and fairness | SHAP, Regulation B reason codes, counterfactual recourse, PDP and ICE, H-statistics, disparate impact and equal opportunity by age band with the cost of each remedy |
 | Portfolio risk | Master scale with grade tests, IRB capital, Monte Carlo loss distribution, stress scenarios, PIT and TTC PDs, IFRS 9 style staging and ECL, margin of conservatism |

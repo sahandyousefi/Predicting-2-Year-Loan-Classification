@@ -21,6 +21,7 @@ Every table of the project with its design, its reading and the command that rep
 - [Calibration, cut-offs and profit](#calibration-cut-offs-and-profit)
   - [Calibration map and cut-off (synthetic data)](#calibration-map-and-cut-off-synthetic-data)
   - [Expected maximum profit (synthetic data)](#expected-maximum-profit-synthetic-data)
+  - [H-measure under the lending costs (synthetic data)](#h-measure-under-the-lending-costs-synthetic-data)
   - [Cost-sensitive training (synthetic data)](#cost-sensitive-training-synthetic-data)
   - [Predictive multiplicity (synthetic data)](#predictive-multiplicity-synthetic-data)
 - [Explainability and fairness](#explainability-and-fairness)
@@ -250,6 +251,27 @@ The test default rate is 14.7%. Cross-validation selects Platt scaling (out-of-f
 | Scorecard | 0.745 | 0.0080 | [0.0063, 0.0104] | -0.0018 | [-0.0029, -0.0006] | 94.3% | 3 | 4 |
 
 The two rankings disagree on boosting and the scorecard. AUC averages over all cut-offs, while EMP depends only on the part of the ROC curve near the optimal rejection rates, about 5% here, so a model that separates the riskiest applicants well can rank higher on EMP than on AUC, as boosting does against the scorecard. Only the scorecard is significantly worse than the logistic model on profit. With the portfolio default rate set to 5% (`--prior 0.05`), EMP falls to 0.0017 for the logistic model and 0.0004 for the scorecard, and the optimal approval rate rises above 99%: at that prior the expected loss avoided by rejecting rarely outweighs the return forgone. Reproduce with `credit-risk emp`.
+
+### H-measure under the lending costs (synthetic data)
+
+The break-even PD $c = m/(m + \mathrm{LGD})$ is treated as uncertain: LGD has mean 0.45 and standard deviation 0.20, the margin mean 0.08 and standard deviation 0.03, which gives $c \sim \mathrm{Beta}(2.10, 9.72)$ with mean 0.178 and a 90% interval from 0.038 to 0.381. $H$ is the share of the expected loss of an uninformative rule that the model avoids under this distribution, and $H_{\pi}$ uses the default $\mathrm{Beta}(1 + \pi_1, 1 + \pi_0)$ instead. EMP uses the margin as the return and the loss distribution of Verbraken et al. (2014). The first table has 100,000 binormal scores with a 15% default rate and the same AUC by construction; the spread is the standard deviation of the defaulters' scores relative to that of the good borrowers.
+
+| Score | AUC | $H_{\pi}$ | $H$ | EMP | $H$, 5% prior | EMP, 5% prior |
+| --- | --- | --- | --- | --- | --- | --- |
+| Spread 0.6 | 0.782 | 0.157 | 0.293 | 0.0252 | 0.093 | 0.0024 |
+| Spread 1 | 0.782 | 0.189 | 0.282 | 0.0230 | 0.156 | 0.0032 |
+| Spread 1.6 | 0.782 | 0.302 | 0.338 | 0.0223 | 0.301 | 0.0049 |
+
+The second table has four models fitted on 9,600 of 12,000 synthetic applicants and scored on the other 2,400, with paired bootstrap intervals (500 replicates) for the difference in $H$.
+
+| Model | AUC | $H_{\pi}$ | $H$ | Difference from best | 95% interval | EMP |
+| --- | --- | --- | --- | --- | --- | --- |
+| Logistic | 0.754 | 0.229 | 0.274 | 0 | | 0.0206 |
+| GAM | 0.752 | 0.228 | 0.271 | -0.003 | [-0.009, 0.007] | 0.0204 |
+| Histogram boosting | 0.742 | 0.215 | 0.261 | -0.014 | [-0.032, 0.007] | 0.0200 |
+| Scorecard | 0.737 | 0.157 | 0.239 | -0.035 | [-0.056, -0.014] | 0.0202 |
+
+Equal AUC hides large differences in value. The wide-spread score isolates a group of very risky applicants and leads on both versions of $H$; at a 5% default rate, where only such applicants are worth rejecting, its $H$ is three times that of the narrow score. At 15% EMP reverses the order, because it weights each cost setting by the money at stake: losses near the full exposure put the break-even PD at 7%, where clearing the low-risk end matters most, and the narrow score does that best. $H$ gives the same weight to every value of $c$ whatever the size of the loss. The fitted models do not cross in this way, and all criteria but EMP, which swaps the last two, rank them alike; only the scorecard is clearly worse than the best. The choice between $H$ and EMP therefore matters when ROC curves cross, and the portfolio default rate matters more than either. Reproduce with `credit-risk h-measure` and `credit-risk h-measure --prior 0.05`.
 
 ### Cost-sensitive training (synthetic data)
 

@@ -135,7 +135,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 32: Validation and modeling VI
 
-- [ ] 32.1 H-measure with the cost distribution derived from the LGD and margin assumptions, compared with AUC and expected maximum profit on models whose ROC curves cross
 - [ ] 32.2 Upper confidence bounds for the PDs of low-default grades (Pluto and Tasche), with independent and correlated defaults, and their effect on IRB capital
 - [ ] 32.3 Off-policy evaluation of a new cut-off from logged decisions with a small random approval share: inverse propensity, self-normalized and doubly robust estimates against the known profit of synthetic applicants
 - [ ] 32.4 Subgroup calibration audit over intersections of inputs, with multicalibration post-processing and its effect on discrimination and approvals
@@ -295,3 +294,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-27: 30.3 Constraints file of the tested dependency versions and a weekly CI job against the newest releases
 - [x] 2026-02-27: 31.1 README reduced to the problem, design, main findings and usage, with the detailed study results moved to docs/results.md grouped by topic
 - [x] 2026-02-27: 31.2 Command reference generated from the argument parser, and tests that every relative link, anchor and `credit-risk` command in the documentation resolves
+- [x] 2026-02-27: 32.1 H-measure with the cost distribution derived from the LGD and margin assumptions, compared with AUC and expected maximum profit on models whose ROC curves cross

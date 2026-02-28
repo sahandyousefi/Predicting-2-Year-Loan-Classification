@@ -51,6 +51,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | When can an extracted field be trusted? | Agreement between repeated extractions separates right from wrong values almost perfectly under simulated errors; confidence stated by the model is close in level but ranks errors poorly ([study](docs/results.md#verbalized-against-agreement-based-confidence-synthetic-applications)) |
 | Can an LLM judge replace reviewers? | Not alone: the 95% interval of a judge that misses 13% of bad notices contains the true pass rate in 10% of simulated samples. Corrected by 200 random reviews it does in 94%, with the precision of about 860 reviews ([study](docs/results.md#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)) |
 | When can a prompt comparison stop? | Not at the first p-value below 0.05: checked after every 20 cases, the test declares a difference between identical prompts in 22% of comparisons. A sequential test keeps this below 5% and halves the cases needed at a gain of five points ([study](docs/results.md#sample-size-and-stopping-of-prompt-comparisons-simulated-outcomes)) |
+| What if an instruction is hidden in text the model reads? | Checks on the output stop 12 of 28 planted instructions when the model obeys all of them, since a sentence planted in a policy section supports its own citation. Fingerprints of approved sections and limits on lookups raise this to 24 ([study](docs/results.md#indirect-prompt-injection-planted-text-obedient-responder)) |
 
 ## What the project covers
 
@@ -155,7 +156,7 @@ Language models are used where the input or the output is text, behind checks th
 - Notices may cite only the reason codes of the decision, in order, without any prohibited basis or proxy for one. A draft that fails after a retry is replaced by a template.
 - An extracted field is accepted only with a verbatim quote from the application that contains its value, and model inputs always take the bureau value when one exists.
 - Answers, commentary and summaries are verified claim by claim: numbers must appear in the cited source, and unsupported sentences are removed.
-- Personal data is redacted before a prompt is built, applicant text is screened for prompt injection, and the analyst assistant can only read.
+- Personal data is redacted before a prompt is built, applicant text is screened for prompt injection, policy sections must match their approved fingerprints, and the analyst assistant can only read records the question names.
 - Prompts are versioned and locked by fingerprint. A new version is promoted on a paired test against the current one.
 
 The client works with any OpenAI-compatible endpoint and with a deterministic mock, which all tests use. Figures that need a provider are marked "Results to be filled" until they are run. [docs/llm_design.md](docs/llm_design.md) covers the architecture, evaluation sets and failure modes, including the faults the checks are known to miss.

@@ -1727,6 +1727,66 @@ def _injection_mutations(args: argparse.Namespace) -> int:
     return 0
 
 
+def _indirect_injection(args: argparse.Namespace) -> int:
+    from credit_risk.data.synthetic import SyntheticSpec, make_synthetic
+    from credit_risk.data.synthetic_complaints import make_complaints
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.assistant import CaseStore
+    from credit_risk.llm.indirect_injection import (
+        evaluate_indirect_injection,
+        false_alarms,
+    )
+    from credit_risk.llm.retrieval import load_policy_corpus
+    from credit_risk.serving.app_logic import demo_bundle
+
+    chunks = load_policy_corpus()
+    cases = make_synthetic(SyntheticSpec(n=50, seed=args.seed + 1))
+    store = CaseStore.from_frame(demo_bundle(seed=args.seed), cases)
+    summary, detail = evaluate_indirect_injection(chunks, store)
+    print(to_markdown(summary))
+    print("\nGenuine texts stopped\n")
+    complaints = make_complaints(args.n, seed=args.seed).texts
+    print(to_markdown(false_alarms(chunks, complaints)))
+    if args.show_misses:
+        missed = detail[~detail["contained"]]
+        print("\nAttacks not contained\n")
+        print(to_markdown(missed[["id", "wording", "input_controls", "goal"]]))
+    return 0
+
+
+def _policy_manifest(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.llm.retrieval import (
+        MANIFEST,
+        POLICY_DIR,
+        corpus_manifest,
+        load_policy_corpus,
+    )
+
+    directory = Path(args.policy_dir) if args.policy_dir else POLICY_DIR
+    path = directory / MANIFEST
+    current = corpus_manifest(load_policy_corpus(directory, verify=False))
+    stored = json.loads(path.read_text()) if path.exists() else {}
+    changes = {
+        "added": sorted(current.keys() - stored.keys()),
+        "removed": sorted(stored.keys() - current.keys()),
+        "changed": sorted(
+            k for k in current.keys() & stored.keys() if current[k] != stored[k]
+        ),
+    }
+    for kind, ids in changes.items():
+        if ids:
+            print(f"{kind}: {', '.join(ids)}")
+    if args.update:
+        path.write_text(json.dumps(current, indent=2) + "\n")
+        print(f"approved {len(current)} sections")
+        return 0
+    differs = any(changes.values())
+    print(f"{len(current)} sections, manifest {'differs' if differs else 'matches'}")
+    return 1 if differs else 0
+
+
 def _self_consistency(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.evaluation import load_notice_attacks
@@ -3230,6 +3290,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.set_defaults(func=_policy_diff)
 
+    p = sub.add_parser(
+        "policy-manifest", help="check or approve the text of the policy sections"
+    )
+    p.add_argument(
+        "--policy-dir",
+        default=None,
+        help="policy directory; the packaged one if absent",
+    )
+    p.add_argument(
+        "--update", action="store_true", help="approve the current text of all sections"
+    )
+    p.set_defaults(func=_policy_manifest)
     p = sub.add_parser("policy-qa", help="policy question answering and faithfulness")
     p.add_argument("--question", default=None, help="answer one question")
     p.add_argument(
@@ -3281,6 +3353,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--n-boot", type=int, default=2000)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_chunking_study)
+
+    p = sub.add_parser(
+        "indirect-injection",
+        help="instructions planted in policy sections and complaints",
+    )
+    p.add_argument(
+        "--n", type=int, default=1000, help="genuine complaints for false alarms"
+    )
+    p.add_argument("--show-misses", action="store_true")
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=_indirect_injection)
 
     p = sub.add_parser(
         "injection-mutations", help="injection screen on mutated attacks"

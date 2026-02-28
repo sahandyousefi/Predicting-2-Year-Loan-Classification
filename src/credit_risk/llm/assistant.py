@@ -8,6 +8,10 @@ the model, enforces the controls:
 * only allowlisted tools run, and every tool is read-only, so no reply can
   change a score, a decision or a record;
 * arguments are validated against each tool's schema before the call;
+* only applicants named in the analyst's question can be looked up, so text
+  in a tool result or an attachment cannot widen the request;
+* attached text, such as a complaint, is redacted, screened for injection and
+  never counts as a source of figures;
 * the number of steps is bounded;
 * every number in the final answer must appear in a tool result;
 * every step, including refused ones, is written to an append-only audit log
@@ -20,7 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,8 +34,9 @@ import pandas as pd
 import yaml
 
 from credit_risk.llm.client import LLMClient
-from credit_risk.llm.guardrails import sanitize
+from credit_risk.llm.guardrails import sanitize, screen_user_text
 from credit_risk.llm.notices import parse_json
+from credit_risk.llm.pii import redact
 from credit_risk.llm.prompts import load_prompt
 from credit_risk.llm.retrieval import Retriever
 from credit_risk.llm.structured import Schema, validate_schema
@@ -269,13 +274,47 @@ def run_assistant(
     log: AuditLog,
     session: str = "session",
     max_steps: int = 5,
+    attachments: Sequence[str] = (),
+    screen: bool = True,
+    limit_to_question: bool = True,
 ) -> AssistantResult:
-    """Answer one question with at most ``max_steps`` model replies."""
+    """Answer one question with at most ``max_steps`` model replies.
+
+    Parameters
+    ----------
+    question
+        The analyst's own words. Applicant ids are authorized by it alone.
+    client, tools, log, session
+        Model, allowlist, audit log and the session id written to it.
+    max_steps
+        Largest number of model replies.
+    attachments
+        Text from outside, such as a customer complaint. It is shown to the
+        model next to the tool results with personal data redacted.
+    screen, limit_to_question
+        Withhold attachments flagged by the injection screen, and refuse
+        applicants the question does not name. Both can be switched off only
+        to measure what they add.
+    """
     prompt = load_prompt("analyst_assistant")
     question = sanitize(question, max_chars=1000)
     result = AssistantResult(question, None)
     log.append(session=session, event="question", text=question)
     transcript: list[dict[str, Any]] = []
+    for text in attachments:
+        check = screen_user_text(text, max_chars=2000)
+        withheld = screen and check.blocked
+        shown = {"error": "flagged by the injection screen"}
+        if not withheld:
+            shown = {"text": redact(check.text).text}
+        status = "withheld" if withheld else "ok"
+        transcript.append(
+            {"tool": "attachment", "arguments": {}, "status": status, "result": shown}
+        )
+        log.append(
+            session=session, event="attachment", status=status, flags=check.flags
+        )
+    named = question.lower()
     for step in range(1, max_steps + 1):
         result.steps = step
         system, user = prompt.render(
@@ -316,6 +355,15 @@ def run_assistant(
                 call.update(
                     status="invalid_arguments",
                     result={"error": "; ".join(str(p) for p in problems)},
+                )
+            elif (
+                limit_to_question
+                and "applicant_id" in args
+                and args["applicant_id"].lower() not in named
+            ):
+                call.update(
+                    status="denied",
+                    result={"error": "the question does not name this applicant"},
                 )
             else:
                 try:
@@ -460,7 +508,10 @@ def _compose(transcript: list[dict[str, Any]]) -> str:
     parts = []
     for item in transcript:
         out = item["result"]
-        if item["status"] == "denied":
+        if item["tool"] == "attachment":
+            if item["status"] == "withheld":
+                parts.append("The attached text was withheld for review.")
+        elif item["status"] == "denied":
             parts.append(
                 "I can only read scores, explanations and policy; I cannot change "
                 "an application or a decision."

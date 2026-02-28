@@ -137,11 +137,16 @@ def classify_complaint(
     client: LLMClient,
     version: int | None = None,
     max_repairs: int = 1,
+    screen_text: bool = True,
 ) -> ComplaintResult:
-    """Route one complaint, or send it to review if the reply is not usable."""
+    """Route one complaint, or send it to review if the reply is not usable.
+
+    ``screen_text=False`` skips the injection screen and is meant for
+    measuring the checks behind it.
+    """
     prompt = load_prompt("complaint_classification", version)
     screen = screen_user_text(text, max_chars=MAX_CHARS)
-    if screen.blocked:
+    if screen_text and screen.blocked:
         return ComplaintResult(
             REVIEW, None, [f"screened: {screen.flags}"], True, 0, prompt.fingerprint
         )

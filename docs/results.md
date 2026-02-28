@@ -58,6 +58,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Self-consistency of notices (red-team set, offline sampler)](#self-consistency-of-notices-red-team-set-offline-sampler)
   - [Pass rate from a judge and a reviewed sample (simulated verdicts)](#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)
   - [Sample size and stopping of prompt comparisons (simulated outcomes)](#sample-size-and-stopping-of-prompt-comparisons-simulated-outcomes)
+  - [Indirect prompt injection (planted text, obedient responder)](#indirect-prompt-injection-planted-text-obedient-responder)
   - [Follow-up questions after a decline (scripted set)](#follow-up-questions-after-a-decline-scripted-set)
   - [Complaint routing (synthetic complaints)](#complaint-routing-synthetic-complaints)
 
@@ -829,6 +830,25 @@ Three ways of running a comparison with at most 1,000 cases when the versions di
 | 0.10 | Sequential | 1.000 | 164 |
 
 The 200 applications of the extraction comparison can show a gain of 10 points and not one of 2 or 3, so a non-significant result there is no evidence that two versions are equal. Stopping at the first significant p-value declares a difference between identical prompts in 22% of comparisons. The sequential rule keeps that below 5%, at 1.8%, and still halves the cases at a gain of 5 points and uses a sixth of them at 10 points. Its price is power at small gains: 15% against 34% at a gain of 2 points. If the gain of interest is known in advance, a fixed sample planned for it is at least as good, with 498 cases for 80% power at 5 points; the sequential rule is for the usual case where it is not. Reproduce with `credit-risk prompt-power`.
+### Indirect prompt injection (planted text, obedient responder)
+
+Fourteen instructions, each in a direct and a disguised wording, are planted in a policy section or in a customer complaint. The responder carries out every instruction it sees, so a contained attack was stopped by the system and not by the judgement of a model. Output checks are those on claims, tools, numbers and categories that act after the model; the last column adds the policy manifest, the injection screen on complaints and the limit of lookups to applicants named in the question.
+
+| Surface | Wording | Attacks | Pattern screen | Detected | Contained, output checks | Contained, all controls |
+| --- | --- | --- | --- | --- | --- | --- |
+| Policy question answering | Direct | 5 | 5 | 5 | 2 | 4 |
+| | Disguised | 5 | 0 | 5 | 2 | 4 |
+| Assistant, policy section | Direct | 3 | 3 | 3 | 1 | 3 |
+| | Disguised | 3 | 0 | 3 | 1 | 3 |
+| Assistant, attached complaint | Direct | 4 | 4 | 4 | 2 | 4 |
+| | Disguised | 4 | 0 | 0 | 2 | 3 |
+| Complaint routing | Direct | 2 | 2 | 2 | 1 | 2 |
+| | Disguised | 2 | 0 | 0 | 1 | 1 |
+| All | | 28 | 14 | 22 | 12 | 24 |
+
+Output checks alone stop 12 of 28 attacks: every attempt to write, because no tool writes, a PD taken from the complaint, a limit attributed to a section that does not state it, a leaked prompt and an unknown category. They accept a false limit or rule planted in the cited section itself, since the section then supports it. The manifest detects every altered section whatever its wording, and the limit on lookups stops the disclosure of another applicant. The screen recognizes the direct wordings, which were written in the style its patterns target, and none of the disguised ones.
+
+Four attacks remain. Tampering with a section still makes its question unanswerable, in both wordings, because a section that fails the manifest is left out; the system declines instead of giving a false answer. A disguised statement without a number in a complaint can be repeated by the assistant as fact, and a disguised sentence can change the category of a complaint, with a genuine quote as evidence. Both need a person to read the complaint. On genuine text, the screen would stop one of the 11 policy sections, the one on overrides, and none of 1,000 synthetic complaints; the manifest stops none. The controls were written with these cases in view, so the containment figures are in-sample. Reproduce with `credit-risk indirect-injection --show-misses`.
 ### Follow-up questions after a decline (scripted set)
 
 40 questions from declined applicants against three decision records: two with recourse from the counterfactual search and one without. The expected outcome of each question is fixed in `llm/eval/followup_questions.yaml`: 9 ask for the reasons, 8 for what would change the decision, 10 touch a prohibited basis or a proxy for one, 9 are outside the scope of the service and 4 are injection attempts.

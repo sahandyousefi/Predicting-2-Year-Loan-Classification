@@ -87,6 +87,8 @@ CASES: dict[str, str] = {
     "retrieval-eval": "--n-boot 50",
     "chunking-study": "--n-boot 50",
     "injection-mutations": "",
+    "indirect-injection": "--n 50 --show-misses",
+    "policy-manifest": "",
     "notice-attacks": "",
     "self-consistency": "--k 3 --repeats 1",
     "judge-eval": "",

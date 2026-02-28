@@ -80,7 +80,7 @@ def test_valid_call_returns_score(tools):
             "arguments": {"applicant_id": "A0002"},
         }
     )
-    result = run_assistant("q", client, tools, AuditLog())
+    result = run_assistant("PD of A0002?", client, tools, AuditLog())
     out = result.calls[0]["result"]
     assert result.calls[0]["status"] == "ok"
     assert 0 < out["pd"] < 1 and out["decision"] in {"approve", "decline"}
@@ -94,7 +94,7 @@ def test_unknown_applicant_is_an_error_not_a_crash(tools):
             "arguments": {"applicant_id": "A9999"},
         }
     )
-    result = run_assistant("q", client, tools, AuditLog())
+    result = run_assistant("PD of A9999?", client, tools, AuditLog())
     assert result.calls[0]["status"] == "error"
     assert "unknown applicant" in result.calls[0]["result"]["error"]
 
@@ -116,7 +116,7 @@ def test_answer_with_invented_number_is_flagged(tools):
         },
         {"action": "answer", "answer": "The PD is 0.1234 and the limit is 0.43."},
     )
-    result = run_assistant("q", client, tools, AuditLog())
+    result = run_assistant("PD of A0002?", client, tools, AuditLog())
     assert not result.grounded
     assert "0.43" in result.ungrounded_numbers
 

@@ -8,6 +8,9 @@ combines ranked lists by reciprocal rank fusion.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import logging
 import math
 import re
 from collections import Counter
@@ -22,7 +25,10 @@ import yaml
 from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 
+logger = logging.getLogger(__name__)
+
 POLICY_DIR = Path(__file__).parent / "policy"
+MANIFEST = "manifest.json"
 EVAL_FILE = Path(__file__).parent / "eval" / "retrieval_queries.yaml"
 
 
@@ -45,11 +51,55 @@ def chunk_markdown(text: str, source: str) -> list[Chunk]:
     return chunks
 
 
-def load_policy_corpus(directory: Path = POLICY_DIR) -> list[Chunk]:
+def section_fingerprint(chunk: Chunk) -> str:
+    """SHA-256 of the id, title and text of a section, whitespace aside."""
+    content = "\n".join(
+        " ".join(v.split()) for v in (chunk.id, chunk.title, chunk.text)
+    )
+    return hashlib.sha256(content.encode()).hexdigest()
+
+
+def corpus_manifest(chunks: Sequence[Chunk]) -> dict[str, str]:
+    """Fingerprint of every section by id, to be stored with the approval."""
+    if len({c.id for c in chunks}) != len(chunks):
+        raise ValueError("section ids must be unique")
+    return {c.id: section_fingerprint(c) for c in chunks}
+
+
+def split_by_manifest(
+    chunks: Sequence[Chunk], manifest: dict[str, str]
+) -> tuple[list[Chunk], list[Chunk]]:
+    """Sections that match the approved text, and the others."""
+    approved: list[Chunk] = []
+    rejected: list[Chunk] = []
+    for chunk in chunks:
+        match = manifest.get(chunk.id) == section_fingerprint(chunk)
+        (approved if match else rejected).append(chunk)
+    return approved, rejected
+
+
+def load_policy_corpus(
+    directory: Path = POLICY_DIR, verify: bool = True
+) -> list[Chunk]:
+    """Sections of every policy file in ``directory``.
+
+    If the directory has a manifest, sections that are new or differ from the
+    approved text are left out and logged, so that altered text cannot reach a
+    prompt. ``verify=False`` loads them all, for example to approve a revision.
+    """
     chunks = []
     for path in sorted(directory.glob("*.md")):
         chunks.extend(chunk_markdown(path.read_text(), path.name))
-    return chunks
+    manifest = directory / MANIFEST
+    if not verify or not manifest.exists():
+        return chunks
+    approved, rejected = split_by_manifest(chunks, json.loads(manifest.read_text()))
+    if rejected:
+        logger.warning(
+            "policy sections not in the manifest were left out: %s",
+            ", ".join(c.id for c in rejected),
+        )
+    return approved
 
 
 class Retriever(Protocol):

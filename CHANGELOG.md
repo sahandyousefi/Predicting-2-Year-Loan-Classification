@@ -71,9 +71,13 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Calibration audit of intersecting segments (`credit-risk multicalibration`): gaps between mean PD and default rate in six inputs and their pairs with a simulated joint limit, multicalibration post-processing by log-odds shifts, and its effect on discrimination, approvals and profit against Platt scaling and boosting.
 - Pass rate of LLM outputs from judge verdicts and a random reviewed sample (`credit-risk judge-ppi`) by prediction-powered inference with a tuned judge weight, an adjustment for rare disagreements, a coverage study over judges of different quality and the number of reviews needed for a given precision.
 - Sample sizes of the exact McNemar test for prompt comparisons and a study of stopping rules (`credit-risk prompt-power`), and `credit-risk prompt-report --sequential`, which compares two versions in batches with an always-valid test and stops once they differ.
+- Indirect prompt injection (`credit-risk indirect-injection`): 14 instructions planted in policy sections and complaints in a direct and a disguised wording, run against a responder that obeys them, with detection and containment by surface.
+- Manifest of approved policy sections (`credit-risk policy-manifest`), and attachments for the analyst assistant that are redacted, screened and never a source of figures.
 
 ### Changed
 
+- `load_policy_corpus` leaves out sections that differ from `llm/policy/manifest.json`; `verify=False` loads them.
+- The analyst assistant refuses lookups of applicants that the question does not name.
 - The injection screen also matches its patterns on a de-obfuscated view of the text (look-alike letters, leetspeak, spaced letters, base64 payloads) and recognizes `<|im_start|>`, `### SYSTEM:` and `[[system]]` delimiters. `screen_user_text(normalize=False)` restores the previous behaviour.
 - `extract_fields` redacts personal data before building the prompt and checks quotes against the redacted text; pass `redact_pii=False` to send the screened text unchanged.
 - `load_bundle` refuses a bundle without a manifest unless called with `verify=False`. Bundles saved by earlier versions must be saved again or loaded explicitly as trusted.

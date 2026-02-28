@@ -399,6 +399,16 @@ H-measure under the lending costs.
 | `--seed` | `0` | random seed |
 | `--output-dir` |  | directory for the output files |
 
+## indirect-injection
+
+Instructions planted in policy sections and complaints.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--n` | `1000` | genuine complaints for false alarms |
+| `--show-misses` | flag | list the cases the checks get wrong |
+| `--seed` | `0` | random seed |
+
 ## injection-mutations
 
 Injection screen on mutated attacks.
@@ -731,6 +741,15 @@ Checked summary of policy changes.
 | `--old` |  | old policy markdown |
 | `--new` |  | new policy markdown |
 | `--provider` | `faithful` | 'faithful' or 'careless' offline responders, otherwise an LLM provider |
+
+## policy-manifest
+
+Check or approve the text of the policy sections.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--policy-dir` |  | policy directory; the packaged one if absent |
+| `--update` | flag | approve the current text of all sections |
 
 ## policy-qa
 

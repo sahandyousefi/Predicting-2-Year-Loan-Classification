@@ -62,6 +62,7 @@ credit_risk = [
     "llm/prompts/prompts.lock.json",
     "llm/prompts/snapshots/*.json",
     "llm/policy/*.md",
+    "llm/policy/*.json",
     "llm/eval/*.yaml",
     "serving/contracts/*/*.json",
     "serving/contracts/*/examples/*.json",

@@ -69,6 +69,8 @@ credit-risk notice-attacks --show-misses
 credit-risk self-consistency --k 3 5 10 20 --repeats 5
 credit-risk notice-es --codes DELINQ UTIL   # --eval for the labeled Spanish set
 credit-risk injection-mutations --show-misses
+credit-risk indirect-injection --show-misses
+credit-risk policy-manifest                   # --update approves the current text
 credit-risk judge-eval --provider rules --own-author model-a
 credit-risk judge-ppi --pass-rate 0.95 --n-reviewed 100 --half-width 0.02
 credit-risk prompt-report --task extraction --versions 1 2

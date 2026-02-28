@@ -23,6 +23,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Expected maximum profit (synthetic data)](#expected-maximum-profit-synthetic-data)
   - [H-measure under the lending costs (synthetic data)](#h-measure-under-the-lending-costs-synthetic-data)
   - [Cost-sensitive training (synthetic data)](#cost-sensitive-training-synthetic-data)
+  - [Off-policy evaluation of a cut-off (synthetic data)](#off-policy-evaluation-of-a-cut-off-synthetic-data)
   - [Predictive multiplicity (synthetic data)](#predictive-multiplicity-synthetic-data)
 - [Explainability and fairness](#explainability-and-fairness)
   - [Reason code stability (synthetic data)](#reason-code-stability-synthetic-data)
@@ -291,6 +292,23 @@ Equal AUC hides large differences in value. The wide-spread score isolates a gro
 
 No strategy improves on the applicant-level cut-off applied to calibrated PDs, and none differs from it by more than the sampling error of 10,000 applicants with heavy-tailed exposures. Example weights come closest, as the only training-side strategy that sees the applicant-level LGD; a single cut-off and class weights treat secured and unsecured applicants alike. Balanced weights, a common default, decline six points more applicants than the cost-based rule and lose the most. The decisive difference is in the scores: the weighted models average 0.35 to 0.42 against a default rate of 0.15, so they cannot be used as PDs for pricing, capital or expected credit loss, and every change in costs would require retraining instead of a new cut-off. Reproduce with `credit-risk cost-sensitive`.
 
+### Off-policy evaluation of a cut-off (synthetic data)
+
+A lender approves applicants with a PD below 0.08 and considers moving to the break-even PD of 0.151. The PD model is a logistic regression fitted on 20,000 applications of which an earlier policy approved 60%, partly on information that is not in the data. The move concerns 20.2% of applicants, whose mean PD is 0.107 and whose true default rate is 0.171, so in the population of 200,000 applicants it changes profit by -2.15 per 1,000 lent. Each of 1,000 repetitions logs 20,000 applicants, approves a random share of those between the two cut-offs, and estimates the change from the log. Amounts are per 1,000 of requested lending over all applicants.
+
+| Random share | Estimator | Mean estimate | Bias | Standard deviation | Coverage of 95% interval | Right sign | Cost of random approvals |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | Direct | 4.74 | 6.88 | 0.07 | 0.000 | 0.000 | 0 |
+| 5% | IPS | -1.99 | 0.15 | 2.80 | 0.945 | 0.752 | 0.11 |
+| 10% | IPS | -2.10 | 0.05 | 2.00 | 0.948 | 0.860 | 0.21 |
+| 10% | Self-normalized | -2.09 | 0.05 | 1.99 | 0.945 | 0.861 | 0.21 |
+| 10% | Doubly robust | -2.10 | 0.05 | 2.02 | 0.950 | 0.853 | 0.21 |
+| 25% | IPS | -2.17 | -0.02 | 1.32 | 0.937 | 0.950 | 0.54 |
+| 50% | IPS | -2.15 | 0.00 | 0.92 | 0.953 | 0.992 | 1.07 |
+
+The direct estimate, which is what a profit curve computed from model PDs shows, recommends the move in every repetition, with a narrow interval and the wrong sign. Nothing in the lender's own records contradicts it, because no outcome exists above the old cut-off. With random approvals the other three estimators are unbiased and their intervals hold at close to the nominal level. They differ little from each other: the outcome of a single loan is so variable that the PD model removes almost none of the variance, so the doubly robust estimate protects against a wrong model and does not add precision. Precision comes from the number of random approvals. With 20,000 applicants a 10% share still gives the wrong sign in one log out of seven, and 25% is needed for one in twenty. Random approvals are cheap when drawn only from applicants between the two cut-offs, at 0.21 per 1,000 for the 10% share, against 1.76 when every declined applicant is eligible, and the second design adds no information about this cut-off.
+
+If the earlier policy had used only information in the data (`--hidden-signal 0`), the true change is 4.42 and the direct estimate of 5.14 has the right sign, with an error of 0.72 that its interval never covers. Reproduce with `credit-risk off-policy`.
 ### Predictive multiplicity (synthetic data)
 
 10,000 synthetic applicants with a 15% default rate, split 60/20/20 into training, validation and test samples. The candidates are unweighted logistic regressions with $C \in \{0.01, 0.1, 1\}$ and histogram boosting with two settings, each fitted on the training sample and on five bootstrap resamples of it (30 models). A model enters the $\varepsilon$-Rashomon set when its validation AUC is within $\varepsilon$ of the best, and decisions of the 2,000 test applicants are compared with those of the best model at the break-even cut-off, PD 0.151.

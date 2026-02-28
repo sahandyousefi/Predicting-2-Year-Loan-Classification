@@ -632,6 +632,23 @@ Spanish notice checked by back-translation.
 | `--eval` | flag | evaluate the checks |
 | `--show-misses` | flag | list the cases the checks get wrong |
 
+## off-policy
+
+Value of a new cut-off from logged decisions.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--config` |  | YAML configuration; package defaults if absent |
+| `--current` | `0.08` | PD cut-off in use |
+| `--proposed` |  | PD cut-off to evaluate; the break-even PD if absent |
+| `--explore` | `0.0 0.05 0.1 0.25 0.5` | shares approved at random between the two cut-offs |
+| `--n-log` | `20000` | logged applicants |
+| `--n-population` | `200000` | applicants that define the true profit |
+| `--hidden-signal` | `0.25` | outcome information used by the old policy and absent from the data |
+| `--repeats` | `1000` | repetitions with new random draws |
+| `--seed` | `0` | random seed |
+| `--output-dir` |  | directory for the output files |
+
 ## oot
 
 Out-of-time validation by application month.

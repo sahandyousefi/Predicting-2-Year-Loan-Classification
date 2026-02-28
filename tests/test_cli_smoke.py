@@ -46,6 +46,10 @@ CASES: dict[str, str] = {
     "cost-sensitive": (
         "--n 3000 --models logistic --n-boot 20 --output-dir {tmp}/cost_sensitive"
     ),
+    "off-policy": (
+        "--n-log 2000 --n-population 5000 --explore 0 0.5 --repeats 3 "
+        "--output-dir {tmp}/off_policy"
+    ),
     "missing-data": (
         "--n 1500 --columns rev_util --repeats 1 --output-dir {tmp}/missing"
     ),

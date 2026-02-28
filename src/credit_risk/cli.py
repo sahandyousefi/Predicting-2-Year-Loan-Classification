@@ -1335,6 +1335,39 @@ def _low_default(args: argparse.Namespace) -> int:
     return 0
 
 
+def _off_policy(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.off_policy import off_policy_study
+
+    study = off_policy_study(
+        load_config(args.config).cost,
+        current=args.current,
+        proposed=args.proposed,
+        explore=args.explore,
+        n_log=args.n_log,
+        n_population=args.n_population,
+        hidden_signal=args.hidden_signal,
+        repeats=args.repeats,
+        seed=args.seed,
+    )
+    text = (
+        f"Cut-off {study.current:.3f} to {study.proposed:.3f}: "
+        f"{study.share_between:.1%} of applicants, mean PD "
+        f"{study.mean_pd_between:.3f}, default rate "
+        f"{study.default_rate_between:.3f}, true change in profit per applicant "
+        f"{study.true_uplift:.5f}\n\n{to_markdown(study.table.round(5))}"
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        study.table.to_csv(out / "off_policy.csv", index=False)
+        (out / "off_policy.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _calibration_select(args: argparse.Namespace) -> int:
     from sklearn.model_selection import train_test_split
 
@@ -2715,6 +2748,41 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output-dir", default=None)
     p.set_defaults(func=_cost_sensitive)
 
+    p = sub.add_parser(
+        "off-policy", help="value of a new cut-off from logged decisions"
+    )
+    p.add_argument("--config", default=None)
+    p.add_argument("--current", type=float, default=0.08, help="PD cut-off in use")
+    p.add_argument(
+        "--proposed",
+        type=float,
+        default=None,
+        help="PD cut-off to evaluate; the break-even PD if absent",
+    )
+    p.add_argument(
+        "--explore",
+        type=float,
+        nargs="+",
+        default=[0.0, 0.05, 0.1, 0.25, 0.5],
+        help="shares approved at random between the two cut-offs",
+    )
+    p.add_argument("--n-log", type=int, default=20000, help="logged applicants")
+    p.add_argument(
+        "--n-population",
+        type=int,
+        default=200000,
+        help="applicants that define the true profit",
+    )
+    p.add_argument(
+        "--hidden-signal",
+        type=float,
+        default=0.25,
+        help="outcome information used by the old policy and absent from the data",
+    )
+    p.add_argument("--repeats", type=int, default=1000)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_off_policy)
     p = sub.add_parser("missing-data", help="missingness mechanisms and imputation")
     p.add_argument("--data", default=None, help="complete data; synthetic if absent")
     p.add_argument("--n", type=int, default=10000)

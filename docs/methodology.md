@@ -625,6 +625,23 @@ where the denominator is the loss of a rule that rejects everyone or no one. $H$
 
 **Relation to EMP.** Both criteria average the best achievable outcome over uncertain costs. EMP works in units of the loan, so settings with large losses count for more, while $H$ divides each setting by $m + \mathrm{LGD}$ and weights all values of $c$ by $w$ alone. EMP therefore answers how much profit a model adds, and $H$ how much of the avoidable loss it removes over the plausible range of cut-offs. They can rank models with crossing ROC curves differently, as the binormal example in [results.md](results.md#h-measure-under-the-lending-costs-synthetic-data) shows. Both depend on the prior, which should be that of the portfolio.
 
+### 16.10 Off-policy evaluation of a cut-off
+
+Outcomes exist only for approved applicants, so the profit of a looser cut-off cannot be computed from past decisions unless some applicants above the old cut-off were approved. Let the log contain every applicant $i = 1, \dots, n$ with PD $\hat p_i$, approval probability $e_i$ at the time of the decision, decision $a_i$ and, if $a_i = 1$, profit $r_i = m - (m + \mathrm{LGD})\,y_i$. Declined applicants earn zero, which is known. For current cut-off $t_0$ and proposed cut-off $t_1$ let $\Delta_i = \mathbf 1\{\hat p_i < t_1\} - \mathbf 1\{\hat p_i < t_0\}$ and let $q_i = m - (m + \mathrm{LGD})\,\hat p_i$ be the profit expected by the model. The change in profit per applicant is estimated by
+
+$$
+\hat\theta_{\mathrm{D}} = \frac{1}{n}\sum_i \Delta_i q_i, \qquad
+\hat\theta_{\mathrm{IPS}} = \frac{1}{n}\sum_i \Delta_i \frac{a_i}{e_i} r_i, \qquad
+\hat\theta_{\mathrm{DR}} = \frac{1}{n}\sum_i \Delta_i \left\{ q_i + \frac{a_i}{e_i}(r_i - q_i) \right\}.
+$$
+
+Inverse propensity scoring (Horvitz and Thompson, 1952) is unbiased when $e_i$ is the probability that was used and is positive wherever $\Delta_i \ne 0$. The self-normalized version (Swaminathan and Joachims, 2015) divides by the sum of the weights among the applicants with $\Delta_i \ne 0$ and multiplies by their number, which is known here, so it has a small-sample bias in exchange for insensitivity to the realized share of approvals. The doubly robust estimate (Dudík et al., 2011) is unbiased if either the PDs or the approval probabilities are right. Working with $\Delta_i$ removes applicants who are treated alike by both rules, whose outcomes would otherwise add variance without information about the change.
+
+Standard errors are those of the mean of the summands, with the linearized summand for the self-normalized ratio. The interval of $\hat\theta_{\mathrm{D}}$ reflects sampling of applicants and not error of the PDs, which is why it can be narrow and wrong.
+
+**Design of the random approvals.** If a share $\varepsilon$ of the applicants in $[t_0, t_1)$ is approved at random, the variance of the estimate is approximately $s\,\sigma^2 / (n\varepsilon)$, where $s$ is the share of applicants in the interval and $\sigma^2$ the mean squared profit of a loan there. Halving the standard error takes four times the approvals. The expected cost is $-\varepsilon\,\theta$ per applicant, with $\theta$ the true change, so it is at most the share $\varepsilon$ of the loss that a wrong move of the cut-off would cause. Random approvals above $t_1$ cost more and do not enter the estimate.
+
+**Assumptions.** Approval probabilities must be recorded at decision time and not reconstructed. Applicants are independent, outcomes do not depend on the number of approvals, and all applicants accept the offer; with partial take-up the outcome is observed for booked loans only and $e_i$ must include the probability of booking. The PD model must be fitted on data from before the log, as here, or cross-fitted. Results hold for the applicant mix of the log, and two years must pass before its outcomes are complete.
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -648,6 +665,7 @@ where the denominator is the loss of a rule that rejects everyone or no one. $H$
 - Crook, J., and Banasik, J. (2004). Does reject inference really improve the performance of application scoring models? *Journal of Banking and Finance*, 28(4), 857-874.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - DeLong, E. R., DeLong, D. M., and Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics*, 44(3), 837-845.
+- Dudík, M., Langford, J., and Li, L. (2011). Doubly robust policy evaluation and learning. *Proceedings of the 28th International Conference on Machine Learning*, 1097-1104.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
 - Elkan, C. (2001). The foundations of cost-sensitive learning. *Proceedings of the 17th International Joint Conference on Artificial Intelligence*, 973-978.
@@ -669,6 +687,7 @@ where the denominator is the loss of a rule that rejects everyone or no one. $H$
 - Hardt, M., Price, E., and Srebro, N. (2016). Equality of opportunity in supervised learning. *Advances in Neural Information Processing Systems*, 29.
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.
 - Hastie, T., and Tibshirani, R. (1990). *Generalized Additive Models*. Chapman and Hall.
+- Horvitz, D. G., and Thompson, D. J. (1952). A generalization of sampling without replacement from a finite universe. *Journal of the American Statistical Association*, 47(260), 663-685.
 - Hosmer, D. W., and Lemeshow, S. (1980). Goodness of fit tests for the multiple logistic regression model. *Communications in Statistics: Theory and Methods*, 9(10), 1043-1069.
 - International Accounting Standards Board (2014). *IFRS 9 Financial Instruments*. IFRS Foundation.
 - Kamiran, F., and Calders, T. (2012). Data preprocessing techniques for classification without discrimination. *Knowledge and Information Systems*, 33(1), 1-33.
@@ -701,6 +720,7 @@ where the denominator is the loss of a rule that rejects everyone or no one. $H$
 - Shapley, L. S. (1953). A value for n-person games. In H. W. Kuhn and A. W. Tucker (Eds.), *Contributions to the Theory of Games II* (pp. 307-317). Princeton University Press.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
+- Swaminathan, A., and Joachims, T. (2015). The self-normalized estimator for counterfactual learning. *Advances in Neural Information Processing Systems*, 28.
 - Tashman, L. J. (2000). Out-of-sample tests of forecasting accuracy: An analysis and review. *International Journal of Forecasting*, 16(4), 437-450.
 - Thomas, L. C., Edelman, D. B., and Crook, J. N. (2002). *Credit Scoring and Its Applications*. SIAM.
 - Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. *Journal of the Royal Statistical Society: Series B*, 58(1), 267-288.

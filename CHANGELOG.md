@@ -70,6 +70,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Off-policy evaluation of a cut-off (`credit-risk off-policy`): direct, inverse propensity, self-normalized and doubly robust estimates of the change in profit from logged decisions with a random approval share, and a study of their bias, coverage, sign errors and cost against the known profit of synthetic applicants.
 - Calibration audit of intersecting segments (`credit-risk multicalibration`): gaps between mean PD and default rate in six inputs and their pairs with a simulated joint limit, multicalibration post-processing by log-odds shifts, and its effect on discrimination, approvals and profit against Platt scaling and boosting.
 - Pass rate of LLM outputs from judge verdicts and a random reviewed sample (`credit-risk judge-ppi`) by prediction-powered inference with a tuned judge weight, an adjustment for rare disagreements, a coverage study over judges of different quality and the number of reviews needed for a given precision.
+- Sample sizes of the exact McNemar test for prompt comparisons and a study of stopping rules (`credit-risk prompt-power`), and `credit-risk prompt-report --sequential`, which compares two versions in batches with an always-valid test and stops once they differ.
 
 ### Changed
 

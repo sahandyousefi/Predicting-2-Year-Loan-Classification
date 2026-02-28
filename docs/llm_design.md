@@ -396,6 +396,14 @@ Integers must match exactly, amounts within half a dollar and fractions within 0
 
 **Prompt versions.** `credit-risk prompt-report --task notices|extraction --versions 1 2` runs every version on the same cases with the same client and reports the task metrics, prompt tokens per call, cost and fingerprint of each. Because the outcomes are paired by case, the difference in success rate between a version and the baseline is tested with the exact McNemar test (McNemar, 1947), which uses only the discordant cases: with $b$ cases where only the baseline succeeds and $c$ where only the other version does, $b \sim \mathrm{Binomial}(b + c, 1/2)$ under the null hypothesis of equal success rates. With eight notice cases the smallest attainable p-value is $2 \cdot 2^{-8} \approx 0.008$, reached only if one version wins on every case, so the notice set is a regression check and the 200-application extraction set is the one with power to separate versions. The offline baselines ignore the prompt, so they give identical quality for both versions and show only the token cost of the longer candidate prompts; quality differences require a real provider.
 
+**Planning and stopping a prompt comparison.** Let $\delta$ be the difference in success rate between a new and an old version and $d$ the share of cases on which exactly one of them succeeds. The number of discordant cases among $n$ is $M \sim \mathrm{Binomial}(n, d)$, and given $M = m$ the new version wins $W \sim \mathrm{Binomial}(m, (d + \delta)/(2d))$ of them. The power of the exact McNemar test is the rejection probability summed over $M$, and the number of cases needed grows with $d/\delta^2$ (Connor, 1987): two versions that agree on most cases are cheaper to separate than two that fail on different ones. `credit-risk prompt-power` tabulates it.
+
+Provider calls cost money, so it is tempting to look at the p-value after every batch and stop when it falls below 0.05. Each look is another chance to reject, and the false positive rate grows with their number (Armitage et al., 1969). The sequential rule replaces the p-value by the likelihood ratio of a coin whose bias has a $\mathrm{Beta}(a, a)$ distribution against a fair coin,
+
+$$E_m = 2^m\, \frac{B(a + W,\; a + m - W)}{B(a, a)}, \qquad a = 5.$$
+
+If the versions are equally good, $E_m$ is a martingale with mean one, so the probability that it ever exceeds $1/\alpha$ is at most $\alpha$ for any number and timing of looks (Robbins, 1970; Johari et al., 2022). `credit-risk prompt-report --sequential` runs two versions on randomly ordered cases in batches, stops at that bound, and reports $1/\max_m E_m$ as a p-value that is valid at the stopping time. Cases after the stop are never sent. The parameter $a$ sets which differences are found fastest and does not affect the guarantee.
+
 **Selective extraction.** Offline, each run is the rule-based extractor with independent errors seeded by the prompt text: with probability $p$ a field is dropped or, for counts, replaced by another count with its quote, which passes validation. `credit-risk selective-extract` extracts 500 applications, chooses $\tau^\ast$ for $a^\ast = 0.99$ and $\alpha = 0.05$ on the first 250 and reports coverage and accuracy on the other 250. With $p = 0.1$:
 
 | Runs $K$ | $\tau^\ast$ | Coverage | Accuracy |
@@ -483,16 +491,19 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Agresti, A., and Min, Y. (2005). Simple improved confidence intervals for comparing matched proportions. *Statistics in Medicine*, 24(5), 729-740.
 - Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I., and Zrnic, T. (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
 - Angelopoulos, A. N., Duchi, J. C., and Zrnic, T. (2023). PPI++: Efficient prediction-powered inference. *arXiv:2311.01453*.
+- Armitage, P., McPherson, C. K., and Rowe, B. C. (1969). Repeated significance tests on accumulating data. *Journal of the Royal Statistical Society: Series A*, 132(2), 235-244.
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Clopper, C. J., and Pearson, E. S. (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. *Biometrika*, 26(4), 404-413.
 - Code of Federal Regulations, Title 12, Part 1002 (Regulation B, Equal Credit Opportunity Act), Section 1002.9, Notifications.
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
+- Connor, R. J. (1987). Sample size for testing differences in proportions for the paired-sample design. *Biometrics*, 43(1), 207-211.
 - Cormack, G. V., Clarke, C. L. A., and Buettcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. *Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval*, 758-759.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Geifman, Y., and El-Yaniv, R. (2017). Selective classification for deep neural networks. *Advances in Neural Information Processing Systems*, 30.
 - Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security*, 79-90.
 - Guo, C., Pleiss, G., Sun, Y., and Weinberger, K. Q. (2017). On calibration of modern neural networks. *Proceedings of the 34th International Conference on Machine Learning*, 1321-1330.
+- Johari, R., Koomen, P., Pekelis, L., and Walsh, D. (2022). Always valid inference: Continuous monitoring of A/B tests. *Operations Research*, 70(3), 1806-1821.
 - Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Kuttler, H., Lewis, M., Yih, W., Rocktaschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems*, 33.
 - Liu, J., Shen, D., Zhang, Y., Dolan, B., Carin, L., and Chen, W. (2022). What makes good in-context examples for GPT-3? *Proceedings of Deep Learning Inside Out (DeeLIO 2022): The 3rd Workshop on Knowledge Extraction and Integration for Deep Learning Architectures*, 100-114.
 - Liu, N. F., Lin, K., Hewitt, J., Paranjape, A., Bevilacqua, M., Petroni, F., and Liang, P. (2024). Lost in the middle: How language models use long contexts. *Transactions of the Association for Computational Linguistics*, 12, 157-173.
@@ -503,6 +514,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Panickssery, A., Bowman, S. R., and Feng, S. (2024). LLM evaluators recognize and favor their own generations. *Advances in Neural Information Processing Systems*, 37.
 - Perez, F., and Ribeiro, I. (2022). Ignore previous prompt: Attack techniques for language models. *NeurIPS ML Safety Workshop*.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
+- Robbins, H. (1970). Statistical methods related to the law of the iterated logarithm. *The Annals of Mathematical Statistics*, 41(5), 1397-1409.
 - Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4), 333-389.
 - Tian, K., Mitchell, E., Zhou, A., Sharma, A., Rafailov, R., Yao, H., Finn, C., and Manning, C. D. (2023). Just ask for calibration: Strategies for eliciting calibrated confidence scores from language models fine-tuned with human feedback. *Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing*.
 - Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L., Liu, Q., Liu, T., and Sui, Z. (2024). Large language models are not fair evaluators. *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics*.

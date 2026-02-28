@@ -72,6 +72,8 @@ credit-risk injection-mutations --show-misses
 credit-risk judge-eval --provider rules --own-author model-a
 credit-risk judge-ppi --pass-rate 0.95 --n-reviewed 100 --half-width 0.02
 credit-risk prompt-report --task extraction --versions 1 2
+credit-risk prompt-report --task extraction --versions 1 2 --sequential --batch 20
+credit-risk prompt-power --gains 0 0.05 --discordance 0.1 --n-cases 600
 credit-risk prompt-regression                 # --update-lock for new versions
 credit-risk repair-stats --fault-rate 0.3 --max-repairs 2 --repeat 25
 credit-risk llm-budget --passes 2 --cache artifacts/llm_cache.sqlite

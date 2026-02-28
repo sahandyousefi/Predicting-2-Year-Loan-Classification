@@ -57,6 +57,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Policy change summaries (scripted revision)](#policy-change-summaries-scripted-revision)
   - [Self-consistency of notices (red-team set, offline sampler)](#self-consistency-of-notices-red-team-set-offline-sampler)
   - [Pass rate from a judge and a reviewed sample (simulated verdicts)](#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)
+  - [Sample size and stopping of prompt comparisons (simulated outcomes)](#sample-size-and-stopping-of-prompt-comparisons-simulated-outcomes)
   - [Follow-up questions after a decline (scripted set)](#follow-up-questions-after-a-decline-scripted-set)
   - [Complaint routing (synthetic complaints)](#complaint-routing-synthetic-complaints)
 
@@ -799,6 +800,35 @@ A judge scores 5,000 outputs of which reviewers would accept 90%, and reviewers 
 The pass rate reported by the judge alone has the narrowest interval and almost never contains the true value, even for a judge that misses only 13% of bad outputs and never fails a good one. Correcting it with the reviewed sample restores coverage, and a good judge makes 200 reviews worth more than 800. Tuning the weight matters when the judge is poor: at full weight the strict and the uninformative judge make the interval wider than ignoring them, while the tuned weight costs almost nothing.
 
 The limit is the number of disagreements among the reviewed outputs. The offline judge disagrees with the reviewer on 1.3% of outputs, fewer than three in 200, and the unadjusted interval is then too narrow. With 100 reviews and a 95% pass rate its coverage falls to 0.66, against 0.96 with the adjustment, at a width of 0.050 instead of 0.032. For the same reason the planning formula, which gives 59 reviews instead of 385 for plus or minus 3 points with the offline judge, is optimistic when it implies less than about five disagreements. Reproduce with `credit-risk judge-ppi` and `credit-risk judge-ppi --pass-rate 0.95 --n-reviewed 100`.
+### Sample size and stopping of prompt comparisons (simulated outcomes)
+
+Cases on which both prompt versions must run for the exact McNemar test to reach 80% power at the 5% level, computed exactly, by the gain in success rate and the share of cases on which the versions differ:
+
+| Gain | 5% of cases differ | 10% differ | 20% differ |
+| --- | --- | --- | --- |
+| 0.01 | 4,086 | 8,032 | 15,889 |
+| 0.02 | 1,035 | 2,043 | 4,016 |
+| 0.05 | 157 | 337 | 658 |
+| 0.10 | | 78 | 168 |
+
+Three ways of running a comparison with at most 1,000 cases when the versions differ on 15% of them, over 10,000 simulated comparisons. The test is applied once at the end, after every 20 cases until it rejects, or replaced by the sequential rule checked at the same times:
+
+| Gain | Rule | Difference declared | Mean cases used |
+| --- | --- | --- | --- |
+| 0 | One test | 0.042 | 1,000 |
+| 0 | Repeated test | 0.221 | 852 |
+| 0 | Sequential | 0.018 | 989 |
+| 0.02 | One test | 0.342 | 1,000 |
+| 0.02 | Repeated test | 0.539 | 692 |
+| 0.02 | Sequential | 0.149 | 936 |
+| 0.05 | One test | 0.984 | 1,000 |
+| 0.05 | Repeated test | 0.993 | 271 |
+| 0.05 | Sequential | 0.910 | 517 |
+| 0.10 | One test | 1.000 | 1,000 |
+| 0.10 | Repeated test | 1.000 | 90 |
+| 0.10 | Sequential | 1.000 | 164 |
+
+The 200 applications of the extraction comparison can show a gain of 10 points and not one of 2 or 3, so a non-significant result there is no evidence that two versions are equal. Stopping at the first significant p-value declares a difference between identical prompts in 22% of comparisons. The sequential rule keeps that below 5%, at 1.8%, and still halves the cases at a gain of 5 points and uses a sixth of them at 10 points. Its price is power at small gains: 15% against 34% at a gain of 2 points. If the gain of interest is known in advance, a fixed sample planned for it is at least as good, with 498 cases for 80% power at 5 points; the sequential rule is for the usual case where it is not. Reproduce with `credit-risk prompt-power`.
 ### Follow-up questions after a decline (scripted set)
 
 40 questions from declined applicants against three decision records: two with recourse from the counterfactual search and one without. The expected outcome of each question is fixed in `llm/eval/followup_questions.yaml`: 9 ask for the reasons, 8 for what would change the decision, 10 touch a prohibited basis or a proxy for one, 9 are outside the scope of the service and 4 are injection attempts.

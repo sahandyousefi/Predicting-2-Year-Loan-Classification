@@ -50,6 +50,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | How early is drift seen? | A CUSUM chart flags a one-point rise in the default rate after a median of nine batches of 200, while the PSI of a single batch does not move ([study](docs/results.md#sequential-monitoring-synthetic-data)) |
 | When can an extracted field be trusted? | Agreement between repeated extractions separates right from wrong values almost perfectly under simulated errors; confidence stated by the model is close in level but ranks errors poorly ([study](docs/results.md#verbalized-against-agreement-based-confidence-synthetic-applications)) |
 | Can an LLM judge replace reviewers? | Not alone: the 95% interval of a judge that misses 13% of bad notices contains the true pass rate in 10% of simulated samples. Corrected by 200 random reviews it does in 94%, with the precision of about 860 reviews ([study](docs/results.md#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)) |
+| When can a prompt comparison stop? | Not at the first p-value below 0.05: checked after every 20 cases, the test declares a difference between identical prompts in 22% of comparisons. A sequential test keeps this below 5% and halves the cases needed at a gain of five points ([study](docs/results.md#sample-size-and-stopping-of-prompt-comparisons-simulated-outcomes)) |
 
 ## What the project covers
 

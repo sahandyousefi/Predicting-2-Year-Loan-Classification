@@ -2328,6 +2328,7 @@ def _prompt_report(args: argparse.Namespace) -> int:
     from credit_risk.llm.extraction_baseline import rule_based_responder
     from credit_risk.llm.prompt_report import (
         compare_prompt_versions,
+        compare_until_decided,
         echo_notice_responder,
     )
 
@@ -2338,10 +2339,50 @@ def _prompt_report(args: argparse.Namespace) -> int:
         client: LLMClient = MockLLM(responder, model="offline-baseline")
     else:
         client = get_client(args.provider)
+    if args.sequential:
+        if len(args.versions) != 2:
+            print("--sequential compares exactly two versions", file=sys.stderr)
+            return 2
+        old, new = args.versions
+        result = compare_until_decided(
+            args.task, client, (old, new), batch=args.batch, alpha=args.alpha
+        )
+        print(
+            f"v{old} against v{new} after {result.cases} cases: {result.wins} wins "
+            f"and {result.losses} losses of v{new}, always-valid p-value "
+            f"{result.p_value:.4f}, {result.verdict}"
+        )
+        return 0
     table = compare_prompt_versions(args.task, client, args.versions)
     if args.output:
         table.to_csv(args.output, index=False)
     print(to_markdown(table.round(4)))
+    return 0
+
+
+def _prompt_power(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.prompt_tests import sample_size_table, stopping_study
+
+    sizes = sample_size_table(power=args.power, alpha=args.alpha)
+    print(f"Cases needed for power {args.power:g} at level {args.alpha:g}\n")
+    print(to_markdown(sizes))
+    study = stopping_study(
+        args.gains,
+        args.discordance,
+        args.n_cases,
+        args.batch,
+        args.alpha,
+        args.repeats,
+        args.seed,
+    )
+    print(
+        f"\nStopping rules over at most {args.n_cases} cases, looks every "
+        f"{args.batch}, discordant share {args.discordance:g}\n"
+    )
+    print(to_markdown(study.round(4)))
+    if args.output:
+        study.to_csv(args.output, index=False)
     return 0
 
 
@@ -3294,6 +3335,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_judge_ppi)
+    p = sub.add_parser(
+        "prompt-power", help="sample size and stopping rules for prompt comparisons"
+    )
+    p.add_argument(
+        "--gains",
+        type=float,
+        nargs="+",
+        default=[0.0, 0.02, 0.05, 0.1],
+        help="true differences in success rate",
+    )
+    p.add_argument(
+        "--discordance",
+        type=float,
+        default=0.15,
+        help="share of cases on which the versions differ",
+    )
+    p.add_argument("--n-cases", type=int, default=1000, help="cases available")
+    p.add_argument("--batch", type=int, default=20, help="cases between looks")
+    p.add_argument("--power", type=float, default=0.8)
+    p.add_argument("--alpha", type=float, default=0.05)
+    p.add_argument("--repeats", type=int, default=10000)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_prompt_power)
+
     p = sub.add_parser("prompt-regression", help="prompt lock and snapshot check")
     p.add_argument("--update-lock", action="store_true", help="lock new versions")
     p.add_argument(
@@ -3476,6 +3542,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="'rules' for the offline baselines, otherwise an LLM provider",
     )
     p.add_argument("--output", default=None)
+    p.add_argument(
+        "--sequential",
+        action="store_true",
+        help="stop as soon as two versions are shown to differ",
+    )
+    p.add_argument("--batch", type=int, default=20, help="cases between looks")
+    p.add_argument("--alpha", type=float, default=0.05)
     p.set_defaults(func=_prompt_report)
 
     p = sub.add_parser(

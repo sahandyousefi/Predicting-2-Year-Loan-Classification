@@ -757,6 +757,22 @@ Sample sizes for AUC and calibration tests.
 | `--power` | `0.8` | required power |
 | `--alpha` | `0.05` | significance level |
 
+## prompt-power
+
+Sample size and stopping rules for prompt comparisons.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--gains` | `0.0 0.02 0.05 0.1` | true differences in success rate |
+| `--discordance` | `0.15` | share of cases on which the versions differ |
+| `--n-cases` | `1000` | cases available |
+| `--batch` | `20` | cases between looks |
+| `--power` | `0.8` | required power |
+| `--alpha` | `0.05` | significance level |
+| `--repeats` | `10000` | repetitions with new random draws |
+| `--seed` | `0` | random seed |
+| `--output` |  | output file |
+
 ## prompt-regression
 
 Prompt lock and snapshot check.
@@ -776,6 +792,9 @@ Compare prompt versions on a task.
 | `--versions` | `1 2` | prompt versions to compare |
 | `--provider` | `rules` | 'rules' for the offline baselines, otherwise an LLM provider |
 | `--output` |  | output file |
+| `--sequential` | flag | stop as soon as two versions are shown to differ |
+| `--batch` | `20` | cases between looks |
+| `--alpha` | `0.05` | significance level |
 
 ## rating-stability
 

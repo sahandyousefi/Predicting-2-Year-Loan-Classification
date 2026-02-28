@@ -21,6 +21,7 @@ from scipy.stats import binomtest
 
 from credit_risk.explain.reason_codes import ReasonCode
 from credit_risk.llm.client import LLMClient, RetryingClient
+from credit_risk.llm.prompt_tests import SequentialComparison, run_sequential
 from credit_risk.llm.prompts import load_prompt
 
 TASKS = {"notices": "adverse_action", "extraction": "application_extraction"}
@@ -94,6 +95,56 @@ def extraction_outcomes(
     return pd.DataFrame(rows)
 
 
+def _evaluation_cases(
+    task: str, cases: list | None, gold: list[dict] | None
+) -> tuple[list, list[dict]]:
+    """Stored or synthetic cases of ``task`` unless ``cases`` are given."""
+    if task not in TASKS:
+        raise ValueError(f"task must be one of {sorted(TASKS)}")
+    if cases is None and task == "notices":
+        from credit_risk.llm.evaluation import load_notice_cases
+
+        return list(load_notice_cases()), []
+    if cases is None:
+        from credit_risk.data.synthetic_applications import make_applications
+
+        sample = make_applications(200, seed=0)
+        return list(sample.texts), list(sample.gold)
+    return list(cases), list(gold or [])
+
+
+def compare_until_decided(
+    task: str,
+    client: LLMClient,
+    versions: tuple[int, int],
+    cases: list | None = None,
+    gold: list[dict] | None = None,
+    batch: int = 20,
+    alpha: float = 0.05,
+    seed: int = 0,
+) -> SequentialComparison:
+    """Compare two prompt versions batch by batch and stop once they differ.
+
+    Cases are the same as in :func:`compare_prompt_versions`, taken in random
+    order. Cases after the stopping point are never sent to the provider.
+    """
+    cases, gold = _evaluation_cases(task, cases, gold)
+    order = np.random.default_rng(seed).permutation(len(cases))
+    wrapped = RetryingClient(client)
+
+    def evaluate(version: int, rows: slice) -> np.ndarray:
+        chosen = [cases[i] for i in order[rows]]
+        if task == "notices":
+            frame = notice_outcomes(wrapped, chosen, version)
+        else:
+            frame = extraction_outcomes(
+                wrapped, chosen, [gold[i] for i in order[rows]], version
+            )
+        return frame["success"].to_numpy()
+
+    return run_sequential(evaluate, versions, len(cases), batch, alpha)
+
+
 def compare_prompt_versions(
     task: str,
     client: LLMClient,
@@ -116,34 +167,21 @@ def compare_prompt_versions(
         Reason code lists for notices; texts and gold records for extraction.
         Defaults are the stored notice cases and 200 synthetic applications.
     """
-    if task not in TASKS:
-        raise ValueError(f"task must be one of {sorted(TASKS)}")
-    if task == "notices" and cases is None:
-        from credit_risk.llm.evaluation import load_notice_cases
-
-        cases = load_notice_cases()
-    if task == "extraction" and cases is None:
-        from credit_risk.data.synthetic_applications import make_applications
-
-        sample = make_applications(200, seed=0)
-        cases, gold = sample.texts, sample.gold
-
+    cases, gold = _evaluation_cases(task, cases, gold)
     outcomes: dict[int, np.ndarray] = {}
     rows: list[dict[str, Any]] = []
     for version in versions:
         prompt = load_prompt(TASKS[task], version)
         wrapped = RetryingClient(client)
         if task == "notices":
-            frame = notice_outcomes(wrapped, list(cases or []), version)
+            frame = notice_outcomes(wrapped, cases, version)
             metrics = {
                 "success_rate": frame["success"].mean(),
                 "first_try_rate": frame["first_try"].mean(),
                 "max_statement_words": frame["max_statement_words"].max(),
             }
         else:
-            frame = extraction_outcomes(
-                wrapped, list(cases or []), list(gold or []), version
-            )
+            frame = extraction_outcomes(wrapped, cases, gold, version)
             metrics = {
                 "success_rate": frame["success"].mean(),
                 "field_accuracy": frame["field_accuracy"].mean(),

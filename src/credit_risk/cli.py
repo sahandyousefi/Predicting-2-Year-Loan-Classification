@@ -1408,6 +1408,36 @@ def _calibration_select(args: argparse.Namespace) -> int:
     return 0
 
 
+def _multicalibration(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.evaluation.multicalibration import multicalibration_study
+
+    study = multicalibration_study(
+        load_config(args.config).cost,
+        interactions=args.interactions,
+        n=args.n,
+        base_rate=args.base_rate,
+        repeats=args.repeats,
+        seed=args.seed,
+    )
+    text = (
+        f"{to_markdown(study.summary.round(4))}\n\n"
+        f"Segments with the largest gaps of the base model, interaction "
+        f"{args.interactions[-1]:g}, first draw\n\n"
+        f"{to_markdown(study.segments.head(args.top).round(3))}"
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        study.summary.to_csv(out / "multicalibration.csv", index=False)
+        study.segments.to_csv(out / "segments.csv", index=False)
+        (out / "multicalibration.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _reason_stability(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -3033,6 +3063,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_calibration_select)
+
+    p = sub.add_parser(
+        "multicalibration", help="calibration of intersecting segments and its repair"
+    )
+    p.add_argument("--config", default=None)
+    p.add_argument(
+        "--interactions",
+        type=float,
+        nargs="+",
+        default=[0.0, 2.0],
+        help="strengths of the utilization by age effect missing from the model",
+    )
+    p.add_argument("--n", type=int, default=30000)
+    p.add_argument("--base-rate", type=float, default=0.15)
+    p.add_argument("--repeats", type=int, default=20)
+    p.add_argument("--top", type=int, default=6, help="segments printed")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_multicalibration)
 
     p = sub.add_parser(
         "reason-stability", help="stability of reason codes to noise and refits"

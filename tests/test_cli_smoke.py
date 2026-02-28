@@ -72,6 +72,9 @@ CASES: dict[str, str] = {
     "lgd": "--years 6 --obligors 500",
     "moc": "--years 8 --obligors 800 --n 800 --study-years 40",
     "calibration-select": "--n 3000",
+    "multicalibration": (
+        "--n 3000 --interactions 2 --repeats 1 --output-dir {tmp}/multicalibration"
+    ),
     "reason-stability": (
         "--n 1500 --models logistic --noise 0.05 --repeats 1 --refits 2 --n-eval 100"
     ),

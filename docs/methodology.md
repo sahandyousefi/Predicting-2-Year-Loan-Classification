@@ -642,6 +642,19 @@ Standard errors are those of the mean of the summands, with the linearized summa
 **Design of the random approvals.** If a share $\varepsilon$ of the applicants in $[t_0, t_1)$ is approved at random, the variance of the estimate is approximately $s\,\sigma^2 / (n\varepsilon)$, where $s$ is the share of applicants in the interval and $\sigma^2$ the mean squared profit of a loan there. Halving the standard error takes four times the approvals. The expected cost is $-\varepsilon\,\theta$ per applicant, with $\theta$ the true change, so it is at most the share $\varepsilon$ of the loss that a wrong move of the cut-off would cause. Random approvals above $t_1$ cost more and do not enter the estimate.
 
 **Assumptions.** Approval probabilities must be recorded at decision time and not reconstructed. Applicants are independent, outcomes do not depend on the number of approvals, and all applicants accept the offer; with partial take-up the outcome is observed for booked loans only and $e_i$ must include the probability of booking. The PD model must be fitted on data from before the log, as here, or cross-fitted. Results hold for the applicant mix of the log, and two years must pass before its outcomes are complete.
+### 16.11 Calibration within intersecting segments
+
+Let $\mathcal S$ be a family of overlapping segments, here the bands of age, utilization, delinquency count, income, debt ratio and dependents and all their pairwise intersections. PDs are calibrated on $S$ if $\mathbb E[y - \hat p \mid S] = 0$. With
+
+$$
+z_S = \frac{\sum_{i \in S} (y_i - \hat p_i)}{\sqrt{\sum_{i \in S} \hat p_i (1 - \hat p_i)}},
+$$
+
+the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S |z_S|$ when the outcomes are independent draws with probabilities $\hat p_i$. The point is found by simulating 500 outcome vectors (the idea of Westfall and Young, 1993). Overlapping segments have correlated statistics, so this limit is lower than that of Bonferroni and keeps the probability of any false flag at 5%.
+
+**Correction.** Multicalibration asks for calibration on $S$ at every level of the PD (Hébert-Johnson et al., 2018). Cells are the segments crossed with four bands of the current PD. The procedure takes the cell with the largest $|z|$, adds the shift $\operatorname{logit} \bar y - \operatorname{logit} \bar p$ to the log-odds of its members, recomputes the bands, and repeats until no $|z|$ exceeds the simulated limit for cells. For a new applicant the same shifts are applied in the same order. The published algorithm stops at a fixed tolerance on the gap; a statistical limit is used here so that the correction does not chase noise in small cells.
+
+**Reading.** Corrections move applicants with equal scores apart, so discrimination and decisions change, unlike under Platt scaling. A flagged pair usually means a missing interaction, and adding it to the model is preferable because the term can be explained and monitored. Reason codes are computed from the model and not from the corrections, so corrected PDs must not be used for declines unless the corrections enter the attribution. Segments contain age, which Regulation B permits in an empirically derived, demonstrably and statistically sound system only if the age of an elderly applicant is not given a negative factor or value. Cells with fewer than 100 applicants are not audited.
 ## References
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
@@ -687,6 +700,7 @@ Standard errors are those of the mean of the summands, with the linearized summa
 - Hardt, M., Price, E., and Srebro, N. (2016). Equality of opportunity in supervised learning. *Advances in Neural Information Processing Systems*, 29.
 - Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., and Rosati, R. A. (1982). Evaluating the yield of medical tests. *JAMA*, 247(18), 2543-2546.
 - Hastie, T., and Tibshirani, R. (1990). *Generalized Additive Models*. Chapman and Hall.
+- Hébert-Johnson, Ú., Kim, M. P., Reingold, O., and Rothblum, G. N. (2018). Multicalibration: Calibration for the (computationally-identifiable) masses. *Proceedings of the 35th International Conference on Machine Learning*, PMLR 80, 1939-1948.
 - Horvitz, D. G., and Thompson, D. J. (1952). A generalization of sampling without replacement from a finite universe. *Journal of the American Statistical Association*, 47(260), 663-685.
 - Hosmer, D. W., and Lemeshow, S. (1980). Goodness of fit tests for the multiple logistic regression model. *Communications in Statistics: Theory and Methods*, 9(10), 1043-1069.
 - International Accounting Standards Board (2014). *IFRS 9 Financial Instruments*. IFRS Foundation.
@@ -733,6 +747,7 @@ Standard errors are those of the mean of the summands, with the linearized summa
 - Vovk, V., Gammerman, A., and Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
 - Vovk, V., Petej, I., and Fedorova, V. (2015). Large-scale probabilistic predictors with and without guarantees of validity. *Advances in Neural Information Processing Systems*, 28.
 - Wachter, S., Mittelstadt, B., and Russell, C. (2018). Counterfactual explanations without opening the black box: Automated decisions and the GDPR. *Harvard Journal of Law and Technology*, 31(2), 841-887.
+- Westfall, P. H., and Young, S. S. (1993). *Resampling-Based Multiple Testing: Examples and Methods for p-Value Adjustment*. Wiley.
 - Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259.
 - Wood, S. N. (2017). *Generalized Additive Models: An Introduction with R* (2nd ed.). Chapman and Hall/CRC.
 - Zadrozny, B., and Elkan, C. (2002). Transforming classifier scores into accurate multiclass probability estimates. *Proceedings of the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 694-699.

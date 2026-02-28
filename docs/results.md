@@ -30,6 +30,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Interaction strength (synthetic data)](#interaction-strength-synthetic-data)
   - [Global surrogate of the boosted model (synthetic data)](#global-surrogate-of-the-boosted-model-synthetic-data)
   - [Fairness mitigation (synthetic data)](#fairness-mitigation-synthetic-data)
+  - [Calibration of intersecting segments (synthetic data)](#calibration-of-intersecting-segments-synthetic-data)
 - [Portfolio risk parameters](#portfolio-risk-parameters)
   - [Time to default (synthetic data)](#time-to-default-synthetic-data)
   - [Staging and expected credit loss (synthetic data)](#staging-and-expected-credit-loss-synthetic-data)
@@ -384,6 +385,31 @@ The boosted model has a test AUC of 0.733. A depth-3 tree explains 78% of the va
 
 The four-fifths floor is the cheapest way to meet the four-fifths rule, but it misses it slightly on the test sample (0.790) because the floor was met exactly on the calibration sample; a margin above 0.8 is needed in practice. Reweighing keeps a single cut-off, so it applies one standard to all applicants, and meets the rule at about 9% of profit. The parity rules remove most of the disparity at 13% to 16% of profit. Reproduce with `credit-risk fairness-mitigation --n 20000`.
 
+### Calibration of intersecting segments (synthetic data)
+
+Each of 20 draws has 30,000 synthetic applicants with a 15% default rate, split equally into training, calibration and test samples. The model is an additive logistic regression. In the second setting the generator contains a utilization by age effect that the model cannot represent. The audit covers 122 segments, the bands of six inputs and all their pairs, and flags a segment when its standardized gap between default rate and mean PD exceeds the 95% point of the largest gap among all segments under true PDs (about 3.5). Platt scaling and multicalibration are fitted on the calibration sample; boosting is fitted on the training and calibration samples together.
+
+| Interaction | PDs | Largest absolute $z$ | Segments flagged | ECE | AUC | Approval rate | Decisions changed | Profit per applicant |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| none | Logistic | 3.17 | 0.80 | 0.009 | 0.772 | 0.697 | | 0.0271 |
+| none | Platt | 3.01 | 0.40 | 0.009 | 0.772 | 0.696 | 0.015 | 0.0271 |
+| none | Multicalibrated | 3.17 | 0.80 | 0.009 | 0.772 | 0.696 | 0.001 | 0.0270 |
+| none | Boosting | 3.32 | 1.05 | 0.010 | 0.767 | 0.699 | 0.065 | 0.0264 |
+| planted | Logistic | 9.03 | 4.60 | 0.020 | 0.780 | 0.689 | | 0.0298 |
+| planted | Platt | 8.83 | 4.45 | 0.020 | 0.780 | 0.688 | 0.014 | 0.0297 |
+| planted | Multicalibrated | 5.05 | 2.90 | 0.012 | 0.784 | 0.718 | 0.037 | 0.0304 |
+| planted | Boosting | 3.24 | 0.60 | 0.010 | 0.798 | 0.730 | 0.092 | 0.0311 |
+
+Segments of one draw with the planted effect:
+
+| Segment | Applicants | Default rate | Mean PD, logistic | Mean PD, multicalibrated | Approved, logistic | Approved, multicalibrated |
+| --- | --- | --- | --- | --- | --- | --- |
+| Age 55 and over, utilization below 0.3 | 1,842 | 0.101 | 0.053 | 0.079 | 0.940 | 0.940 |
+| Age 55 and over, utilization 0.7 and over | 637 | 0.088 | 0.198 | 0.136 | 0.542 | 0.777 |
+| Age under 35, utilization 0.7 and over | 230 | 0.648 | 0.448 | 0.694 | 0.000 | 0.000 |
+| Age under 35, utilization below 0.3 | 675 | 0.113 | 0.168 | 0.129 | 0.647 | 0.772 |
+
+The overall calibration error of the misspecified model is 0.020, while its PDs for older borrowers are wrong by a factor of about two, too low at low utilization and too high at high utilization. A map of the score alone cannot repair this, because the errors have opposite signs at the same PD. Multicalibration applies 5.6 corrections on average, nearly halves the largest gap and raises AUC slightly, and more older borrowers with high utilization are approved as a result, at a rate closer to their risk. It does not finish the job: gaps remain in 19 of 20 draws, because corrections are estimated from cells of a few hundred applicants and stop when no cell is significant. Boosting, which can represent the effect, does better on every measure, so the audit is most useful as evidence that the model form is wrong, and the correction as a remedy when the model cannot be replaced. Without the planted effect multicalibration makes a correction in one draw of 20, in line with its 5% level, and changes almost nothing. The additive logistic model is still flagged in 30% of those draws, since its engineered features only approximate the generator. Reproduce with `credit-risk multicalibration`.
 ## Portfolio risk parameters
 
 ### Time to default (synthetic data)

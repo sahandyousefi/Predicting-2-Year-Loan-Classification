@@ -135,7 +135,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 32: Validation and modeling VI
 
-- [ ] 32.4 Subgroup calibration audit over intersections of inputs, with multicalibration post-processing and its effect on discrimination and approvals
 
 ## Phase 33: LLM applications IX
 
@@ -295,3 +294,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-27: 32.1 H-measure with the cost distribution derived from the LGD and margin assumptions, compared with AUC and expected maximum profit on models whose ROC curves cross
 - [x] 2026-02-27: 32.2 Upper confidence bounds for the PDs of low-default grades (Pluto and Tasche), with independent and correlated defaults, and their effect on IRB capital
 - [x] 2026-02-28: 32.3 Off-policy evaluation of a new cut-off from logged decisions with a random approval share: inverse propensity, self-normalized and doubly robust estimates against the known profit of synthetic applicants
+- [x] 2026-02-28: 32.4 Subgroup calibration audit over intersections of inputs, with multicalibration post-processing and its effect on discrimination and approvals

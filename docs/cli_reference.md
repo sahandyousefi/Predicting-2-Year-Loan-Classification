@@ -582,6 +582,21 @@ Drift, calibration and alert report.
 | `--output-dir` |  | directory for the output files |
 | `--fail-on` | `red` | lowest alert level that gives exit status 1; one of `amber`, `red`, `none` |
 
+## multicalibration
+
+Calibration of intersecting segments and its repair.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--config` |  | YAML configuration; package defaults if absent |
+| `--interactions` | `0.0 2.0` | strengths of the utilization by age effect missing from the model |
+| `--n` | `30000` | number of synthetic rows |
+| `--base-rate` | `0.15` | default rate of the synthetic data |
+| `--repeats` | `20` | repetitions with new random draws |
+| `--top` | `6` | segments printed |
+| `--seed` | `0` | random seed |
+| `--output-dir` |  | directory for the output files |
+
 ## multiplicity
 
 Decisions across near-optimal models.

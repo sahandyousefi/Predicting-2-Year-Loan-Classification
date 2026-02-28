@@ -34,6 +34,7 @@ credit-risk rating-stability --window 12 --step 2 --panel-months 4 --model logis
 credit-risk surrogate --model hist_gbm --depths 1 2 3 4 6 --rules-depth 3
 credit-risk reason-stability --models logistic scorecard --noise 0.01 0.05 0.1
 credit-risk fairness-mitigation --ratio 0.8
+credit-risk multicalibration --interactions 0 1 2 --repeats 5
 ```
 
 ## Scoring and monitoring

@@ -138,7 +138,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 33: LLM applications IX
 
-- [ ] 33.1 Prediction-powered inference for notice and answer quality: LLM judge scores on many outputs corrected by a small reviewed sample, with coverage and interval width against the reviewed sample alone
 - [ ] 33.2 Paired tests for prompt version changes: exact McNemar test, sequential stopping and the number of cases needed to detect a given change in accuracy
 - [ ] 33.3 Indirect prompt injection through retrieved policy sections and complaint text, with detection and containment rates for the assistant and the question answering path
 - [ ] 33.4 Conformal risk control for claim filtering in policy answers: a bound on the expected share of unsupported claims that reach the reader
@@ -295,3 +294,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-27: 32.2 Upper confidence bounds for the PDs of low-default grades (Pluto and Tasche), with independent and correlated defaults, and their effect on IRB capital
 - [x] 2026-02-28: 32.3 Off-policy evaluation of a new cut-off from logged decisions with a random approval share: inverse propensity, self-normalized and doubly robust estimates against the known profit of synthetic applicants
 - [x] 2026-02-28: 32.4 Subgroup calibration audit over intersections of inputs, with multicalibration post-processing and its effect on discrimination and approvals
+- [x] 2026-02-28: 33.1 Prediction-powered inference for notice and answer quality: LLM judge scores on many outputs corrected by a small reviewed sample, with coverage and interval width against the reviewed sample alone

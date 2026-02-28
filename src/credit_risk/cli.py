@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections.abc import Callable, Sequence
 
@@ -1803,6 +1804,57 @@ def _judge_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _judge_ppi(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.prediction_powered import (
+        JudgeProfile,
+        coverage_study,
+        estimate_from_reviews,
+        offline_judge_profile,
+        reviews_needed,
+    )
+
+    if args.reviews:
+        print(to_markdown(estimate_from_reviews(pd.read_csv(args.reviews)).round(4)))
+        return 0
+    judges = [
+        offline_judge_profile(),
+        JudgeProfile("lenient", 0.5, 0.01),
+        JudgeProfile("strict", 0.9, 0.15),
+        JudgeProfile("uninformative", 0.2, 0.2),
+    ]
+    table = coverage_study(
+        judges,
+        args.pass_rate,
+        args.n_reviewed,
+        args.n_total,
+        args.repeats,
+        seed=args.seed,
+    )
+    needed = []
+    for judge in judges:
+        alone, with_judge = reviews_needed(
+            args.pass_rate, judge, args.half_width, args.n_total
+        )
+        needed.append(
+            {
+                "judge": judge.name,
+                "recall": round(judge.recall, 3),
+                "false_alarm": judge.false_alarm,
+                "reviews_alone": math.ceil(alone),
+                "reviews_with_judge": math.ceil(with_judge),
+            }
+        )
+    print(to_markdown(table.round(4)))
+    print(f"\nReviews for an interval of plus or minus {args.half_width:g}\n")
+    print(to_markdown(pd.DataFrame(needed)))
+    if args.output:
+        table.to_csv(args.output, index=False)
+    return 0
+
+
 def _complaints(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.client import get_client
@@ -3218,6 +3270,30 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--show-misses", action="store_true")
     p.set_defaults(func=_judge_eval)
 
+    p = sub.add_parser(
+        "judge-ppi", help="pass rate from a judge and a small reviewed sample"
+    )
+    p.add_argument(
+        "--reviews",
+        default=None,
+        help="CSV with judge scores and partly filled reviewer scores; "
+        "without it the simulation study runs",
+    )
+    p.add_argument(
+        "--pass-rate", type=float, default=0.9, help="true share of good outputs"
+    )
+    p.add_argument("--n-reviewed", type=int, default=200, help="reviewed outputs")
+    p.add_argument("--n-total", type=int, default=5000, help="outputs judged")
+    p.add_argument(
+        "--half-width",
+        type=float,
+        default=0.03,
+        help="target half-width of the interval for the sample size table",
+    )
+    p.add_argument("--repeats", type=int, default=4000)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_judge_ppi)
     p = sub.add_parser("prompt-regression", help="prompt lock and snapshot check")
     p.add_argument("--update-lock", action="store_true", help="lock new versions")
     p.add_argument(

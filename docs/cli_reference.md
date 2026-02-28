@@ -447,6 +447,21 @@ Agreement and bias checks of a notice judge.
 | `--own-author` |  | author sharing the judge model |
 | `--show-misses` | flag | list the cases the checks get wrong |
 
+## judge-ppi
+
+Pass rate from a judge and a small reviewed sample.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--reviews` |  | CSV with judge scores and partly filled reviewer scores; without it the simulation study runs |
+| `--pass-rate` | `0.9` | true share of good outputs |
+| `--n-reviewed` | `200` | reviewed outputs |
+| `--n-total` | `5000` | outputs judged |
+| `--half-width` | `0.03` | target half-width of the interval for the sample size table |
+| `--repeats` | `4000` | repetitions with new random draws |
+| `--seed` | `0` | random seed |
+| `--output` |  | output file |
+
 ## label-noise
 
 Label noise sensitivity and detection.

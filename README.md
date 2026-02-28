@@ -49,6 +49,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | Are reason codes stable? | 5% noise in stated inputs leaves the first reason unchanged for 97.5% of applicants, but a refit on a resample changes the ordered list for about 70% ([study](docs/results.md#reason-code-stability-synthetic-data)) |
 | How early is drift seen? | A CUSUM chart flags a one-point rise in the default rate after a median of nine batches of 200, while the PSI of a single batch does not move ([study](docs/results.md#sequential-monitoring-synthetic-data)) |
 | When can an extracted field be trusted? | Agreement between repeated extractions separates right from wrong values almost perfectly under simulated errors; confidence stated by the model is close in level but ranks errors poorly ([study](docs/results.md#verbalized-against-agreement-based-confidence-synthetic-applications)) |
+| Can an LLM judge replace reviewers? | Not alone: the 95% interval of a judge that misses 13% of bad notices contains the true pass rate in 10% of simulated samples. Corrected by 200 random reviews it does in 94%, with the precision of about 860 reviews ([study](docs/results.md#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)) |
 
 ## What the project covers
 

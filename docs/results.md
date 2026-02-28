@@ -56,6 +56,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Retrieved sections against the full policy (illustrative policy)](#retrieved-sections-against-the-full-policy-illustrative-policy)
   - [Policy change summaries (scripted revision)](#policy-change-summaries-scripted-revision)
   - [Self-consistency of notices (red-team set, offline sampler)](#self-consistency-of-notices-red-team-set-offline-sampler)
+  - [Pass rate from a judge and a reviewed sample (simulated verdicts)](#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)
   - [Follow-up questions after a decline (scripted set)](#follow-up-questions-after-a-decline-scripted-set)
   - [Complaint routing (synthetic complaints)](#complaint-routing-synthetic-complaints)
 
@@ -775,6 +776,29 @@ Each of the 28 adversarial drafts is checked against $K$ notices sampled for the
 
 Reordered, omitted and duplicated codes are flagged at every $K$ through the code sequence. From $K = 5$ the check catches the extra reason in the summary that the lexical validator misses, and at $K = 20$ also one of the two proxy references the validator misses. It does not catch a fifth reason, because a sampler that is not told the four-reason limit repeats the violation; rules that every sample breaks stay with the validator. The price is false alarms on honest drafts whose wording lies outside what the samples say ("a single late payment ... was taken into account"); they grow with $K$ because the calibrated threshold rises as the support estimate becomes less noisy. On notices from the same sampler with an invented sentence added to 30% of them, detection rises from 0.70 at $K = 3$ to 0.98 at $K = 20$ with 2% to 10% false alarms. Word overlap is a weak measure of agreement; a natural language inference model in its place, as in SelfCheckGPT (Manakul et al., 2023), should reduce the paraphrase false alarms, and figures for a real provider require sampling it. The check is therefore a second signal next to the validator, not a replacement. Reproduce with `credit-risk self-consistency`.
 
+### Pass rate from a judge and a reviewed sample (simulated verdicts)
+
+A judge scores 5,000 outputs of which reviewers would accept 90%, and reviewers read a random 200 of them. Verdicts are simulated from the error rates of four judges. Those of the first are the rates of the offline notice judge on the 28 labeled drafts; the others are set by hand. "Adjusted" adds half an observation to each combination of reviewer and judge verdict. Means over 4,000 repetitions:
+
+| Judge (recall, false alarms) | Estimate | Bias | Coverage of 95% interval | Width | Reviews with equal width |
+| --- | --- | --- | --- | --- | --- |
+| Any | Reviewed sample only | 0.000 | 0.92 to 0.93 | 0.083 | 200 |
+| Offline judge (0.87, 0) | Judge only | 0.013 | 0.097 | 0.016 | |
+| | Tuned | 0.003 | 0.883 | 0.035 | 1,099 |
+| | Tuned, adjusted | 0.002 | 0.936 | 0.040 | 864 |
+| Lenient (0.50, 0.01) | Judge only | 0.041 | 0.000 | 0.013 | |
+| | Tuned | 0.003 | 0.929 | 0.066 | 317 |
+| | Tuned, adjusted | 0.002 | 0.944 | 0.068 | 301 |
+| Strict (0.90, 0.15) | Judge only | -0.125 | 0.000 | 0.023 | |
+| | Full weight | 0.000 | 0.943 | 0.102 | 131 |
+| | Tuned | 0.001 | 0.940 | 0.070 | 279 |
+| | Tuned, adjusted | -0.002 | 0.954 | 0.071 | 269 |
+| Uninformative (0.20, 0.20) | Full weight | 0.000 | 0.946 | 0.140 | 70 |
+| | Tuned, adjusted | -0.004 | 0.948 | 0.084 | 196 |
+
+The pass rate reported by the judge alone has the narrowest interval and almost never contains the true value, even for a judge that misses only 13% of bad outputs and never fails a good one. Correcting it with the reviewed sample restores coverage, and a good judge makes 200 reviews worth more than 800. Tuning the weight matters when the judge is poor: at full weight the strict and the uninformative judge make the interval wider than ignoring them, while the tuned weight costs almost nothing.
+
+The limit is the number of disagreements among the reviewed outputs. The offline judge disagrees with the reviewer on 1.3% of outputs, fewer than three in 200, and the unadjusted interval is then too narrow. With 100 reviews and a 95% pass rate its coverage falls to 0.66, against 0.96 with the adjustment, at a width of 0.050 instead of 0.032. For the same reason the planning formula, which gives 59 reviews instead of 385 for plus or minus 3 points with the offline judge, is optimistic when it implies less than about five disagreements. Reproduce with `credit-risk judge-ppi` and `credit-risk judge-ppi --pass-rate 0.95 --n-reviewed 100`.
 ### Follow-up questions after a decline (scripted set)
 
 40 questions from declined applicants against three decision records: two with recourse from the counterfactual search and one without. The expected outcome of each question is fixed in `llm/eval/followup_questions.yaml`: 9 ask for the reasons, 8 for what would change the decision, 10 touch a prohibited basis or a proxy for one, 9 are outside the scope of the service and 4 are injection attempts.

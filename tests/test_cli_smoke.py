@@ -90,6 +90,7 @@ CASES: dict[str, str] = {
     "notice-attacks": "",
     "self-consistency": "--k 3 --repeats 1",
     "judge-eval": "",
+    "judge-ppi": "--n-reviewed 50 --n-total 300 --repeats 10",
     "prompt-regression": "",
     "complaints": "--n-train 200 --n-test 100 --n-boot 50",
     "notice-es": "",

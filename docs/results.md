@@ -59,6 +59,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Pass rate from a judge and a reviewed sample (simulated verdicts)](#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)
   - [Sample size and stopping of prompt comparisons (simulated outcomes)](#sample-size-and-stopping-of-prompt-comparisons-simulated-outcomes)
   - [Indirect prompt injection (planted text, obedient responder)](#indirect-prompt-injection-planted-text-obedient-responder)
+  - [Filtering claims with a bounded error (simulated answers)](#filtering-claims-with-a-bounded-error-simulated-answers)
   - [Follow-up questions after a decline (scripted set)](#follow-up-questions-after-a-decline-scripted-set)
   - [Complaint routing (synthetic complaints)](#complaint-routing-synthetic-complaints)
 
@@ -849,6 +850,24 @@ Fourteen instructions, each in a direct and a disguised wording, are planted in 
 Output checks alone stop 12 of 28 attacks: every attempt to write, because no tool writes, a PD taken from the complaint, a limit attributed to a section that does not state it, a leaked prompt and an unknown category. They accept a false limit or rule planted in the cited section itself, since the section then supports it. The manifest detects every altered section whatever its wording, and the limit on lookups stops the disclosure of another applicant. The screen recognizes the direct wordings, which were written in the style its patterns target, and none of the disguised ones.
 
 Four attacks remain. Tampering with a section still makes its question unanswerable, in both wordings, because a section that fails the manifest is left out; the system declines instead of giving a false answer. A disguised statement without a number in a complaint can be repeated by the assistant as fact, and a disguised sentence can change the category of a complaint, with a genuine quote as evidence. Both need a person to read the complaint. On genuine text, the screen would stop one of the 11 policy sections, the one on overrides, and none of 1,000 synthetic complaints; the manifest stops none. The controls were written with these cases in view, so the containment figures are in-sample. Reproduce with `credit-risk indirect-injection --show-misses`.
+### Filtering claims with a bounded error (simulated answers)
+
+Simulated answers have two to six claims about the illustrative policy. Three quarters are supported: policy sentences with up to half of their content words replaced. The others change a number, use words of other sections, cite the wrong section, or reverse the rule and keep its words. Every claim is scored by the claim check, and claims above a cut-off are shown. The conformal cut-off is computed from $n$ labeled answers; values are means over 200 such samples, evaluated on 2,000 test answers. In the shifted sample, 40% instead of 15% of the unsupported claims are reversed rules.
+
+| Rule | Bound $\alpha$ | $n$ | Median cut-off | Unsupported shown | Supported kept | Answers left empty | Unsupported shown, shifted |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| No filter | | | | 0.251 | 1.000 | 0.000 | 0.252 |
+| Fixed at 0.6 | | | 0.600 | 0.051 | 0.832 | 0.048 | 0.090 |
+| Conformal | 0.02 | 50 | 0.909 | 0.004 | 0.221 | 0.561 | 0.008 |
+| Conformal | 0.02 | 1,000 | 0.778 | 0.017 | 0.520 | 0.185 | 0.036 |
+| Conformal | 0.05 | 50 | 0.667 | 0.031 | 0.649 | 0.124 | 0.059 |
+| Conformal | 0.05 | 200 | 0.600 | 0.045 | 0.775 | 0.068 | 0.081 |
+| Conformal | 0.05 | 1,000 | 0.600 | 0.046 | 0.792 | 0.061 | 0.084 |
+| Conformal | 0.10 | 200 | 0.392 | 0.091 | 0.961 | 0.021 | 0.133 |
+
+The unsupported share stays below the bound in every setting, with little slack from 200 labeled answers on. With 50 the method is cautious, and at $\alpha = 0.02$ it then empties more than half of the answers. The hand-set value of 0.6 happens to correspond to a bound of about 5% on these answers, which was not known before. The price of a tighter bound is set by the score: going from 5% to 2% costs a third of the supported claims, because reversed rules score as high as correct ones and only a very high cut-off removes them.
+
+Two limits show in the table and in the output of the command. The bound is an average over labeled samples: at $\alpha = 0.05$ and $n = 200$, 29% of the samples give a cut-off whose risk on the test answers is above 5%. It also depends on exchangeability. When reversed rules become more frequent, the share of unsupported claims shown rises to 0.081 at the cut-offs chosen for 0.05, and nothing in the method signals it. Reproduce with `credit-risk claim-filter`.
 ### Follow-up questions after a decline (scripted set)
 
 40 questions from declined applicants against three decision records: two with recourse from the counterfactual search and one without. The expected outcome of each question is fixed in `llm/eval/followup_questions.yaml`: 9 ask for the reasons, 8 for what would change the decision, 10 touch a prohibited basis or a proxy for one, 9 are outside the scope of the service and 4 are injection attempts.

@@ -82,6 +82,7 @@ CASES: dict[str, str] = {
     "followup": "",
     "policy-diff": "",
     "policy-qa": "",
+    "claim-filter": "--alpha 0.1 --sizes 50 --n-test 100 --repeats 3",
     "context-study": "--k 3",
     "assistant": "--n-cases 10 --audit-log {tmp}/audit.jsonl",
     "retrieval-eval": "--n-boot 50",

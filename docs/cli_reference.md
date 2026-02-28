@@ -130,6 +130,20 @@ Chunking strategies for retrieval.
 | `--n-boot` | `2000` | bootstrap replicates |
 | `--output` |  | output file |
 
+## claim-filter
+
+Cut-off that bounds unsupported claims in answers.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--labels` |  | CSV of reviewed claims with answer, score and supported; without it the simulation study runs |
+| `--alpha` | `0.02 0.05 0.1` | bounds on the unsupported share of an answer |
+| `--sizes` | `50 200 1000` | labeled answers per calibration sample |
+| `--n-test` | `2000` | simulated test answers |
+| `--repeats` | `200` | repetitions with new random draws |
+| `--seed` | `0` | random seed |
+| `--output` |  | output file |
+
 ## collinearity
 
 VIF, correlation clusters and signs.
@@ -761,6 +775,7 @@ Policy question answering and faithfulness.
 | `--provider` | `rules` | 'rules' for the extractive baseline, otherwise an LLM provider |
 | `--judge` |  | provider for the claim judge |
 | `--k` | `3` | number of retrieved sections |
+| `--claim-cutoff` |  | show only claims of --question scored above this value |
 
 ## power
 

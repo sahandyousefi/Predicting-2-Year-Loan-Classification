@@ -73,6 +73,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Sample sizes of the exact McNemar test for prompt comparisons and a study of stopping rules (`credit-risk prompt-power`), and `credit-risk prompt-report --sequential`, which compares two versions in batches with an always-valid test and stops once they differ.
 - Indirect prompt injection (`credit-risk indirect-injection`): 14 instructions planted in policy sections and complaints in a direct and a disguised wording, run against a responder that obeys them, with detection and containment by surface.
 - Manifest of approved policy sections (`credit-risk policy-manifest`), and attachments for the analyst assistant that are redacted, screened and never a source of figures.
+- Claim filtering for policy answers (`credit-risk claim-filter`): a cut-off chosen by conformal risk control that bounds the expected share of unsupported claims shown, a study on simulated answers with and without a shift in the kinds of error, and `credit-risk policy-qa --claim-cutoff`.
 
 ### Changed
 

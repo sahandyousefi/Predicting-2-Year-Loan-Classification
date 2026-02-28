@@ -152,6 +152,17 @@ and unsupported otherwise. The numeric condition catches the failure that matter
 
 **Retrieval or full context.** With a policy this short, the whole document fits in a prompt, so retrieval must earn its place. `context_study` in `llm.policy_qa` runs the evaluation once per retriever and $k$ and once with `FullContext`, which returns every section in document order, and reports context recall (the share of relevant sections shown, an upper bound on accuracy for any reader), answer accuracy, claim faithfulness, citation precision and mean prompt tokens from the usage log. With BM25 and the extractive reader, $k = 2$ already shows every relevant section for the 12 covered questions, and the full policy costs 913 prompt tokens against 374 at $k = 3$. Its advantage is on paraphrased questions, where context recall at $k = 3$ is 0.57 against 1.00. Whether a model turns that into accuracy, or loses accuracy to the longer input (Liu et al., 2024), is a property of the model and is measured with a provider.
 
+**Cut-off for showing claims.** The coverage threshold of 0.6 is a convention and says nothing about how many unsupported claims pass it. `llm/claim_filter.py` replaces it by a cut-off with a stated bound. Each claim has a score $s$, its word coverage, set to zero when a number is missing from the cited text or a citation is absent or invalid. Claims with $s > \lambda$ are shown. For answer $i$ with $k_i$ claims let
+
+$$L_i(\lambda) = \frac{1}{k_i}\,\#\{\text{unsupported claims of answer } i \text{ with } s > \lambda\},$$
+
+which cannot rise with $\lambda$. Given $n$ answers whose claims a reviewer has labeled, conformal risk control (Angelopoulos, Bates, Fisch et al., 2024) takes
+
+$$\hat\lambda = \inf\left\{\lambda : \frac{1}{n + 1}\left(\sum_{i=1}^{n} L_i(\lambda) + 1\right) \le \alpha\right\}$$
+
+and guarantees $\mathbb E[L_{n+1}(\hat\lambda)] \le \alpha$ for a new answer exchangeable with the labeled ones, in finite samples and whatever the quality of the score. If $n < 1/\alpha - 1$ no claim is shown. The expectation runs over the labeled sample as well as the new answer, so a given sample can lead to a cut-off whose risk is somewhat above $\alpha$. The bound is on the share of all claims in the answer; the share among the claims shown is larger and is reported but not controlled, because it can rise when supported claims are removed. Mohri and Hashimoto (2024) bound the probability of any unsupported claim instead, which suits short answers where one error matters as much as several.
+
+`credit-risk claim-filter --labels file.csv` computes $\hat\lambda$ from reviewed claims, and `credit-risk policy-qa --question "..." --claim-cutoff 0.7` applies a cut-off and rebuilds the answer from the remaining claims. The guarantee ends when answers change: after a change of model, prompt or policy the labeled sample must be drawn again.
 ### 3.7 Guardrails for applicant text
 
 Any free text supplied by an applicant is untrusted input that may be placed in a prompt, which makes the system exposed to direct and indirect prompt injection (Perez and Ribeiro, 2022; Greshake et al., 2023). Before use, text is normalized to Unicode NFKC, stripped of control characters, whitespace-collapsed and truncated to 500 characters. It is then screened with patterns for five attack families: instruction override, role change, prompt extraction, attempts to steer the decision, and chat-template delimiters (Markdown fences, role tags, `[INST]`, `<|im_start|>`, `### SYSTEM:` headers and `[[system]]` blocks). The patterns are matched on the sanitized text and on a de-obfuscated view of it, in which Cyrillic and Greek letters that look like Latin ones are mapped to Latin (NFKC normalization keeps them distinct), digits inside words that also contain letters are read as letters ("1gn0re"), letters separated by single spaces are joined, and base64 tokens of at least 16 characters that decode to printable ASCII are appended in decoded form. The view is used for screening only; the model receives the sanitized text. Flagged text is not sent to the model and the case goes to manual review.
@@ -470,6 +481,7 @@ The "without view" column is the screen before this evaluation existed, with the
 | Invented or swapped reason under a valid code | Each statement must name the topic of its code; at most four reasons | An extra reason stated in the summary rather than in the reason list |
 | Malformed output | Schema validation with paths, salvage of objects wrapped in prose, bounded repair loop with statistics per task and provider | Higher fallback rate for weaker models; repairs add calls and latency |
 | Unsupported policy claim in a summary | Citations restricted to retrieved identifiers | Uncited sentences are not verified against the excerpts |
+| Unsupported claim in a policy answer | Claims below a cut-off removed, with the expected share that passes bounded on labeled answers | Reversed rules keep a high score; the bound fails when they become more frequent than in the labeled sample |
 | Biased or unreliable LLM judge | Kappa against reviewer labels, both-order pairwise judging, self-preference test on tie pairs; pass rates corrected by a random reviewed sample | Small labeled sets give wide intervals; agreement measured on drafts written for the validator |
 | Wrong or derived number in monitoring commentary | Every number must equal a cited table cell up to the rounding written; all alerts must be named; template fallback | Qualitative wording, such as calling a large shift minor, is not checked |
 | Wrong number or direction in a model card draft | Sentence-level check against the cells of the training run: cited cells must exist, numbers must match up to the rounding written, a stated direction must match the sign of the one cited coefficient; failing sentences removed; template fallback per section; provenance table | Conclusions not supported by the cited numbers, such as a fairness claim drawn from a coefficient (two of two in the labeled set) |
@@ -504,6 +516,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 
 - Agresti, A., and Min, Y. (2005). Simple improved confidence intervals for comparing matched proportions. *Statistics in Medicine*, 24(5), 729-740.
 - Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I., and Zrnic, T. (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
+- Angelopoulos, A. N., Bates, S., Fisch, A., Lei, L., and Schuster, T. (2024). Conformal risk control. *International Conference on Learning Representations*.
 - Angelopoulos, A. N., Duchi, J. C., and Zrnic, T. (2023). PPI++: Efficient prediction-powered inference. *arXiv:2311.01453*.
 - Armitage, P., McPherson, C. K., and Rowe, B. C. (1969). Repeated significance tests on accumulating data. *Journal of the Royal Statistical Society: Series A*, 132(2), 235-244.
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
@@ -525,6 +538,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Manning, C. D., Raghavan, P., and Schutze, H. (2008). *Introduction to Information Retrieval*. Cambridge University Press.
 - Min, S., Krishna, K., Lyu, X., Lewis, M., Yih, W., Koh, P. W., Iyyer, M., Zettlemoyer, L., and Hajishirzi, H. (2023). FActScore: Fine-grained atomic evaluation of factual precision in long form text generation. *Proceedings of EMNLP*.
 - McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages. *Psychometrika*, 12(2), 153-157.
+- Mohri, C., and Hashimoto, T. (2024). Language models with conformal factuality guarantees. *Proceedings of the 41st International Conference on Machine Learning*, PMLR 235.
 - Panickssery, A., Bowman, S. R., and Feng, S. (2024). LLM evaluators recognize and favor their own generations. *Advances in Neural Information Processing Systems*, 37.
 - Perez, F., and Ribeiro, I. (2022). Ignore previous prompt: Attack techniques for language models. *NeurIPS ML Safety Workshop*.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.

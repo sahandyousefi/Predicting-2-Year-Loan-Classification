@@ -62,6 +62,8 @@ credit-risk noise-robustness --rates 0 0.02 0.05 0.1 0.2 --n 500
 credit-risk retrieval-eval --k 3
 credit-risk chunking-study --retriever bm25 --budget 120
 credit-risk policy-qa --question "When is high utilization referred to an analyst?"
+credit-risk policy-qa --question "When is high utilization referred to an analyst?" --claim-cutoff 0.7
+credit-risk claim-filter --alpha 0.05 --sizes 100 400
 credit-risk context-study --retrievers tfidf bm25 --k 1 2 3 5
 credit-risk assistant --question "What is the PD of applicant A0004?" --audit-log audit.jsonl
 credit-risk complaints --train-hard-rate 0 --test-hard-rate 1

@@ -1491,7 +1491,45 @@ def _fairness_mitigation(args: argparse.Namespace) -> int:
     return 0
 
 
+def _claim_filter(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.claim_filter import (
+        claim_filter_study,
+        conformal_cutoff,
+        labeled_answers,
+    )
+    from credit_risk.llm.retrieval import load_policy_corpus
+
+    if args.labels:
+        answers = labeled_answers(pd.read_csv(args.labels))
+        cutoffs = [
+            {
+                "alpha": a,
+                "answers": len(answers),
+                "cutoff": conformal_cutoff(answers, a),
+            }
+            for a in args.alpha
+        ]
+        print(to_markdown(pd.DataFrame(cutoffs).round(4)))
+        return 0
+    table = claim_filter_study(
+        load_policy_corpus(),
+        args.alpha,
+        args.sizes,
+        n_test=args.n_test,
+        repeats=args.repeats,
+        seed=args.seed,
+    )
+    print(to_markdown(table.round(3)))
+    if args.output:
+        table.to_csv(args.output, index=False)
+    return 0
+
+
 def _policy_qa(args: argparse.Namespace) -> int:
+    from credit_risk.llm.claim_filter import filter_answer
     from credit_risk.llm.client import LLMClient, MockLLM, get_client
     from credit_risk.llm.policy_qa import (
         answer_question,
@@ -1509,6 +1547,10 @@ def _policy_qa(args: argparse.Namespace) -> int:
     retriever = TfidfRetriever(load_policy_corpus())
     if args.question:
         result = answer_question(args.question, retriever, client, args.k, judge=judge)
+        if args.claim_cutoff is not None:
+            total = len(result.claims)
+            result = filter_answer(result, args.claim_cutoff)
+            print(f"{len(result.claims)} of {total} claims shown")
         for claim in result.claims:
             print(f"[{claim.label}] {claim.text} {list(claim.citations)}")
         print(f"faithfulness: {result.faithfulness:.2f}")
@@ -3302,6 +3344,35 @@ def build_parser() -> argparse.ArgumentParser:
         "--update", action="store_true", help="approve the current text of all sections"
     )
     p.set_defaults(func=_policy_manifest)
+    p = sub.add_parser(
+        "claim-filter", help="cut-off that bounds unsupported claims in answers"
+    )
+    p.add_argument(
+        "--labels",
+        default=None,
+        help="CSV of reviewed claims with answer, score and supported; "
+        "without it the simulation study runs",
+    )
+    p.add_argument(
+        "--alpha",
+        type=float,
+        nargs="+",
+        default=[0.02, 0.05, 0.1],
+        help="bounds on the unsupported share of an answer",
+    )
+    p.add_argument(
+        "--sizes",
+        type=int,
+        nargs="+",
+        default=[50, 200, 1000],
+        help="labeled answers per calibration sample",
+    )
+    p.add_argument("--n-test", type=int, default=2000, help="simulated test answers")
+    p.add_argument("--repeats", type=int, default=200)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_claim_filter)
+
     p = sub.add_parser("policy-qa", help="policy question answering and faithfulness")
     p.add_argument("--question", default=None, help="answer one question")
     p.add_argument(
@@ -3311,6 +3382,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--judge", default=None, help="provider for the claim judge")
     p.add_argument("--k", type=int, default=3)
+    p.add_argument(
+        "--claim-cutoff",
+        type=float,
+        default=None,
+        help="show only claims of --question scored above this value",
+    )
     p.set_defaults(func=_policy_qa)
 
     p = sub.add_parser(

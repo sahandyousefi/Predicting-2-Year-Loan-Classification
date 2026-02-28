@@ -155,7 +155,7 @@ Language models are used where the input or the output is text, behind checks th
 
 - Notices may cite only the reason codes of the decision, in order, without any prohibited basis or proxy for one. A draft that fails after a retry is replaced by a template.
 - An extracted field is accepted only with a verbatim quote from the application that contains its value, and model inputs always take the bureau value when one exists.
-- Answers, commentary and summaries are verified claim by claim: numbers must appear in the cited source, and unsupported sentences are removed.
+- Answers, commentary and summaries are verified claim by claim: numbers must appear in the cited source, and unsupported sentences are removed. For policy answers the cut-off can be set so that the expected share of unsupported claims that remain stays below a stated bound.
 - Personal data is redacted before a prompt is built, applicant text is screened for prompt injection, policy sections must match their approved fingerprints, and the analyst assistant can only read records the question names.
 - Prompts are versioned and locked by fingerprint. A new version is promoted on a paired test against the current one.
 

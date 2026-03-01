@@ -76,6 +76,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Claim filtering for policy answers (`credit-risk claim-filter`): a cut-off chosen by conformal risk control that bounds the expected share of unsupported claims shown, a study on simulated answers with and without a shift in the kinds of error, and `credit-risk policy-qa --claim-cutoff`.
 - Mutation testing of the metric, capital and reason code modules (`make mutation`, weekly in CI), with reviewed survivors in `scripts/mutation_reviewed.yaml` and new tests for the gaps it found.
 - Latency budget of the scoring path in CI (`make latency`): the fastest of repeated calls relative to a reference workload, against a stored baseline with a tolerance of 1.75.
+- Default and prepayment as competing risks (`credit-risk competing-risks`): cause-specific discrete-time hazards, the cumulative incidence of default in a form that the term structure and expected credit loss functions accept, the Aalen-Johansen estimator, and a study of the bias from treating prepaid loans as censored.
 
 ### Changed
 

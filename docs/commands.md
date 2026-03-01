@@ -15,6 +15,7 @@ credit-risk gam --models scorecard gam hist_gbm --knots 8 --lam 10
 credit-risk text-ablation --signals 0 0.5 1 --dims 8 16
 credit-risk low-default --accounts 1500 2500 3000 --defaults 0 1 4 --true-pds 0.0005 0.001 0.002
 credit-risk survival --n 20000 --horizons 12 24 36
+credit-risk competing-risks --prepay 0.4 --risk-link 0.5 --hidden 1.0
 credit-risk reproduce --model logistic --runs 3 --atol 1e-8
 credit-risk report --model artifacts/model.joblib --data artifacts/holdout.csv
 credit-risk checklist --model artifacts/model.joblib --scoring applicants.csv

@@ -233,7 +233,26 @@ where $k(t)$ maps month $t$ to one of the intervals $(0, 3], (3, 6], \dots, (24,
 
 Two binary shortcuts are common when the target is "default within 24 months". Dropping accounts censored before month 24 keeps every early default but only the survivors who stayed, so the PD is biased upwards. Counting them as non-defaults biases it downwards. The bias grows with the censoring rate and does not affect ranking much, which is why it is easy to miss if only AUC is reported.
 
-The benchmark has no dates, so `data/survival.py` simulates monthly histories. The true hazard is $\operatorname{expit}\{\alpha + \log b(t) + \eta(x)\}$, with a hump-shaped baseline $b(t) = (t/t_p)\exp(1 - t/t_p)$ peaking at $t_p = 9$ months, a linear risk index $\eta$ of standardized attributes, and $\alpha$ solved so that the mean 24-month PD hits a target. Censoring is geometric with a constant monthly rate and administrative at 36 months. The fitted model is compared with the true cumulative PD of each account, the Kaplan-Meier estimator (Kaplan and Meier, 1958), and with Harrell's concordance index (Harrell et al., 1982), the share of comparable pairs in which the account that defaulted earlier has the higher predicted risk. The simulation assumes censoring is independent of risk. In real portfolios prepayment is more frequent among better borrowers, and a competing-risks model with separate hazards for default and prepayment would be required.
+The benchmark has no dates, so `data/survival.py` simulates monthly histories. The true hazard is $\operatorname{expit}\{\alpha + \log b(t) + \eta(x)\}$, with a hump-shaped baseline $b(t) = (t/t_p)\exp(1 - t/t_p)$ peaking at $t_p = 9$ months, a linear risk index $\eta$ of standardized attributes, and $\alpha$ solved so that the mean 24-month PD hits a target. Censoring is geometric with a constant monthly rate and administrative at 36 months. The fitted model is compared with the true cumulative PD of each account, the Kaplan-Meier estimator (Kaplan and Meier, 1958), and with Harrell's concordance index (Harrell et al., 1982), the share of comparable pairs in which the account that defaulted earlier has the higher predicted risk. The simulation assumes censoring is independent of risk. Section 12.1 drops this assumption for prepayment.
+
+### 12.1 Default and prepayment as competing risks
+
+A loan ends in month $T$ by cause $J$, default ($D$) or prepayment ($P$). Let $h_j(t \mid x) = \Pr(T = t, J = j \mid T \ge t, x)$ be the cause-specific hazards and $S(t \mid x) = \prod_{s \le t}\{1 - h_D(s \mid x) - h_P(s \mid x)\}$ the probability of still being active. Two probabilities of default by month $t$ can be formed:
+
+$$
+F_D(t \mid x) = \sum_{s \le t} S(s - 1 \mid x)\,h_D(s \mid x), \qquad
+F_D^{\mathrm{net}}(t \mid x) = 1 - \prod_{s \le t}\{1 - h_D(s \mid x)\}.
+$$
+
+$F_D$, the cumulative incidence, is the probability that the loan defaults. $F_D^{\mathrm{net}}$ is the probability that it would default if prepayment were impossible, and it is what the model of the previous section returns when prepaid loans are entered as censored. Since $S(s - 1) \le \prod_{r < s}\{1 - h_D(r)\}$, $F_D \le F_D^{\mathrm{net}}$, with equality only without prepayment. Expected credit loss, provisions and pricing concern loans that can be repaid, so they need $F_D$.
+
+**Estimation.** Each hazard is a person-period logistic regression in which an exit by the other cause ends the observation of the loan (Prentice et al., 1978; Stepanova and Thomas, 2002, for personal loans). Both use the baseline intervals of the previous section. For downstream use the incidence is written as the hazard $\tilde h(t) = \{F_D(t) - F_D(t-1)\}/\{1 - F_D(t-1)\}$, the discrete form of the subdistribution hazard of Fine and Gray (1999), for which $1 - \prod_{s \le t}\{1 - \tilde h(s)\} = F_D(t)$. Functions that accept a hazard then return the incidence without any change. The level is checked against the estimator of Aalen and Johansen (1978), which reduces to one minus Kaplan-Meier with a single cause.
+
+**What the data can identify.** The cause-specific hazards, and therefore $F_D$, are identified from observed exits whether or not the two causes depend on each other. $F_D^{\mathrm{net}}$ is the PD without prepayment only if they are independent given $x$, and the data cannot show whether they are (Tsiatis, 1975). If borrowers know that their finances are improving and refinance, the loans that remain are riskier than their inputs suggest, and $F_D^{\mathrm{net}}$ exceeds even the PD of a portfolio without prepayment.
+
+**Simulation.** `data/competing.py` draws both exits from $\operatorname{logit} h_D = \alpha_D + \log b(t) + \eta(x) + \sigma u$ and $\operatorname{logit} h_P = \alpha_P + \log r(t) - \gamma\,\eta(x) - \sigma u$, with a ramp $r(t) = \min(t/12, 1)$, a link $\gamma$ between low risk and prepayment, and a standard normal factor $u$ that is not in the data. $\alpha_D$ and $\alpha_P$ are solved so that each exit alone would reach a target probability within 24 months.
+
+**Limitations.** Prepayment depends on interest rates, which the simulation does not contain, so its hazard should be refitted or scaled when rates move. Partial prepayment and closure after a missed payment are not modeled. Beyond the fitted window the term structure repeats the last subdistribution hazard, which overstates the incidence, because that hazard falls as loans are repaid.
 
 ## 13. Portfolio risk
 
@@ -655,8 +674,10 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 **Correction.** Multicalibration asks for calibration on $S$ at every level of the PD (Hébert-Johnson et al., 2018). Cells are the segments crossed with four bands of the current PD. The procedure takes the cell with the largest $|z|$, adds the shift $\operatorname{logit} \bar y - \operatorname{logit} \bar p$ to the log-odds of its members, recomputes the bands, and repeats until no $|z|$ exceeds the simulated limit for cells. For a new applicant the same shifts are applied in the same order. The published algorithm stops at a fixed tolerance on the gap; a statistical limit is used here so that the correction does not chase noise in small cells.
 
 **Reading.** Corrections move applicants with equal scores apart, so discrimination and decisions change, unlike under Platt scaling. A flagged pair usually means a missing interaction, and adding it to the model is preferable because the term can be explained and monitored. Reason codes are computed from the model and not from the corrections, so corrected PDs must not be used for declines unless the corrections enter the attribution. Segments contain age, which Regulation B permits in an empirically derived, demonstrably and statistically sound system only if the age of an elderly applicant is not given a negative factor or value. Cells with fewer than 100 applicants are not audited.
+
 ## References
 
+- Aalen, O. O., and Johansen, S. (1978). An empirical transition matrix for non-homogeneous Markov chains based on censored observations. *Scandinavian Journal of Statistics*, 5(3), 141-150.
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., and Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 2623-2631.
 - Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. *Sociological Methodology*, 13, 61-98.
 - Altman, E. I., Brady, B., Resti, A., and Sironi, A. (2005). The link between default and recovery rates: Theory, empirical evidence, and implications. *Journal of Business*, 78(6), 2203-2228.
@@ -684,6 +705,7 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 - Elkan, C. (2001). The foundations of cost-sensitive learning. *Proceedings of the 17th International Joint Conference on Artificial Intelligence*, 973-978.
 - European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
 - Figueroa, R. L., Zeng-Treitler, Q., Kandula, S., and Ngo, L. H. (2012). Predicting sample size required for classification performance. *BMC Medical Informatics and Decision Making*, 12, 8.
+- Fine, J. P., and Gray, R. J. (1999). A proportional hazards model for the subdistribution of a competing risk. *Journal of the American Statistical Association*, 94(446), 496-509.
 - Frénay, B., and Verleysen, M. (2014). Classification in the presence of label noise: A survey. *IEEE Transactions on Neural Networks and Learning Systems*, 25(5), 845-869.
 - Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. *Annals of Statistics*, 29(5), 1189-1232.
 - Friedman, J. H., and Popescu, B. E. (2008). Predictive learning via rule ensembles. *The Annals of Applied Statistics*, 2(3), 916-954.
@@ -727,17 +749,20 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 - Perlich, C., Provost, F., and Simonoff, J. S. (2003). Tree induction vs. logistic regression: A learning-curve analysis. *Journal of Machine Learning Research*, 4, 211-255.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Pluto, K., and Tasche, D. (2006). Estimating probabilities of default for low default portfolios. In B. Engelmann and R. Rauhmeier (Eds.), *The Basel II Risk Parameters*. Springer.
+- Prentice, R. L., Kalbfleisch, J. D., Peterson, A. V., Flournoy, N., Farewell, V. T., and Breslow, N. E. (1978). The analysis of failure times in the presence of competing risks. *Biometrics*, 34(4), 541-554.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
 - Rubin, D. B. (1976). Inference and missing data. *Biometrika*, 63(3), 581-592.
 - Saerens, M., Latinne, P., and Decaestecker, C. (2002). Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. *Neural Computation*, 14(1), 21-41.
 - Shimodaira, H. (2000). Improving predictive inference under covariate shift by weighting the log-likelihood function. *Journal of Statistical Planning and Inference*, 90(2), 227-244.
 - Shapley, L. S. (1953). A value for n-person games. In H. W. Kuhn and A. W. Tucker (Eds.), *Contributions to the Theory of Games II* (pp. 307-317). Princeton University Press.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
+- Stepanova, M., and Thomas, L. (2002). Survival analysis methods for personal loan data. *Operations Research*, 50(2), 277-289.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
 - Swaminathan, A., and Joachims, T. (2015). The self-normalized estimator for counterfactual learning. *Advances in Neural Information Processing Systems*, 28.
 - Tashman, L. J. (2000). Out-of-sample tests of forecasting accuracy: An analysis and review. *International Journal of Forecasting*, 16(4), 437-450.
 - Thomas, L. C., Edelman, D. B., and Crook, J. N. (2002). *Credit Scoring and Its Applications*. SIAM.
 - Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. *Journal of the Royal Statistical Society: Series B*, 58(1), 267-288.
+- Tsiatis, A. (1975). A nonidentifiability aspect of the problem of competing risks. *Proceedings of the National Academy of Sciences*, 72(1), 20-22.
 - Ustun, B., Spangher, A., and Liu, Y. (2019). Actionable recourse in linear classification. *Proceedings of the Conference on Fairness, Accountability, and Transparency*, 10-19.
 - Varma, S., and Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. *BMC Bioinformatics*, 7, 91.
 - van Buuren, S., and Groothuis-Oudshoorn, K. (2011). mice: Multivariate imputation by chained equations in R. *Journal of Statistical Software*, 45(3), 1-67.

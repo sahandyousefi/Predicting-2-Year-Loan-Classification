@@ -33,6 +33,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Calibration of intersecting segments (synthetic data)](#calibration-of-intersecting-segments-synthetic-data)
 - [Portfolio risk parameters](#portfolio-risk-parameters)
   - [Time to default (synthetic data)](#time-to-default-synthetic-data)
+  - [Default and prepayment as competing risks (synthetic data)](#default-and-prepayment-as-competing-risks-synthetic-data)
   - [Staging and expected credit loss (synthetic data)](#staging-and-expected-credit-loss-synthetic-data)
   - [LGD and downturn LGD (synthetic data)](#lgd-and-downturn-lgd-synthetic-data)
   - [Long-run default rate and margin of conservatism (synthetic data)](#long-run-default-rate-and-margin-of-conservatism-synthetic-data)
@@ -314,6 +315,7 @@ A lender approves applicants with a PD below 0.08 and considers moving to the br
 The direct estimate, which is what a profit curve computed from model PDs shows, recommends the move in every repetition, with a narrow interval and the wrong sign. Nothing in the lender's own records contradicts it, because no outcome exists above the old cut-off. With random approvals the other three estimators are unbiased and their intervals hold at close to the nominal level. They differ little from each other: the outcome of a single loan is so variable that the PD model removes almost none of the variance, so the doubly robust estimate protects against a wrong model and does not add precision. Precision comes from the number of random approvals. With 20,000 applicants a 10% share still gives the wrong sign in one log out of seven, and 25% is needed for one in twenty. Random approvals are cheap when drawn only from applicants between the two cut-offs, at 0.21 per 1,000 for the 10% share, against 1.76 when every declined applicant is eligible, and the second design adds no information about this cut-off.
 
 If the earlier policy had used only information in the data (`--hidden-signal 0`), the true change is 4.42 and the direct estimate of 5.14 has the right sign, with an error of 0.72 that its interval never covers. Reproduce with `credit-risk off-policy`.
+
 ### Predictive multiplicity (synthetic data)
 
 10,000 synthetic applicants with a 15% default rate, split 60/20/20 into training, validation and test samples. The candidates are unweighted logistic regressions with $C \in \{0.01, 0.1, 1\}$ and histogram boosting with two settings, each fitted on the training sample and on five bootstrap resamples of it (30 models). A model enters the $\varepsilon$-Rashomon set when its validation AUC is within $\varepsilon$ of the best, and decisions of the 2,000 test applicants are compared with those of the best model at the break-even cut-off, PD 0.151.
@@ -429,6 +431,26 @@ The overall calibration error of the misspecified model is 0.020, while its PDs 
 | Binary, censored as good | 24 | 14,000 | 0.114 | 0.152 | 0.038 | 0.804 |
 
 Ranking is the same for all three, but the binary models are biased in level: dropping accounts censored before month 24 keeps every early default and loses survivors, which overstates PD by about 28%, and counting them as good understates it by about 25%. The hazard model uses each account for the months it was observed and gives 12-month and lifetime PDs from one fit. Reproduce with `credit-risk survival --n 20000 --censor-rate 0.03`.
+
+### Default and prepayment as competing risks (synthetic data)
+
+Loans that end by default, by prepayment or with the window of 36 months, simulated from known hazards. Without prepayment 15% of loans would default within 24 months. The settings vary the share that would be prepaid within 24 months if none defaulted, whether low-risk loans prepay more often, and whether a factor absent from the data drives both exits. In each setting a hazard model that treats prepaid loans as censored and the competing-risks model are fitted on 70% of 20,000 loans. The table gives means over five samples for the other 30%. Ratios are relative to the true share of loans that default, and for the loss to the true discounted loss of 36-month annuity loans with an LGD of 0.45.
+
+| Prepaid in 24 months | Linked to low risk | Hidden factor | Estimate | Mean 36-month PD | True default share | PD ratio | PD ratio, fifth with lowest risk | Lifetime loss ratio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | no | no | Prepaid loans censored | 0.187 | 0.186 | 1.00 | 0.97 | 0.98 |
+| 40% | no | no | Prepaid loans censored | 0.183 | 0.146 | 1.25 | 1.26 | 1.16 |
+| 40% | no | no | Cumulative incidence | 0.145 | 0.146 | 0.99 | 0.95 | 1.00 |
+| 40% | yes | no | Prepaid loans censored | 0.184 | 0.157 | 1.17 | 1.50 | 1.10 |
+| 40% | yes | no | Cumulative incidence | 0.156 | 0.157 | 0.99 | 0.95 | 1.00 |
+| 70% | yes | no | Prepaid loans censored | 0.186 | 0.128 | 1.46 | 2.45 | 1.25 |
+| 70% | yes | no | Cumulative incidence | 0.127 | 0.128 | 0.99 | 0.96 | 1.00 |
+| 40% | yes | yes | Prepaid loans censored | 0.203 | 0.164 | 1.24 | 1.57 | 1.15 |
+| 40% | yes | yes | Cumulative incidence | 0.163 | 0.164 | 1.00 | 1.03 | 1.01 |
+
+Treating prepayment as censoring overstates the share of loans that default by 17% to 46%. The error is not uniform: when good borrowers prepay more often, the PD of the safest fifth is 1.5 to 2.5 times too high, so a constant correction of the level would not repair it. The lifetime loss is overstated less, by 10% to 25%, since the excess defaults fall in late months with a small balance. The competing-risks model is within 1% on average in every setting, and within about 5% in the safest fifth, where defaults are few.
+
+The last setting shows a limit of the censored model that has nothing to do with the choice of probability. Its PD of 0.203 is meant for a portfolio without prepayment, whose true PD is 0.183. It is 11% too high because borrowers with good prospects that the data do not show have left, and no diagnostic on the observed data reveals this. The cumulative incidence does not need the exits to be independent. Reproduce with `credit-risk competing-risks`.
 
 ### Staging and expected credit loss (synthetic data)
 

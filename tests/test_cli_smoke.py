@@ -67,6 +67,9 @@ CASES: dict[str, str] = {
     "conformal": "{current} --model {model} --alpha 0.1",
     "reject-inference": "--n 3000",
     "survival": "--n 2000 --horizons 12 24",
+    "competing-risks": (
+        "--n 1500 --prepay 0.4 --repeats 1 --output-dir {tmp}/competing_risks"
+    ),
     "term-structure": "--n 1000 --max-months 36",
     "ecl": "--n 500 --n-history 1500",
     "lgd": "--years 6 --obligors 500",

@@ -181,6 +181,21 @@ Compare models on one split.
 | `--monotone` | flag | monotonic constraints for GBMs |
 | `--n-boot` | `0` | bootstrap intervals for all metrics |
 
+## competing-risks
+
+Default and prepayment as competing risks.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--n` | `20000` | loans per sample |
+| `--pd-24` | `0.15` | 24-month PD of the simulated accounts |
+| `--prepay` |  | 24-month prepayment probability; the settings of the study if absent |
+| `--risk-link` | `0.5` | strength with which low-risk loans prepay more often, with --prepay |
+| `--hidden` | `0.0` | factor absent from the data that drives both exits, with --prepay |
+| `--repeats` | `5` | repetitions with new random draws |
+| `--seed` | `0` | random seed |
+| `--output-dir` |  | directory for the output files |
+
 ## complaints
 
 Complaint routing against TF-IDF.

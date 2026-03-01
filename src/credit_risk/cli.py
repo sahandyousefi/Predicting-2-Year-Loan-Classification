@@ -1062,6 +1062,34 @@ def _survival(args: argparse.Namespace) -> int:
     return 0
 
 
+def _competing_risks(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.competing import CompetingSpec
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.models.competing_risks import (
+        STUDY_SETTINGS,
+        competing_risks_study,
+    )
+
+    settings: Sequence[tuple[float, float, float]] = STUDY_SETTINGS
+    if args.prepay is not None:
+        settings = ((args.prepay, args.risk_link, args.hidden),)
+    table = competing_risks_study(
+        CompetingSpec(n=args.n, pd_24=args.pd_24, seed=args.seed),
+        settings=settings,
+        repeats=args.repeats,
+    )
+    text = to_markdown(table.round(4))
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        table.to_csv(out / "competing_risks.csv", index=False)
+        (out / "competing_risks.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _term_structure(args: argparse.Namespace) -> int:
     import numpy as np
     import pandas as pd
@@ -3164,6 +3192,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_survival)
+
+    p = sub.add_parser(
+        "competing-risks", help="default and prepayment as competing risks"
+    )
+    p.add_argument("--n", type=int, default=20000, help="loans per sample")
+    p.add_argument("--pd-24", type=float, default=0.15)
+    p.add_argument(
+        "--prepay",
+        type=float,
+        default=None,
+        help="24-month prepayment probability; the settings of the study if absent",
+    )
+    p.add_argument(
+        "--risk-link",
+        type=float,
+        default=0.5,
+        help="strength with which low-risk loans prepay more often, with --prepay",
+    )
+    p.add_argument(
+        "--hidden",
+        type=float,
+        default=0.0,
+        help="factor absent from the data that drives both exits, with --prepay",
+    )
+    p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_competing_risks)
 
     p = sub.add_parser(
         "term-structure", help="12-month, lifetime and annual PD from the hazard"

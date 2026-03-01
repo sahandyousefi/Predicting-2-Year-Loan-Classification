@@ -44,6 +44,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | Can reject inference repair selection bias? | Not when past approvals used information missing from the data: the PD of rejects is understated by half, and corrections work only through an assumption that cannot be tested ([study](docs/results.md#reject-inference-synthetic-data)) |
 | Can past decisions show the profit of a looser cut-off? | Only with some random approvals: the estimate from model PDs alone recommends a loss-making cut-off in every simulated log, while inverse propensity weighting of random approvals removes the bias. Approving 25% of the applicants between the cut-offs, out of 20,000 in total, gives the right sign 95% of the time ([study](docs/results.md#off-policy-evaluation-of-a-cut-off-synthetic-data)) |
 | What does a year without defaults show? | Little on its own: pooled with the worse grades, the best grade of the example has a 90% upper PD bound of 0.3% if defaults are independent and 1.3% if they share a common factor. Bounds that ignore the factor hold in all grades in only 62% of simulated years ([study](docs/results.md#pd-bounds-for-low-default-grades-illustrative-portfolio)) |
+| Can prepaid loans be treated as censored? | Not for provisions or pricing: the PD then describes a portfolio without prepayment and overstates the share of loans that default by 17% to 46%, and by a factor of up to 2.5 for the safest fifth when good borrowers repay early. Modeling both exits removes the bias ([study](docs/results.md#default-and-prepayment-as-competing-risks-synthetic-data)) |
 | What does fairness cost? | Lifting every age band to a four-fifths floor costs about 5% of profit and equal approval rates about 16% ([study](docs/results.md#fairness-mitigation-synthetic-data)) |
 | Is a model with good overall calibration right for every segment? | Not if it misses an interaction: with an expected calibration error of 0.02, PDs of older borrowers are wrong by a factor of two in both low and high utilization. Segment corrections remove about half of the largest gap, and a model that can represent the effect removes it ([study](docs/results.md#calibration-of-intersecting-segments-synthetic-data)) |
 | Are reason codes stable? | 5% noise in stated inputs leaves the first reason unchanged for 97.5% of applicants, but a refit on a resample changes the ordered list for about 70% ([study](docs/results.md#reason-code-stability-synthetic-data)) |
@@ -58,7 +59,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | Area | Implementation |
 | --- | --- |
 | Data and features | Schema validation, synthetic generators with the benchmark schema, ratio and delinquency severity features, Weight of Evidence binning, text embeddings |
-| Models | L1 logistic regression, points-based scorecard, spline GAM, histogram boosting, XGBoost and LightGBM with optional monotonic constraints, PyTorch MLP, stacking, discrete-time hazard model, two-stage LGD |
+| Models | L1 logistic regression, points-based scorecard, spline GAM, histogram boosting, XGBoost and LightGBM with optional monotonic constraints, PyTorch MLP, stacking, discrete-time hazard model with default and prepayment as competing risks, two-stage LGD |
 | Evaluation | AUC with DeLong tests, KS, Gini, Brier score, ECE, bootstrap intervals, nested cross-validation, out-of-time validation, expected maximum profit and H-measure under the lending costs, learning curves |
 | Decisions | Platt, isotonic and beta calibration, prior-shift correction, profit-based cut-offs, their sensitivity and off-policy evaluation, conformal sets with a referral zone |
 | Explainability and fairness | SHAP, Regulation B reason codes, counterfactual recourse, PDP and ICE, H-statistics, disparate impact and equal opportunity by age band with the cost of each remedy, calibration audit of intersecting segments |
@@ -194,7 +195,7 @@ make lint typecheck test
 - The credit policy used for retrieval is illustrative and was written for this project.
 - Reject inference is studied on synthetic applicants only. The benchmark contains no rejected applicants, and on real data the choice of method and parceling factor cannot be validated without outcomes for some rejects.
 - The loan-purpose text is synthetic. Any gain from text features measures the generator, not real applicants.
-- The benchmark has no default or closure dates. The survival model is validated on simulated histories with independent censoring; on real data, censoring by prepayment can depend on credit quality and would need a competing-risks treatment.
+- The benchmark has no default or closure dates. The survival and competing-risks models are validated on simulated histories only, and the simulated prepayment does not react to interest rates.
 
 ## References
 

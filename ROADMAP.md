@@ -142,6 +142,25 @@ This file tracks the development plan for the credit risk project. The notebook 
 ## Phase 34: Engineering V
 
 
+## Phase 35: Validation and modeling VII
+
+- [ ] 35.1 Default and prepayment as competing risks: cause-specific discrete-time hazards, cumulative incidence against the PD that treats prepaid loans as censored, and the effect on lifetime expected loss
+- [ ] 35.2 Performance estimates before outcomes mature: expected AUC, default rate and profit of unlabeled applicants from calibrated PDs, under covariate shift and under a change in the relation between inputs and default
+- [ ] 35.3 Proxy discrimination without the protected attribute: bias of disparity estimates based on predicted group membership, and bounds that hold for any relation consistent with the data
+- [ ] 35.4 Risk-based pricing with acceptance that depends on the offered rate: profit-optimal rates, adverse selection among accepted offers and the approval rate against a single price
+
+## Phase 36: LLM applications X
+
+- [ ] 36.1 Counterfactual fairness of the text pipeline: names, family status and other protected details swapped in application texts, with the change in extracted fields, complaint routes and notices
+- [ ] 36.2 Readability of adverse action notices: grade-level formulas and sentence checks as a constraint next to the grounding checks, for English and Spanish
+- [ ] 36.3 Categories of bank transaction descriptions for an affordability check, LLM against a TF-IDF baseline, with the error carried through to estimated disposable income
+- [ ] 36.4 Canary set for provider changes: fixed prompts replayed on a schedule, with a sequential test for a change in accuracy or format after a silent model update
+
+## Phase 37: Engineering VI
+
+- [ ] 37.1 Split of the command line module into one module per topic, with unchanged commands and a test of import time
+- [ ] 37.2 Software bill of materials and a check of the pinned dependencies for known vulnerabilities in the weekly job
+
 ## Completed
 
 - [x] 2026-02-02: 1.1 Package layout under src/credit_risk with pyproject.toml and optional extras

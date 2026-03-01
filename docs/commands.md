@@ -43,6 +43,7 @@ credit-risk multicalibration --interactions 0 1 2 --repeats 5
 ```bash
 credit-risk score applicants.csv scored.csv --model artifacts/model.joblib
 credit-risk drift reference.csv current.csv --fail-on-drift
+credit-risk expected-performance current.csv --reference artifacts/holdout.csv --model artifacts/model.joblib
 credit-risk monitor artifacts/holdout.csv current.csv --thresholds configs/monitoring.yaml
 credit-risk challenge holdout.csv --champion prod.joblib --challenger new.joblib
 credit-risk sequential --batch-size 200 --k 0.5 --h 4 --lam 0.2 --L 3

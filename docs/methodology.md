@@ -420,6 +420,28 @@ sum to $v(G) - v(\emptyset)$ by construction. They are the only attribution that
 
 Pairing rows of the two samples treats the groups as independent of each other, so inputs that are strongly related, such as the three delinquency counts, are kept in one group, and the grouping should follow the reason code groups so that the attribution speaks the language of the notices. The double sum has $|A|\,|B|$ terms; above a limit it is replaced by the same set of randomly drawn pairs for every coalition, which keeps the attribution exactly additive on those pairs and makes the Monte Carlo error of the differences small, since the same reference rows enter both terms. The method attributes a change in the population only; a change of model between the samples needs its own term, for example by scoring both samples with both models.
 
+### 14.7 Performance before outcomes mature
+
+The discrimination and calibration checks of Section 14.5 need outcomes, which are complete two years after the decision. Let $p_i$ be calibrated PDs of $n$ applicants without outcomes. If $y_i \sim \mathrm{Bernoulli}(p_i)$ independently, the expected default rate is $\bar p$, the expected profit per applicant $\frac{1}{n}\sum_{i \in A}\{m - (m + \mathrm{LGD})\,p_i\}$ over the approved set $A$, and the expected AUC is approximately
+
+$$
+\widehat{\mathrm{AUC}} = \frac{\sum_{i \ne j} p_i(1 - p_j)\left[\mathbb 1\{p_i > p_j\} + \tfrac12 \mathbb 1\{p_i = p_j\}\right]}{\sum_{i \ne j} p_i(1 - p_j)},
+$$
+
+the ratio of the expected numbers of concordant and of all pairs of a default and a non-default (Bialek et al., 2024). It is computed as a weighted AUC in which each applicant appears as a default with weight $p_i$ and as a non-default with weight $1 - p_i$, less the pairs of an applicant with itself. Drawing outcomes from the PDs gives the range that each realized metric should fall in. With class weights in the fit, scores are not PDs, so they are first calibrated by Platt scaling on the labeled holdout.
+
+An alternative under the same assumption weights the labeled holdout to the new input mix with the density ratios of Section 14.2 and computes the metrics on it. It does not need calibrated PDs, but it needs labeled applicants wherever the new sample has some.
+
+**Reading a change.** For a metric $M$ with holdout value $M_0$, expected value $\hat M$ and realized value $M_1$,
+
+$$
+M_1 - M_0 = (\hat M - M_0) + (M_1 - \hat M).
+$$
+
+The first term is the effect of the applicant mix and is known at application. The second is what the PDs failed to predict and is known only with outcomes. The distinction matters because AUC depends on the spread of risk in the sample: a pre-screen that removes the worst applicants lowers the AUC of a model that is still right for everyone who remains, and refitting it would change nothing.
+
+**Assumption.** Both estimates require that the relation between inputs and default is the same as in the holdout, that is, covariate shift only. No statistic of unlabeled data can test this. The estimates therefore complement outcome-based monitoring and early indicators such as 30-day delinquency, and do not replace them. The range covers the randomness of outcomes given the PDs. It leaves out the error of the PDs themselves, so in large samples realized values fall outside it more often than the nominal rate.
+
 ## 15. Expected credit loss and risk parameters
 
 ### 15.1 PD term structure
@@ -687,6 +709,7 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 - Basel Committee on Banking Supervision (2006). *International Convergence of Capital Measurement and Capital Standards: A Revised Framework*. Bank for International Settlements.
 - Bellotti, T., and Crook, J. (2009). Credit scoring with macroeconomic variables using survival analysis. *Journal of the Operational Research Society*, 60(12), 1699-1707.
 - Bergmeir, C., and Benítez, J. M. (2012). On the use of cross-validation for time series predictor evaluation. *Information Sciences*, 191, 192-213.
+- Bialek, J., Kuberski, W., Perrakis, N., and Bifet, A. (2024). Estimating model performance under covariate shift without labels. *arXiv:2401.08348*.
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24(1), 49-64.
 - Breiman, L. (2001). Statistical modeling: The two cultures. *Statistical Science*, 16(3), 199-231.

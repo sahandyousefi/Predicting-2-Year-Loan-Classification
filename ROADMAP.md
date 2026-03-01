@@ -144,7 +144,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 35: Validation and modeling VII
 
-- [ ] 35.2 Performance estimates before outcomes mature: expected AUC, default rate and profit of unlabeled applicants from calibrated PDs, under covariate shift and under a change in the relation between inputs and default
 - [ ] 35.3 Proxy discrimination without the protected attribute: bias of disparity estimates based on predicted group membership, and bounds that hold for any relation consistent with the data
 - [ ] 35.4 Risk-based pricing with acceptance that depends on the offered rate: profit-optimal rates, adverse selection among accepted offers and the approval rate against a single price
 
@@ -314,3 +313,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-03-01: 34.1 Mutation testing of the metric, capital and reason code modules, with surviving mutants reviewed and covered by new tests
 - [x] 2026-03-01: 34.2 Latency budget of the scoring path checked in CI against a stored baseline with a tolerance for runner noise
 - [x] 2026-03-01: 35.1 Default and prepayment as competing risks: cause-specific discrete-time hazards, cumulative incidence against the PD that treats prepaid loans as censored, and the effect on lifetime expected loss
+- [x] 2026-03-01: 35.2 Performance estimates before outcomes mature: expected AUC, default rate and profit of unlabeled applicants from calibrated PDs, under covariate shift and under a change in the relation between inputs and default

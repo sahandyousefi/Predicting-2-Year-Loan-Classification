@@ -434,6 +434,38 @@ def _pd_attribution(args: argparse.Namespace) -> int:
     return 0
 
 
+def _expected_performance(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.data.io import load_dataset
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.models.persistence import load_bundle
+    from credit_risk.monitoring.performance_estimation import (
+        estimation_study,
+        sample_performance,
+    )
+
+    cost = load_config(args.config).cost
+    if args.current:
+        table = sample_performance(
+            load_bundle(args.model),
+            load_dataset(args.reference),
+            load_dataset(args.current, require_target=False),
+            cost,
+            seed=args.seed,
+        )
+    else:
+        table = estimation_study(cost, n=args.n, repeats=args.repeats, seed=args.seed)
+    text = to_markdown(table.round(4))
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        table.to_csv(out / "expected_performance.csv", index=False)
+        (out / "expected_performance.md").write_text(text + "\n")
+    print(text)
+    return 0
+
+
 def _label_noise(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -3073,6 +3105,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_pd_attribution)
+
+    p = sub.add_parser(
+        "expected-performance", help="performance before outcomes are known"
+    )
+    p.add_argument(
+        "current",
+        nargs="?",
+        default=None,
+        help="applicants to assess, with or without outcomes; the study if absent",
+    )
+    p.add_argument(
+        "--reference",
+        default="artifacts/holdout.csv",
+        help="labeled holdout of the development sample",
+    )
+    p.add_argument("--model", default="artifacts/model.joblib")
+    p.add_argument("--config", default=None)
+    p.add_argument("--n", type=int, default=5000, help="current applicants per sample")
+    p.add_argument("--repeats", type=int, default=100)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_expected_performance)
 
     p = sub.add_parser("gam", help="spline GAM shape functions and comparison")
     p.add_argument("--config", default=None)

@@ -55,6 +55,10 @@ CASES: dict[str, str] = {
     ),
     "interactions": "--n 1500 --n-points 15 --n-null 3 --output-dir {tmp}/interactions",
     "pd-attribution": "{data} {current} --model {model} --n-pairs 2000",
+    "expected-performance": (
+        "{current} --model {model} --reference {holdout} "
+        "--output-dir {tmp}/expected_performance"
+    ),
     "gam": "--data {data} --output-dir {tmp}/gam --models scorecard gam",
     "drift": "{data} {current}",
     "adversarial": "{data} {current} --folds 2",

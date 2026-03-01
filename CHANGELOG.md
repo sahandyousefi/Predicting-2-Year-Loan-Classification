@@ -77,6 +77,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Mutation testing of the metric, capital and reason code modules (`make mutation`, weekly in CI), with reviewed survivors in `scripts/mutation_reviewed.yaml` and new tests for the gaps it found.
 - Latency budget of the scoring path in CI (`make latency`): the fastest of repeated calls relative to a reference workload, against a stored baseline with a tolerance of 1.75.
 - Default and prepayment as competing risks (`credit-risk competing-risks`): cause-specific discrete-time hazards, the cumulative incidence of default in a form that the term structure and expected credit loss functions accept, the Aalen-Johansen estimator, and a study of the bias from treating prepaid loans as censored.
+- Performance before outcomes mature (`credit-risk expected-performance`): AUC, default rate, bad rate and profit implied by calibrated PDs, the split of a change into applicant mix and model error, and a study under changes of the mix and of the relation between inputs and default.
 
 ### Changed
 

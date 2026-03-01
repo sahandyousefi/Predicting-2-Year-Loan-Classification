@@ -42,6 +42,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Power of the validation tests (closed form)](#power-of-the-validation-tests-closed-form)
   - [Rating stability across refits (synthetic data)](#rating-stability-across-refits-synthetic-data)
   - [Sequential monitoring (synthetic data)](#sequential-monitoring-synthetic-data)
+  - [Performance before outcomes mature (synthetic data)](#performance-before-outcomes-mature-synthetic-data)
   - [Attribution of a change in mean PD (synthetic data)](#attribution-of-a-change-in-mean-pd-synthetic-data)
 - [LLM applications](#llm-applications)
   - [Field extraction (synthetic applications)](#field-extraction-synthetic-applications)
@@ -576,6 +577,22 @@ Both models keep the grade order of default rates, and almost every move is a si
 | $r = 1.25$ | 0.544 | 5 | 5 | 1.00 / 1.00 |
 
 In control, the CUSUM median of about 120 batches is close to the theoretical ARL0 of 168 for this design (the median of a roughly geometric run length is below its mean), and the EWMA alarms far less often. A rise of about one point in the mean PD is flagged within about ten batches by either chart. A single-batch test does not see it: over 200 simulated batches, the score PSI averages 0.049 under $\tau = 0.05$ and 0.047 with no shift, and exceeds 0.1 in 2.5% of batches in both cases. The charts trade false alarms against delay through $h$ and $L$, so these limits should be set from the in-control run length a team can tolerate. Reproduce with `credit-risk sequential --n-sim 300 --horizon 500`.
+
+### Performance before outcomes mature (synthetic data)
+
+A logistic model is fitted on 10,000 synthetic applicants with a 15% default rate and calibrated by Platt scaling on 10,000 more, the reference sample. It is applied to 5,000 current applicants, whose AUC and profit are forecast without their outcomes in three ways: the reference value is carried forward, the reference sample is weighted to the current input mix, or the metric is computed from the PDs. Two scenarios change only the mix of applicants, through higher utilization or a pre-screen that accepts no past due payments. Two change only the relation between inputs and default: the default rate rises to 21% with the same inputs, or the outcome of 30% of applicants no longer depends on them. Profit is per 1,000 of requested lending at the break-even cut-off. Figures are means over 100 repetitions, and the last column is the share of them in which the realized AUC falls outside the 95% range implied by the PDs.
+
+| Scenario | AUC realized | Carried forward | Weighted | From PDs | Profit realized | Carried forward | Weighted | From PDs | AUC outside range |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No change | 0.773 | 0.773 | 0.773 | 0.772 | 27.6 | 27.6 | 27.7 | 27.6 | 0.16 |
+| Higher utilization | 0.762 | 0.773 | 0.764 | 0.761 | 18.1 | 27.6 | 18.6 | 18.2 | 0.12 |
+| No past due payments | 0.691 | 0.773 | 0.694 | 0.693 | 34.9 | 27.6 | 35.1 | 34.5 | 0.13 |
+| Higher default odds | 0.759 | 0.773 | 0.773 | 0.772 | 11.5 | 27.6 | 27.7 | 27.6 | 0.34 |
+| Weaker relation | 0.690 | 0.773 | 0.773 | 0.772 | 19.3 | 27.6 | 27.7 | 27.6 | 1.00 |
+
+When only the mix changes, both forecasts give the AUC within 0.004 and the profit within 3% two years before the outcomes are complete. When the relation changes, they repeat the reference value, as they must, and overstate profit by a factor of 1.4 to 2.4. The forecasts are therefore no evidence that a model still works, only of what to expect if it does.
+
+The pre-screen and the weaker relation show why a fixed AUC limit misleads. Both lower the AUC by 0.08, beyond the red limit of the monitoring job. In the first case the PDs predicted the drop, every PD is still right and profit rises. In the second the drop is the model's error and profit falls by 30%. The comparison with the expected AUC separates them: the realized value is outside the range in every repetition of the second case. With unchanged conditions it is outside in 16% of repetitions and not in 5%, because the range ignores the sampling error of the fit and the calibration, so a single value just outside it is weak evidence. A rise of the default odds is seen in the default rate, which left its range in every repetition, and hardly in the AUC. Reproduce with `credit-risk expected-performance`.
 
 ### Attribution of a change in mean PD (synthetic data)
 

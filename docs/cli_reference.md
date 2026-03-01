@@ -345,6 +345,21 @@ Expected maximum profit against AUC.
 | `--roi` | `0.2644` | return on a good loan |
 | `--n-boot` | `500` | bootstrap replicates |
 
+## expected-performance
+
+Performance before outcomes are known.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `current` |  | applicants to assess, with or without outcomes; the study if absent |
+| `--reference` | `artifacts/holdout.csv` | labeled holdout of the development sample |
+| `--model` | `artifacts/model.joblib` | model bundle |
+| `--config` |  | YAML configuration; package defaults if absent |
+| `--n` | `5000` | current applicants per sample |
+| `--repeats` | `100` | repetitions with new random draws |
+| `--seed` | `0` | random seed |
+| `--output-dir` |  | directory for the output files |
+
 ## export-onnx
 
 ONNX export with a parity check.

@@ -90,7 +90,7 @@ def capital_requirement(
     k = lgd * (conditional_pd(pd, rho, norm.ppf(1 - confidence)) - pd)
     if asset_class == "corporate":
         k = k * maturity_adjustment(pd, maturity)
-    return np.where(pd >= 1.0, 0.0, k)
+    return np.asarray(k)
 
 
 @dataclass(frozen=True)

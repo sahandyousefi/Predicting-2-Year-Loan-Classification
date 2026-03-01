@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from sklearn.metrics import average_precision_score, roc_auc_score
 
 from credit_risk.evaluation.metrics import (
     credit_metrics,
@@ -24,6 +25,11 @@ def test_perfect_separation():
     assert gini(y, s) == 1.0
 
 
+def test_gini_of_a_known_ranking():
+    # Three of the four bad-good pairs are ordered correctly, so AUC is 0.75.
+    assert gini([0, 1, 0, 1], [0.1, 0.2, 0.3, 0.4]) == pytest.approx(0.5)
+
+
 def test_ks_matches_scipy(scored):
     from scipy.stats import ks_2samp
 
@@ -41,5 +47,24 @@ def test_gain_reaches_one_and_lift_decreases(scored):
     assert table["count"].sum() == len(y)
 
 
-def test_credit_metrics_keys(scored):
-    assert set(credit_metrics(*scored)) == {"roc_auc", "gini", "ks", "pr_auc"}
+def test_gain_table_of_a_small_sample():
+    table = lift_gain_table([1, 0, 1, 0, 0, 0], [6, 5, 4, 3, 2, 1], n_bins=3)
+    assert table["bin"].tolist() == [1, 2, 3]
+    assert table["count"].tolist() == [2, 2, 2]
+    assert table["min_score"].tolist() == [5, 3, 1]
+    assert table["max_score"].tolist() == [6, 4, 2]
+    assert table["cum_gain"].to_numpy() == pytest.approx([0.5, 1.0, 1.0])
+    assert table["lift"].to_numpy() == pytest.approx([1.5, 1.5, 0.0])
+    assert table["cum_lift"].to_numpy() == pytest.approx([1.5, 1.5, 1.0])
+
+
+def test_credit_metrics_are_reported_to_four_decimals(scored):
+    y, s = scored
+    expected = {
+        "roc_auc": roc_auc_score(y, s),
+        "gini": gini(y, s),
+        "ks": ks_statistic(y, s),
+        "pr_auc": average_precision_score(y, s),
+    }
+    assert credit_metrics(y, s) == {k: round(v, 4) for k, v in expected.items()}
+    assert all(round(v, 4) != round(v, 5) for v in expected.values())

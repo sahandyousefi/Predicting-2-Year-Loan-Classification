@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from credit_risk.explain.reason_codes import (
     FEATURE_GROUP,
@@ -14,6 +15,52 @@ from credit_risk.models.registry import build_model
 def test_every_feature_has_a_reason_group():
     assert set(FEATURE_COLUMNS) <= set(FEATURE_GROUP)
     assert set(FEATURE_GROUP.values()) <= set(REASON_TEXT)
+
+
+def test_features_are_reported_under_the_attribute_they_measure():
+    members: dict[str, set[str]] = {}
+    for feature, code in FEATURE_GROUP.items():
+        members.setdefault(code, set()).add(feature)
+    assert members == {
+        "DELINQ": {"late_30_59", "late_60_89", "late_90", "late_severity"},
+        "UTIL": {"rev_util", "log_rev_util"},
+        "DEBT": {"debt_ratio", "log_debt_ratio", "debt_per_dependent"},
+        "INCOME": {"monthly_inc", "log_monthly_inc", "inc_per_dependent"},
+        "EXPOSURE": {"credit_to_income", "open_credit", "real_estate"},
+        "HISTORY": {"age"},
+        "HOUSEHOLD": {"dependents"},
+    }
+
+
+@pytest.mark.parametrize(
+    ("code", "phrase"),
+    [
+        ("DELINQ", "past due"),
+        ("UTIL", "revolving balances"),
+        ("DEBT", "debt obligations"),
+        ("INCOME", "income is insufficient"),
+        ("EXPOSURE", "open credit accounts"),
+        ("HISTORY", "credit history"),
+        ("HOUSEHOLD", "household obligations"),
+    ],
+)
+def test_reason_text_names_the_attribute_of_its_code(code, phrase):
+    assert phrase in REASON_TEXT[code].lower()
+
+
+def test_at_most_four_reasons_with_a_reported_contribution_above_zero():
+    values = pd.DataFrame(
+        {
+            "late_90": [0.5, 0.12346],
+            "rev_util": [0.4, 0.00004],
+            "debt_ratio": [0.3, 0.0],
+            "monthly_inc": [0.2, 0.0],
+            "open_credit": [0.1, -0.2],
+        }
+    )
+    many, few = reason_codes(Attribution(values, 0.0))
+    assert [r.code for r in many] == ["DELINQ", "UTIL", "DEBT", "INCOME"]
+    assert [(r.code, r.contribution) for r in few] == [("DELINQ", 0.1235)]
 
 
 def test_grouping_preserves_total():

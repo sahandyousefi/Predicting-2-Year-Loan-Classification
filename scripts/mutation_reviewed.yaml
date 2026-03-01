@@ -1,0 +1,10 @@
+# Surviving mutants of scripts/mutation.py that no test can fail on, because
+# the change has no effect on any result. Each entry gives the reason.
+credit_risk.evaluation.metrics:
+  "lift_gain_table: drop=True -> drop=False": >-
+    Keeps the old index as a column that the aggregation never reads.
+credit_risk.portfolio.capital:
+  "_exp_weight: (1 - np.exp(-k * pd)) / (1 - np.exp(-k)) -> (1 - np.exp(-k * pd)) * (1 - np.exp(-k))": >-
+    The supervisory k is 35 or 50, so 1 - exp(-k) equals one to within 1e-15.
+  "_exp_weight: 1 - np.exp(-k) -> 1 + np.exp(-k)": >-
+    The supervisory k is 35 or 50, so 1 - exp(-k) equals one to within 1e-15.

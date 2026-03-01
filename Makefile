@@ -1,4 +1,4 @@
-.PHONY: install install-all lint typecheck format test mutation coverage docs constraints prompt-check train serve app notebooks docker-build docker-run compose-up compose-down dist clean
+.PHONY: install install-all lint typecheck format test mutation latency coverage docs constraints prompt-check train serve app notebooks docker-build docker-run compose-up compose-down dist clean
 
 CONFIG ?= configs/default.yaml
 TESTED_EXTRAS = dev report serve onnx gbm tune explain app
@@ -26,6 +26,9 @@ test:
 # Every change of a core formula must fail a unit test. Linux and macOS only.
 mutation:
 	python scripts/mutation.py
+
+latency:
+	python scripts/latency.py check
 
 coverage:
 	pytest -q --cov --cov-report=term-missing

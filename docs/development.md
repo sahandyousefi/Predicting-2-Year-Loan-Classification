@@ -25,6 +25,24 @@ Before the review the unit tests executed 107 of the 109 statements of these mod
 
 Survivors without effect are listed with a reason in `scripts/mutation_reviewed.yaml`, and the script fails on a new survivor and on an entry that no longer applies. A run takes about half a minute and is scheduled weekly. Its limits: strings other than mapping values are not changed, each mutant holds a single change, and property-based tests are left out because their random inputs would make the status of a mutant vary between runs.
 
+### Latency budget
+
+`scripts/latency.py check` (`make latency`) runs in CI and fails when scoring becomes much slower. It times `score_frame` on 1, 1,000 and 10,000 rows and requests to `/score` and `/score/batch`, and compares them with `scripts/latency_baseline.json`. Raw milliseconds cannot serve as a budget on shared runners, so the check relies on three choices:
+
+- Every time is divided by that of a fixed reference workload of interpreter, NumPy and pandas operations measured in the same run, which cancels most of the difference in speed between machines.
+- The shortest of 30 calls is used. Other processes can only lengthen a call, so the minimum is the figure they disturb least. Calls of all paths and of the reference alternate.
+- A path fails at 1.75 times its baseline, and only if it stays above this limit in three attempts.
+
+The tolerance was set from repeated measurements on a container with two virtual CPUs. The table gives the range of the ratio to the baseline over 30 runs and all paths.
+
+| Condition | Lowest ratio | Highest ratio | Runs over budget |
+| --- | --- | --- | --- |
+| Idle | 0.88 | 1.07 | 0 of 30 |
+| One busy process per CPU | 0.85 | 1.15 | 0 of 30 |
+| Two busy processes per CPU | 0.88 | 2.45 | 30 of 30 |
+
+The check is therefore reliable on a runner with its own CPUs and not on an overcommitted one. It finds changes of order and misses small ones. Selecting reason codes in a per-row pandas loop, as an earlier version did, raises the ratio to 11 for 1,000 rows and to 26 for 10,000. Computing the attributions twice adds at most 13% and passes. `credit-risk benchmark` is the tool for differences of that size. A path that becomes faster by the same factor is reported, so that `python scripts/latency.py write` can store the improvement before a later change uses it up.
+
 ### Dependencies
 
 `pyproject.toml` declares version ranges; `constraints/python3.10.txt` and `constraints/python3.12.txt` pin the versions the suite is tested with, including transitive dependencies. CI, the release workflow and the weekly monitoring job install against these pins, so a failed build points to a change in this repository. `.github/workflows/dependencies.yml` installs the newest releases allowed by the ranges once a week without the pins, lists the versions that differ and runs the tests, which separates upstream breakage from local changes. `scripts/constraints.py check` fails when a tested dependency has no pin or a pin outside its declared range, and `make constraints` resolves the pins again. PyTorch, MLflow and the LLM provider packages are not pinned because CI does not run them. Resolving the pins exposed one incompatibility: the last SHAP release for Python 3.10 cannot read models of XGBoost 3.1 and later, so the `gbm` extra caps XGBoost there.

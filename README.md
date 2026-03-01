@@ -110,7 +110,7 @@ flowchart LR
 ├── constraints/         tested dependency versions for Python 3.10 and 3.12
 ├── docs/                results, methods, operations
 ├── notebooks/           exploration on the benchmark, validation figures on synthetic data
-├── scripts/             release, dependency, documentation and mutation checks
+├── scripts/             release, dependency, documentation, mutation and latency checks
 └── tests/               unit, property and integration tests on synthetic data
 ```
 
@@ -174,12 +174,12 @@ The client works with any OpenAI-compatible endpoint and with a deterministic mo
 | [model_card.md](docs/model_card.md) | Intended use, metrics and limitations of the model |
 | [serving.md](docs/serving.md) | API contract, model bundles, registry, shadow scoring, logs and limits |
 | [runbook.md](docs/runbook.md) | Deployment, rollback, key rotation and incident response |
-| [development.md](docs/development.md) | Tests, mutation testing, pinned dependencies and releases |
+| [development.md](docs/development.md) | Tests, mutation testing, latency budget, pinned dependencies and releases |
 | [ROADMAP.md](ROADMAP.md) | Planned and completed work |
 
 ## Testing and CI
 
-Tests run offline on synthetic data. They compare metrics with reference implementations, check invariants with property-based tests, run every command and every step of the runbook, check that the documentation refers only to commands, files and links that exist, and exercise the LLM checks with faulty replies. GitHub Actions runs linting, type checks and tests on Python 3.10 and 3.12 with pinned dependencies and fails below 90% line coverage. Weekly jobs test the newest dependency releases, run the monitoring job on synthetic samples and run mutation tests of the metric, capital and reason code formulas, where every change of an operator or constant must fail a unit test or be listed as having no effect ([details](docs/development.md#mutation-testing)).
+Tests run offline on synthetic data. They compare metrics with reference implementations, check invariants with property-based tests, run every command and every step of the runbook, check that the documentation refers only to commands, files and links that exist, and exercise the LLM checks with faulty replies. GitHub Actions runs linting, type checks and tests on Python 3.10 and 3.12 with pinned dependencies, and fails below 90% line coverage or when scoring exceeds its [latency budget](docs/development.md#latency-budget). Weekly jobs test the newest dependency releases, run the monitoring job on synthetic samples and run mutation tests of the metric, capital and reason code formulas, where every change of an operator or constant must fail a unit test or be listed as having no effect ([details](docs/development.md#mutation-testing)).
 
 ```bash
 make lint typecheck test

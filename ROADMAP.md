@@ -30,7 +30,7 @@ This file tracks the development plan for the credit risk project. The notebook 
 │   ├── validation/               leakage, sample shift, collinearity, checklist
 │   └── llm/                      LLM client, prompts, retrieval, notices
 ├── constraints/                  tested dependency versions
-├── scripts/                      release, dependency, documentation and mutation checks
+├── scripts/                      release, dependency, documentation, mutation and latency checks
 ├── tests/
 ├── .github/workflows/          CI and release workflows
 ├── CHANGELOG.md
@@ -141,7 +141,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 34: Engineering V
 
-- [ ] 34.2 Latency budget of the scoring path checked in CI against a stored baseline with a tolerance for runner noise
 
 ## Completed
 
@@ -295,3 +294,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-02-28: 33.3 Indirect prompt injection through retrieved policy sections and complaint text, with detection and containment rates for the assistant and the question answering path
 - [x] 2026-02-28: 33.4 Conformal risk control for claim filtering in policy answers: a bound on the expected share of unsupported claims that reach the reader
 - [x] 2026-03-01: 34.1 Mutation testing of the metric, capital and reason code modules, with surviving mutants reviewed and covered by new tests
+- [x] 2026-03-01: 34.2 Latency budget of the scoring path checked in CI against a stored baseline with a tolerance for runner noise

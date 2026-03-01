@@ -75,6 +75,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Manifest of approved policy sections (`credit-risk policy-manifest`), and attachments for the analyst assistant that are redacted, screened and never a source of figures.
 - Claim filtering for policy answers (`credit-risk claim-filter`): a cut-off chosen by conformal risk control that bounds the expected share of unsupported claims shown, a study on simulated answers with and without a shift in the kinds of error, and `credit-risk policy-qa --claim-cutoff`.
 - Mutation testing of the metric, capital and reason code modules (`make mutation`, weekly in CI), with reviewed survivors in `scripts/mutation_reviewed.yaml` and new tests for the gaps it found.
+- Latency budget of the scoring path in CI (`make latency`): the fastest of repeated calls relative to a reference workload, against a stored baseline with a tolerance of 1.75.
 
 ### Changed
 
@@ -95,6 +96,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The reweighing property test no longer fails the Hypothesis filter health check on some seeds; it now builds samples with every group and outcome cell populated instead of rejecting draws.
 - The request log privacy test no longer fails intermittently when a timestamp or latency happens to contain the digits of an applicant input; generated fields are checked for format and excluded from the substring check.
 - The mypy step passes again: stated confidences are narrowed by type before conversion, the default of `DecisionRecord.from_codes` matches its annotation, and the swap fault of the policy diff responder checks for a numeric change.
+- `credit-risk benchmark` sends in-process requests over one event loop. The test client started a new one per request and kept its objects, which slowed down long runs.
 - The test of logged rejections no longer depends on how the installed pytest captures loggers that do not propagate.
 - The `gbm` extra requires XGBoost below 3.1 on Python 3.10, where the last SHAP release cannot read newer XGBoost models and TreeSHAP failed.
 

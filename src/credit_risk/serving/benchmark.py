@@ -21,8 +21,9 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -122,7 +123,8 @@ def applicants(n: int, seed: int = 0) -> pd.DataFrame:
     return make_synthetic(SyntheticSpec(n=n, seed=seed)).drop(columns=[TARGET])
 
 
-def _payloads(raw: pd.DataFrame) -> list[dict[str, float | int]]:
+def request_payloads(raw: pd.DataFrame) -> list[dict[str, float | int]]:
+    """JSON bodies of ``/score`` requests for raw applicant rows."""
     from credit_risk.serving.schemas import ATTRIBUTE_FIELDS, Applicant
 
     ints = {k for k, f in Applicant.model_fields.items() if f.annotation is int}
@@ -130,6 +132,27 @@ def _payloads(raw: pd.DataFrame) -> list[dict[str, float | int]]:
         {k: int(v) if k in ints else float(v) for k, v in row.items()}
         for row in raw[list(ATTRIBUTE_FIELDS)].to_dict("records")
     ]
+
+
+@contextmanager
+def in_process_client(bundle: ModelBundle) -> Iterator[Any]:
+    """Test client of the scoring API without throttling and log output.
+
+    Both would distort a timing run. The client is entered as a context, so
+    that all requests share one event loop; otherwise each request starts its
+    own and leaves objects behind, and calls become slower over a long run.
+    """
+    from fastapi.testclient import TestClient
+
+    from credit_risk.serving.api import create_app
+    from credit_risk.serving.limits import LimitConfig
+
+    quiet = logging.getLogger("credit_risk.requests.benchmark")
+    quiet.handlers = [logging.NullHandler()]
+    quiet.propagate = False
+    limits = LimitConfig(rate_per_second=0)
+    with TestClient(create_app(bundle, logger=quiet, limits=limits)) as client:
+        yield client
 
 
 def benchmark_api(
@@ -149,45 +172,35 @@ def benchmark_api(
     """
     import httpx
 
+    context: AbstractContextManager[Any]
     if url is None:
-        from fastapi.testclient import TestClient
-
-        from credit_risk.serving.api import create_app
-        from credit_risk.serving.limits import LimitConfig
-
         if bundle is None:
             raise ValueError("a bundle is needed without a url")
-        # Throttling and log output would distort an in-process timing run.
-        quiet = logging.getLogger("credit_risk.requests.benchmark")
-        quiet.addHandler(logging.NullHandler())
-        quiet.propagate = False
-        limits = LimitConfig(rate_per_second=0)
-        client: Any = TestClient(create_app(bundle, logger=quiet, limits=limits))
+        context = in_process_client(bundle)
         concurrency = 1
     else:
-        client = httpx.Client(base_url=url, timeout=30.0)
+        context = httpx.Client(base_url=url, timeout=30.0)
 
-    payloads = _payloads(applicants(max([1, *batch_sizes]) + n_requests, seed))
+    payloads = request_payloads(applicants(max([1, *batch_sizes]) + n_requests, seed))
     counter = iter(range(10**9))
-
-    def single() -> None:
-        body = payloads[next(counter) % len(payloads)]
-        client.post("/score", json=body).raise_for_status()
-
     rows = []
-    lat, wall = time_calls(single, n_requests, warmup, concurrency)
-    rows.append(summarize("api /score", lat, 1, wall))
-    n_batch = max(10, n_requests // 10)
-    for size in batch_sizes:
-        body = {"applicants": payloads[:size]}
+    with context as client:
 
-        def batch(body: dict[str, Any] = body) -> None:
-            client.post("/score/batch", json=body).raise_for_status()
+        def single() -> None:
+            body = payloads[next(counter) % len(payloads)]
+            client.post("/score", json=body).raise_for_status()
 
-        lat, wall = time_calls(batch, n_batch, min(warmup, 2), concurrency)
-        rows.append(summarize("api /score/batch", lat, size, wall))
-    if url is not None:
-        client.close()
+        lat, wall = time_calls(single, n_requests, warmup, concurrency)
+        rows.append(summarize("api /score", lat, 1, wall))
+        n_batch = max(10, n_requests // 10)
+        for size in batch_sizes:
+            body = {"applicants": payloads[:size]}
+
+            def batch(body: dict[str, Any] = body) -> None:
+                client.post("/score/batch", json=body).raise_for_status()
+
+            lat, wall = time_calls(batch, n_batch, min(warmup, 2), concurrency)
+            rows.append(summarize("api /score/batch", lat, size, wall))
     return pd.DataFrame([r.to_dict() for r in rows])
 
 

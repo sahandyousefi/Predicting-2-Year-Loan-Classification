@@ -34,6 +34,9 @@ jobs:
         run: mypy
       - name: Test
         run: pytest -q --cov --cov-report=term --cov-report=xml
+      - name: Latency budget
+        if: matrix.python-version == '3.12'
+        run: python scripts/latency.py check
       - name: Upload coverage report
         if: matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4

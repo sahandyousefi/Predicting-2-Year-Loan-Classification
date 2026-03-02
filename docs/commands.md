@@ -87,6 +87,8 @@ credit-risk prompt-report --task extraction --versions 1 2
 credit-risk prompt-report --task extraction --versions 1 2 --sequential --batch 20
 credit-risk prompt-power --gains 0 0.05 --discordance 0.1 --n-cases 600
 credit-risk prompt-regression                 # --update-lock for new versions
+credit-risk canary reference --provider openai --log artifacts/canary.json
+credit-risk canary replay --provider openai --log artifacts/canary.json --fail-on-alarm
 credit-risk repair-stats --fault-rate 0.3 --max-repairs 2 --repeat 25
 credit-risk llm-budget --passes 2 --cache artifacts/llm_cache.sqlite
 credit-risk draft-card artifacts/metrics.json --provider rules --output reports/model_card_draft.md

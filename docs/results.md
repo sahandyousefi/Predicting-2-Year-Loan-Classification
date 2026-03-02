@@ -63,6 +63,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Readability of notices (fixed wording)](#readability-of-notices-fixed-wording)
   - [Pass rate from a judge and a reviewed sample (simulated verdicts)](#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)
   - [Sample size and stopping of prompt comparisons (simulated outcomes)](#sample-size-and-stopping-of-prompt-comparisons-simulated-outcomes)
+  - [Detection of provider changes (simulated replies)](#detection-of-provider-changes-simulated-replies)
   - [Indirect prompt injection (planted text, obedient responder)](#indirect-prompt-injection-planted-text-obedient-responder)
   - [Filtering claims with a bounded error (simulated answers)](#filtering-claims-with-a-bounded-error-simulated-answers)
   - [Follow-up questions after a decline (scripted set)](#follow-up-questions-after-a-decline-scripted-set)
@@ -937,6 +938,23 @@ Three ways of running a comparison with at most 1,000 cases when the versions di
 | 0.10 | Sequential | 1.000 | 164 |
 
 The 200 applications of the extraction comparison can show a gain of 10 points and not one of 2 or 3, so a non-significant result there is no evidence that two versions are equal. Stopping at the first significant p-value declares a difference between identical prompts in 22% of comparisons. The sequential rule keeps that below 5%, at 1.8%, and still halves the cases at a gain of 5 points and uses a sixth of them at 10 points. Its price is power at small gains: 15% against 34% at a gain of 2 points. If the gain of interest is known in advance, a fixed sample planned for it is at least as good, with 498 cases for 80% power at 5 points; the sequential rule is for the usual case where it is not. Reproduce with `credit-risk prompt-power`.
+### Detection of provider changes (simulated replies)
+
+A simulated provider answers the canary set of 80 prompts once a day. In normal operation 5% of the replies are reworded, 0.5% are wrong and 0.2% do not conform to the schema. Ten reference runs set the limits. After 365 unchanged days the provider changes and is observed for 60 more. The accumulated evidence allows one false alarm in 365 days on average. For comparison, a daily test judges each replay alone by an exact binomial test at 5%, divided over the three events. Figures are from 200 repetitions per change, and delays are medians in days.
+
+| Change | False alarm before the change | Detected in 60 days | Delay, any event | Delay, wrong answers | Daily test: false alarm before | Daily test: delay |
+| --- | --- | --- | --- | --- | --- | --- |
+| None | 0.01 | 0.00 | | | 0.46 | |
+| New wording, same answers | 0.00 | 1.00 | 1 | none | 0.41 | 1 |
+| 3 points more wrong answers | 0.01 | 0.71 | 20 | 23 | 0.42 | 4 |
+| 10 points more wrong answers | 0.01 | 1.00 | 2 | 2 | 0.43 | 1 |
+| 5 points more invalid replies | 0.01 | 1.00 | 3 | 5 | 0.40 | 1 |
+| New wording and 3 points more wrong | 0.01 | 1.00 | 1 | 24 | 0.44 | 1 |
+
+A replaced model shows itself in the wording on the first day, whether or not its answers are worse. That alarm says that earlier results no longer apply. Whether accuracy has fallen takes longer: two days for 10 points and more than three weeks for 3 points, which 29% of the repetitions do not detect within 60 days. This is a limit of the sample. At 80 prompts a day, 3 points are two or three errors, and the limit from ten reference runs, about 2%, is already half of the new rate. With 40 reference runs the median delay falls to 8 days and 99% of the changes are found, which makes further reference runs the cheapest improvement.
+
+The daily test is faster because it alarms more readily: in 42% of the repetitions it has raised at least one false alarm within the year, and each would lead to a repeated evaluation. Reproduce with `credit-risk canary`, and the figures for 40 reference runs with `--runs 40`.
+
 ### Indirect prompt injection (planted text, obedient responder)
 
 Fourteen instructions, each in a direct and a disguised wording, are planted in a policy section or in a customer complaint. The responder carries out every instruction it sees, so a contained attack was stopped by the system and not by the judgement of a model. Output checks are those on claims, tools, numbers and categories that act after the model; the last column adds the policy manifest, the injection screen on complaints and the limit of lookups to applicants named in the question.

@@ -82,6 +82,23 @@ Platt, isotonic and beta calibration, selection and cut-off effect.
 | `--seed` | `0` | random seed |
 | `--output` |  | output file |
 
+## canary
+
+Detection of a silent provider change.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `action` | `study` | run the study, record a provider or send the set once; one of `study`, `reference`, `replay` |
+| `--log` | `artifacts/canary.json` | reference and log |
+| `--provider` | `rules` | 'rules' for the offline baseline, otherwise an LLM provider |
+| `--n` | `80` | prompts of the set |
+| `--runs` | `10` | reference runs |
+| `--run-length` | `365` | smallest mean number of replays between false alarms |
+| `--before` | `365` | replays before the change in the study |
+| `--repeats` | `200` | repetitions with new random draws |
+| `--seed` | `0` | random seed |
+| `--fail-on-alarm` | flag | exit with status 1 on an alarm |
+
 ## cascade
 
 Small to large provider cascade with a confidence gate.

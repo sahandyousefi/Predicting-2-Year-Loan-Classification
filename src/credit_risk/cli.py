@@ -1663,6 +1663,56 @@ def _readability(args: argparse.Namespace) -> int:
     return 0
 
 
+def _canary(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.canary import (
+        EVENTS,
+        CanaryLog,
+        build_canaries,
+        detection_study,
+        offline_client,
+        record_reference,
+        replay,
+    )
+    from credit_risk.llm.client import get_client
+
+    if args.action == "study":
+        table = detection_study(
+            n=args.n,
+            reference_runs=args.runs,
+            before=args.before,
+            run_length=args.run_length,
+            repeats=args.repeats,
+            seed=args.seed,
+        )
+        print(to_markdown(table.round(3)))
+        return 0
+    client = offline_client() if args.provider == "rules" else get_client(args.provider)
+    canaries = build_canaries(max(args.n // 4, 1))
+    path = Path(args.log)
+    if args.action == "reference":
+        if path.exists():
+            raise SystemExit(f"{path} exists; move it to start a new reference")
+        log = record_reference(client, canaries, args.runs, args.run_length)
+        log.save(path)
+        limits = ", ".join(f"{e} {log.limits[e]:.3f}" for e in EVENTS)
+        print(f"{len(log.stable)} of {len(canaries)} prompts stable")
+        print(f"rate limits: {limits}")
+        return 0
+    log = CanaryLog.load(path)
+    row = replay(client, canaries, log)
+    log.save(path)
+    for event in EVENTS:
+        print(
+            f"{event}: {row[event]} replies, evidence "
+            f"{row[f'{event}_evidence']:.3g} of {log.threshold:g}"
+        )
+    print(f"alarm: {', '.join(log.alarms) or 'none'}")
+    return 1 if args.fail_on_alarm and log.alarms else 0
+
+
 def _affordability(args: argparse.Namespace) -> int:
     from credit_risk.evaluation.compare import to_markdown
     from credit_risk.llm.client import get_client
@@ -3674,6 +3724,34 @@ def build_parser() -> argparse.ArgumentParser:
         "--update", action="store_true", help="approve the current text of all sections"
     )
     p.set_defaults(func=_policy_manifest)
+    p = sub.add_parser("canary", help="detection of a silent provider change")
+    p.add_argument(
+        "action",
+        choices=["study", "reference", "replay"],
+        nargs="?",
+        default="study",
+        help="run the study, record a provider or send the set once",
+    )
+    p.add_argument("--log", default="artifacts/canary.json", help="reference and log")
+    p.add_argument("--provider", default="rules")
+    p.add_argument("--n", type=int, default=80, help="prompts of the set")
+    p.add_argument("--runs", type=int, default=10, help="reference runs")
+    p.add_argument(
+        "--run-length",
+        type=int,
+        default=365,
+        help="smallest mean number of replays between false alarms",
+    )
+    p.add_argument(
+        "--before", type=int, default=365, help="replays before the change in the study"
+    )
+    p.add_argument("--repeats", type=int, default=200)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument(
+        "--fail-on-alarm", action="store_true", help="exit with status 1 on an alarm"
+    )
+    p.set_defaults(func=_canary)
+
     p = sub.add_parser(
         "affordability", help="disposable income from bank transaction categories"
     )

@@ -374,6 +374,32 @@ where committed spending is housing, utilities, groceries, transport, insurance 
 
 **Evaluation.** Accuracy counts every line equally, and rent is one line of thirty. The study therefore also reports accuracy weighted by amount, the error of $D_i$ as a share of income, and the share of wrong decisions for a loan whose installment must not exceed $D_i$. The baseline is a multinomial logistic regression on character n-grams of the description without its reference number.
 
+### 3.26 Detection of provider changes
+
+The lock file of Section 3.2 shows that a prompt has not changed. It says nothing about the model that answers it, which a provider can replace under the same name. `llm.canary` sends a fixed set of 80 prompts with known answers, 20 each from extraction, complaint routing, transaction categories and notices, and counts three events per replay:
+
+| Event | Meaning | What a rise suggests |
+| --- | --- | --- |
+| Changed | The text differs from the first reference reply, apart from spacing | A new model or new serving settings. Answers may be as good as before, but results measured earlier describe another system |
+| Invalid | The reply does not conform to the schema without salvage | More repairs, calls and fallbacks |
+| Wrong | The answer is not the known one, counted on prompts that the reference runs always answered correctly | Lower accuracy |
+
+**Reference.** When a provider is accepted, the set is sent $K$ times. The first $K/2$ runs select the stable prompts and the others estimate the rate of each event. If the same runs did both, prompts that were right by luck would count as stable and the limit would be too low. The limit $p_0$ is the upper 95% Clopper-Pearson limit of the rate.
+
+**Evidence.** For $x$ events among $n$ prompts of one replay,
+
+$$
+e = \frac{1}{3} \sum_{p_1} \left(\frac{p_1}{p_0}\right)^{x} \left(\frac{1 - p_1}{1 - p_0}\right)^{n - x}, \qquad p_1 = p_0 + (1 - p_0)\,\delta, \quad \delta \in \{0.03,\, 0.1,\, 0.3\}.
+$$
+
+If prompt $i$ has event probability $q_i$ with mean $\bar q \le p_0$, each term has expectation $\prod_i (b + (a - b)\,q_i)$ with $a = p_1/p_0$ and $b = (1 - p_1)/(1 - p_0)$. By the inequality of arithmetic and geometric means this is at most $(b + (a - b)\,\bar q)^n \le 1$, so prompts need not be equally difficult. The evidence accumulates as $R_t = (R_{t-1} + 1)\,e_t$, the recursion of Roberts (1966). Since $R_t - t$ is a supermartingale without a change, the mean time until $R_t \ge A$ is at least $A$ (Shin et al., 2022). With the threshold $3A$ for each of the three events, the same holds for the first alarm of any of them. The default $A = 365$ allows one false alarm per year of daily replays on average.
+
+This differs from the sequential test of Section 4 for prompt versions, which asks whether two versions differ at all. There the evidence starts at one and can be used up by a long period without a difference. Here the change comes at an unknown time, and $R_t$ never falls so low that a later change goes unnoticed.
+
+**After an alarm.** An alarm for changed replies alone means that the evaluations of Section 4 have to be repeated and the response cache emptied, since its key does not contain the change. Alarms for invalid or wrong replies justify the template fallbacks until then. A new reference is recorded only after the evaluations have passed, and the command does not overwrite an existing one.
+
+**Limits.** The set contains the tasks and phrasings it was built from, and a change elsewhere goes unseen. Replies to prompts that the reference runs did not answer reliably count only as changed or invalid. The bound on false alarms holds if $p_0$ is above the true rate, which the reference runs ensure with 95% confidence per event.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.
@@ -540,7 +566,8 @@ The "without view" column is the screen before this evaluation existed, with the
 | Unreliable accepted field | Agreement across prompt versions, abstention below a threshold certified on a calibration split | Errors shared by every run receive full confidence |
 | Misstated or misattributed field | Comparison with the bureau record; bureau values take precedence in model inputs | Fields without a bureau counterpart, such as the loan purpose, are not verified |
 | Protected detail in a text changes the reply | Names redacted where the rules find them; quote check on every value; swaps of protected details against a neutral swap | Omitted fields and numbers read from the wrong sentence pass the checks; details that are implied and not stated are not covered |
-| Silent prompt drift | Versioned prompt files and fingerprints on every output; lock file that rejects edits to released versions; snapshots of rendered messages with diffs, checked in the test suite | Changes in provider behaviour under an unchanged prompt |
+| Silent prompt drift | Versioned prompt files and fingerprints on every output; lock file that rejects edits to released versions; snapshots of rendered messages with diffs, checked in the test suite | None for the template; a change of the model behind it is a separate failure mode |
+| Model replaced by the provider under the same name | Canary set replayed on a schedule with accumulated evidence for changed, invalid and wrong replies | Changes on inputs unlike the canary set; losses of a few points take weeks of daily replays to show |
 | Provider outage or rate limit | Exponential backoff; template notices need no LLM | Summaries are unavailable during an outage |
 | Runaway cost or call volume | Per-task cost and call budgets; template fallback for notices; cache for repeated requests | The cost check estimates the next call from the largest so far, so a much longer call can overrun the cap once |
 | Stale cached answer after a change | Cache key covers model, rendered prompts and parameters; optional expiry | A provider that changes a model behind the same name keeps serving old answers until the entries expire |
@@ -548,7 +575,7 @@ The "without view" column is the screen before this evaluation existed, with the
 
 ## 6. Monitoring in production
 
-The quantities in Section 4 become monitoring metrics when computed on live traffic: fallback rate, the repair and failure rates of Section 3.11, hallucination rate and prohibited term rate per prompt version and provider, the share of summaries flagged for review, the share of applicant texts blocked by the screen, and token cost per case. A rise in any of them after a provider or prompt change is a reason to roll back to the previous version, which the fingerprints make possible.
+The quantities in Section 4 become monitoring metrics when computed on live traffic: fallback rate, the repair and failure rates of Section 3.11, hallucination rate and prohibited term rate per prompt version and provider, the share of summaries flagged for review, the share of applicant texts blocked by the screen, and token cost per case. A rise in any of them after a provider or prompt change is a reason to roll back to the previous version, which the fingerprints make possible. The canary set of Section 3.26 separates a change of the model from a change of the traffic, because its inputs never change.
 
 ## 7. Limitations
 
@@ -592,7 +619,9 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Perez, F., and Ribeiro, I. (2022). Ignore previous prompt: Attack techniques for language models. *NeurIPS ML Safety Workshop*.
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
 - Robbins, H. (1970). Statistical methods related to the law of the iterated logarithm. *The Annals of Mathematical Statistics*, 41(5), 1397-1409.
+- Roberts, S. W. (1966). A comparison of some control chart procedures. *Technometrics*, 8(3), 411-430.
 - Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4), 333-389.
+- Shin, J., Ramdas, A., and Rinaldo, A. (2022). E-detectors: A nonparametric framework for sequential change detection. *arXiv:2203.03532*.
 - Szigriszt Pazos, F. (1993). *Sistemas predictivos de legibilidad del mensaje escrito: fórmula de perspicuidad*. Doctoral thesis, Universidad Complutense de Madrid.
 - Tian, K., Mitchell, E., Zhou, A., Sharma, A., Rafailov, R., Yao, H., Finn, C., and Manning, C. D. (2023). Just ask for calibration: Strategies for eliciting calibrated confidence scores from language models fine-tuned with human feedback. *Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing*.
 - Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L., Liu, Q., Liu, T., and Sui, Z. (2024). Large language models are not fair evaluators. *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics*.

@@ -147,7 +147,6 @@ This file tracks the development plan for the credit risk project. The notebook 
 
 ## Phase 36: LLM applications X
 
-- [ ] 36.4 Canary set for provider changes: fixed prompts replayed on a schedule, with a sequential test for a change in accuracy or format after a silent model update
 
 ## Phase 37: Engineering VI
 
@@ -314,3 +313,4 @@ This file tracks the development plan for the credit risk project. The notebook 
 - [x] 2026-03-02: 36.1 Counterfactual fairness of the text pipeline: names, family status and other protected details swapped in application texts, with the change in extracted fields, complaint routes and notices
 - [x] 2026-03-02: 36.2 Readability of adverse action notices: grade-level formulas and sentence checks as a constraint next to the grounding checks, for English and Spanish
 - [x] 2026-03-02: 36.3 Categories of bank transaction descriptions for an affordability check, LLM against a TF-IDF baseline, with the error carried through to estimated disposable income
+- [x] 2026-03-02: 36.4 Canary set for provider changes: fixed prompts replayed on a schedule, with a sequential test for a change in accuracy or format after a silent model update

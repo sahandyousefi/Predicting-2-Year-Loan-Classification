@@ -83,6 +83,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Counterfactual fairness of the text pipeline (`credit-risk text-fairness`): names, sex, marital status, origin, religion and income source swapped in applications and complaints, with changes measured in the reply, the accepted fields, the decision and notice, and the complaint route, against a neutral swap.
 - Readability of adverse action notices (`credit-risk readability`): Flesch-Kincaid grade for English, Szigriszt-Pazos index for Spanish, limits on sentence length and technical terms next to the grounding checks, and fixed plain-language wording in both languages for drafts that miss them.
 - Affordability from bank transactions (`credit-risk affordability`): synthetic statements, a prompt that assigns one of ten categories per transaction with line-by-line checks, a TF-IDF baseline that can answer unknown, and the effect of classification errors on disposable income and on the affordability decision.
+- Canary set for provider changes (`credit-risk canary`): 80 fixed prompts from four tasks, reference runs that set limits for changed, invalid and wrong replies, replays with accumulated evidence and a bound on the rate of false alarms, and a study of the detection delay.
 
 ### Changed
 

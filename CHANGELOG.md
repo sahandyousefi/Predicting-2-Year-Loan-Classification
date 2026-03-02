@@ -78,6 +78,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Latency budget of the scoring path in CI (`make latency`): the fastest of repeated calls relative to a reference workload, against a stored baseline with a tolerance of 1.75.
 - Default and prepayment as competing risks (`credit-risk competing-risks`): cause-specific discrete-time hazards, the cumulative incidence of default in a form that the term structure and expected credit loss functions accept, the Aalen-Johansen estimator, and a study of the bias from treating prepaid loans as censored.
 - Performance before outcomes mature (`credit-risk expected-performance`): AUC, default rate, bad rate and profit implied by calibrated PDs, the split of a change into applicant mix and model error, and a study under changes of the mix and of the relation between inputs and default.
+- Approval disparity without the protected attribute (`credit-risk proxy-disparity`): threshold and weighted estimates from a proxy for group membership, sharp bounds that hold for any relation consistent with the data, narrower bounds under an assumed limit on the gap at equal proxy, and a study of estimates that agree while the true disparities differ.
 
 ### Changed
 

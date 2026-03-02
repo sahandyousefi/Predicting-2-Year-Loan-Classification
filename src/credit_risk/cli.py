@@ -1551,6 +1551,52 @@ def _fairness_mitigation(args: argparse.Namespace) -> int:
     return 0
 
 
+def _proxy_disparity(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    import pandas as pd
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.explain.proxy_disparity import (
+        breakdown_gap,
+        proxy_report,
+        proxy_study,
+    )
+
+    if args.decisions:
+        frame = pd.read_csv(args.decisions)
+        missing = {args.approved, args.proxy} - set(frame.columns)
+        if missing:
+            raise SystemExit(f"missing columns: {sorted(missing)}")
+        approved, proxy = frame[args.approved], frame[args.proxy]
+        table = proxy_report(
+            approved,
+            proxy,
+            max_gaps=(*args.max_gap, 1.0),
+            n_boot=args.n_boot,
+            seed=args.seed,
+        )
+        gap = breakdown_gap(approved, proxy)
+        note = f"The sign of the disparity is open from a gap of {gap:.3f}."
+    else:
+        cost = load_config(args.config).cost
+        tables = [
+            proxy_study(
+                cost, max_gap=gap, n=args.n, repeats=args.repeats, seed=args.seed
+            ).assign(max_gap=gap)
+            for gap in args.max_gap
+        ]
+        table, note = pd.concat(tables, ignore_index=True), ""
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        table.to_csv(out / "proxy_disparity.csv", index=False)
+    print(to_markdown(table.round(3)))
+    if note:
+        print(f"\n{note}")
+    return 0
+
+
 def _claim_filter(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -3412,6 +3458,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_fairness_mitigation)
+
+    p = sub.add_parser(
+        "proxy-disparity", help="approval disparity without the protected attribute"
+    )
+    p.add_argument(
+        "decisions",
+        nargs="?",
+        default=None,
+        help="CSV with one row per applicant; the study if absent",
+    )
+    p.add_argument("--approved", default="approved", help="column of 0/1 decisions")
+    p.add_argument(
+        "--proxy", default="proxy", help="column with the probability of membership"
+    )
+    p.add_argument(
+        "--max-gap",
+        type=float,
+        nargs="+",
+        default=[0.2],
+        help="largest approval gap assumed between the groups at equal proxy",
+    )
+    p.add_argument("--config", default=None)
+    p.add_argument("--n", type=int, default=20000, help="applicants per sample")
+    p.add_argument("--repeats", type=int, default=100)
+    p.add_argument("--n-boot", type=int, default=500)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_proxy_disparity)
 
     p = sub.add_parser("followup", help="answer follow-up questions after a decline")
     p.add_argument("--question", default=None, help="answer one question")

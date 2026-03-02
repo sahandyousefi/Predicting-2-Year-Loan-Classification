@@ -168,7 +168,7 @@ Two properties make $H$ hard to read on its own. The ratio is large when both th
 
 ## 8. Fairness and monitoring
 
-**Fairness.** Age is the only protected attribute in the data. Applicants are grouped into the bands under 25, 25-34, 35-44, 45-54, 55-61 and 62 and over. For each band the report gives the approval rate, the disparate impact ratio against the band with the highest approval rate (the four-fifths rule flags ratios below 0.8), and the approval rate among applicants who did not default. The difference of the last quantity between bands is the equal opportunity gap of Hardt et al. (2016) in a lending setting. These are descriptive statistics on one sample; they do not establish or exclude disparate treatment, and proxy effects for other protected attributes cannot be measured with this data.
+**Fairness.** Age is the only protected attribute in the data. Applicants are grouped into the bands under 25, 25-34, 35-44, 45-54, 55-61 and 62 and over. For each band the report gives the approval rate, the disparate impact ratio against the band with the highest approval rate (the four-fifths rule flags ratios below 0.8), and the approval rate among applicants who did not default. The difference of the last quantity between bands is the equal opportunity gap of Hardt et al. (2016) in a lending setting. These are descriptive statistics on one sample; they do not establish or exclude disparate treatment, and proxy effects for other protected attributes cannot be measured with this data. Section 8.1 shows what can be said when a probability of membership is available.
 
 **Mitigation and its cost.** With PD $\hat p$, group $g$ and cut-offs $t_g$, the decision is to approve when $\hat p < t_g$. The unconstrained policy uses one cut-off $t^*$ that maximizes realized profit on a calibration sample. Two post-processing families are compared with it (Hardt et al., 2016). A floor rule keeps $t^*$ for every group whose approval rate $a_g(t^*)$ is at least $\rho \max_h a_h(t^*)$ and raises $t_g$ for the others to the smallest value that meets the floor, with $\rho = 0.8$ for the four-fifths rule; the equal opportunity floor applies the same rule to the approval rate among non-defaulters with $\rho = 0.95$. When PDs are calibrated, every applicant added above $t^*$ has a negative expected margin, so the smallest change is also the cheapest. A parity rule gives every group the same rate $r$ (approval rate for demographic parity, non-defaulter approval rate for equal opportunity) by setting $t_g$ to the $r$-quantile of the group's PDs, and searches $r$ for the largest profit. Reweighing (Kamiran and Calders, 2012) is a pre-processing alternative that keeps one cut-off: each training observation in cell $(g, y)$ receives weight $w(g, y) = P(g)P(y)/P(g, y)$, under which group and outcome are independent in the weighted sample. All cut-offs are chosen on the calibration sample and evaluated on a separate test sample, and the cost of a constraint is the fall in realized profit per applicant against $t^*$ on the test sample. A floor met exactly on the calibration sample can be missed slightly on the test sample, which is the estimation error a deployed rule would also carry.
 
@@ -183,6 +183,34 @@ It is computed for each input (characteristic stability) and for the PD. Values 
 **Champion-challenger.** A candidate model replaces the champion only after a paired evaluation on the same labeled out-of-sample applicants, with each model at its own cut-off. Three conditions must hold: the DeLong lower confidence bound of $\mathrm{AUC}_{\text{challenger}} - \mathrm{AUC}_{\text{champion}}$ exceeds $-\delta_{\mathrm{AUC}}$, the paired bootstrap upper bound of the Brier score difference stays below $\delta_B$, and the bootstrap lower bound of the profit difference per applicant is positive. The first two are non-inferiority tests; the third requires a demonstrated business gain. The swap-set table reports the bad rate of applicants the challenger would newly approve and newly decline.
 
 Before outcomes exist, the challenger runs in shadow in the scoring service on live applicants. Agreement on decisions is summarized by Cohen's kappa, $\kappa = (p_o - p_e)/(1 - p_e)$, where $p_o$ is the observed agreement and $p_e = a_1 a_2 + (1 - a_1)(1 - a_2)$ the agreement expected from the approval rates $a_1$ and $a_2$ alone (Cohen, 1960), together with the swap-in and swap-out counts and the Spearman correlation of the PDs. These statistics describe how much would change, not whether it would be better: a challenger with high agreement can still be worse on the swap set, which only the outcome tests above can show. Their purpose is to size the swap set, to decide how long the shadow period must run for the swap set to contain enough defaults, and to catch a challenger that differs for operational reasons, such as a feature computed differently in production.
+
+### 8.1 Disparity without the protected attribute
+
+Let $A \in \{0, 1\}$ be membership of a protected group that is not recorded, $D$ the approval, $\pi = \Pr(A = 1)$, and $q(z) = \Pr(A = 1 \mid Z = z)$ a proxy from surname and address (Elliott et al., 2009; CFPB, 2014). The quantity of interest is
+
+$$
+\delta = \Pr(D = 1 \mid A = 1) - \Pr(D = 1 \mid A = 0) = \frac{J - \pi \Pr(D = 1)}{\pi(1 - \pi)}, \qquad J = \Pr(D = 1, A = 1).
+$$
+
+Everything except $J$ is known. The *threshold* estimate assigns each applicant with $q \ge 0.5$ to the group. The *weighted* estimate $\hat\delta_w$ counts each applicant in both groups with weights $q$ and $1 - q$, which sets $J = \mathbb E[q(Z) D]$ and gives
+
+$$
+\hat\delta_w - \delta = -\frac{\mathbb E[\operatorname{Cov}(A, D \mid Z)]}{\pi(1 - \pi)}
+$$
+
+(Chen et al., 2019). It is right only if the groups are approved at the same rate among applicants with equal $z$. That condition concerns the one thing that is not observed, so neither a larger sample nor a better fit can support it.
+
+**Bounds.** With $d(z) = \Pr(D = 1 \mid Z = z)$, the Fréchet inequalities give
+
+$$
+\mathbb E[\max\{0,\, d(Z) + q(Z) - 1\}] \le J \le \mathbb E[\min\{d(Z),\, q(Z)\}],
+$$
+
+and each limit is reached by some relation that fits the data, so the resulting interval for $\delta$ cannot be improved without a further assumption (Kallus et al., 2022). If the approval gap between the groups at equal $z$ is at most $\Gamma$, then $J(z)$ also lies within $q(z)\,d(z) \pm \Gamma\, q(z)\{1 - q(z)\}$. The *breakdown gap* is the smallest $\Gamma$ at which the interval contains zero. It turns the question of whether the estimate can be trusted into whether a gap of that size is plausible, which a fair lending analyst can judge. Since the adverse impact ratio is increasing in $\delta$ for given $\pi$ and $\Pr(D = 1)$, the same limits apply to the four-fifths rule.
+
+**Estimation.** Cells are 20 quantile bands of $q$. Conditioning on a band and not on $z$ loses information, so the bounds stay valid and become wider. Finer cells have noisy approval rates, and because the limits are convex and concave in $d$, noise makes the interval too narrow. Intervals for the bounds come from a bootstrap over applicants.
+
+**Assumptions.** The proxy must be calibrated for the applicants of the lender. Surname and census tables are calibrated for residents, and a group that applies less often than its share violates the condition; the bounds do not protect against this. One binary group is treated at a time. A disparity in approval rates is a starting point for review and does not by itself establish discrimination.
 
 ## 9. Text features and the ablation design
 
@@ -716,8 +744,10 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 - Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. *Monthly Weather Review*, 78(1), 1-3.
 - Brown, L. D., Cai, T. T., and DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science*, 16(2), 101-133.
 - Cawley, G. C., and Talbot, N. L. C. (2010). On over-fitting in model selection and subsequent selection bias in performance evaluation. *Journal of Machine Learning Research*, 11, 2079-2107.
+- Chen, J., Kallus, N., Mao, X., Svacha, G., and Udell, M. (2019). Fairness under unawareness: Assessing disparity when protected class is unobserved. *Proceedings of the Conference on Fairness, Accountability, and Transparency*, 339-348.
 - Chen, T., and Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining*, 785-794.
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37-46.
+- Consumer Financial Protection Bureau (2014). *Using Publicly Available Information to Proxy for Unidentified Race and Ethnicity: A Methodology and Assessment*.
 - Cox, D. R. (1958). Two further applications of a model for binary regression. *Biometrika*, 45(3/4), 562-565.
 - Crook, J., and Banasik, J. (2004). Does reject inference really improve the performance of application scoring models? *Journal of Banking and Finance*, 28(4), 857-874.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
@@ -726,6 +756,7 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
 - Eilers, P. H. C., and Marx, B. D. (1996). Flexible smoothing with B-splines and penalties. *Statistical Science*, 11(2), 89-121.
 - Elkan, C. (2001). The foundations of cost-sensitive learning. *Proceedings of the 17th International Joint Conference on Artificial Intelligence*, 973-978.
+- Elliott, M. N., Morrison, P. A., Fremont, A., McCaffrey, D. F., Pantoja, P., and Lurie, N. (2009). Using the Census Bureau's surname list to improve estimates of race/ethnicity and associated disparities. *Health Services and Outcomes Research Methodology*, 9(2), 69-83.
 - European Banking Authority (2017). *Guidelines on PD Estimation, LGD Estimation and the Treatment of Defaulted Exposures*. EBA/GL/2017/16.
 - Figueroa, R. L., Zeng-Treitler, Q., Kandula, S., and Ngo, L. H. (2012). Predicting sample size required for classification performance. *BMC Medical Informatics and Decision Making*, 12, 8.
 - Fine, J. P., and Gray, R. J. (1999). A proportional hazards model for the subdistribution of a competing risk. *Journal of the American Statistical Association*, 94(446), 496-509.
@@ -749,6 +780,7 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 - Horvitz, D. G., and Thompson, D. J. (1952). A generalization of sampling without replacement from a finite universe. *Journal of the American Statistical Association*, 47(260), 663-685.
 - Hosmer, D. W., and Lemeshow, S. (1980). Goodness of fit tests for the multiple logistic regression model. *Communications in Statistics: Theory and Methods*, 9(10), 1043-1069.
 - International Accounting Standards Board (2014). *IFRS 9 Financial Instruments*. IFRS Foundation.
+- Kallus, N., Mao, X., and Zhou, A. (2022). Assessing algorithmic fairness with unobserved protected class using data combination. *Management Science*, 68(3), 1959-1981.
 - Kamiran, F., and Calders, T. (2012). Data preprocessing techniques for classification without discrimination. *Knowledge and Information Systems*, 33(1), 1-33.
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.

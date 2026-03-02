@@ -30,6 +30,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Interaction strength (synthetic data)](#interaction-strength-synthetic-data)
   - [Global surrogate of the boosted model (synthetic data)](#global-surrogate-of-the-boosted-model-synthetic-data)
   - [Fairness mitigation (synthetic data)](#fairness-mitigation-synthetic-data)
+  - [Disparity without the protected attribute (synthetic data)](#disparity-without-the-protected-attribute-synthetic-data)
   - [Calibration of intersecting segments (synthetic data)](#calibration-of-intersecting-segments-synthetic-data)
 - [Portfolio risk parameters](#portfolio-risk-parameters)
   - [Time to default (synthetic data)](#time-to-default-synthetic-data)
@@ -391,6 +392,23 @@ The boosted model has a test AUC of 0.733. A depth-3 tree explains 78% of the va
 | Reweighing | 0.0255 | 0.730 | 0.085 | 0.828 | 0.081 | 9.1% |
 
 The four-fifths floor is the cheapest way to meet the four-fifths rule, but it misses it slightly on the test sample (0.790) because the floor was met exactly on the calibration sample; a margin above 0.8 is needed in practice. Reweighing keeps a single cut-off, so it applies one standard to all applicants, and meets the rule at about 9% of profit. The parity rules remove most of the disparity at 13% to 16% of profit. Reproduce with `credit-risk fairness-mitigation --n 20000`.
+
+### Disparity without the protected attribute (synthetic data)
+
+One applicant in five belongs to a group that the lender does not record. A proxy gives each applicant the probability of membership and explains 30% or 70% of its variance. Utilization is higher and income lower where the proxy is high, and the three scenarios differ only in what happens between the groups at equal proxy: nothing, higher utilization of the group, or lower utilization. A logistic model that sees neither group nor proxy approves 20,000 applicants at the break-even cut-off. Disparity is the approval rate of the group minus that of the others. Figures are means over 100 repetitions; the bounds assume either nothing or a gap of at most 0.2 at equal proxy.
+
+| Scenario | Proxy R2 | Gap at equal proxy | True disparity | Threshold estimate | Weighted estimate | Bounds, gap up to 0.2 | Bounds, no assumption | Breakdown gap |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Area only | 0.3 | 0.00 | -0.059 | -0.104 | -0.058 | -0.20 to 0.08 | -0.62 to 0.31 | 0.08 |
+| Area only | 0.7 | 0.00 | -0.140 | -0.160 | -0.139 | -0.20 to -0.08 | -0.36 to 0.04 | 0.52 |
+| Lower within area | 0.3 | -0.18 | -0.187 | -0.107 | -0.061 | -0.20 to 0.08 | -0.62 to 0.31 | 0.09 |
+| Lower within area | 0.7 | -0.18 | -0.196 | -0.163 | -0.142 | -0.20 to -0.08 | -0.37 to 0.04 | 0.53 |
+| Higher within area | 0.3 | 0.15 | 0.046 | -0.105 | -0.060 | -0.20 to 0.08 | -0.62 to 0.31 | 0.08 |
+| Higher within area | 0.7 | 0.16 | -0.092 | -0.161 | -0.141 | -0.20 to -0.08 | -0.37 to 0.04 | 0.53 |
+
+With the weak proxy the weighted estimate is -0.06 in all three scenarios, while the true disparity runs from -0.19 to 0.05. The data of the three cases look the same, so no estimator could tell them apart, and the estimate is right only in the first case, where its assumption holds. The threshold estimate is wrong even there, because applicants with a high proxy differ from other members of the group.
+
+The bounds without an assumption contain the truth in every repetition and leave the sign open with either proxy. Their use is in what they require of an argument. With the strong proxy, a conclusion that the group is approved less often fails only if its members are approved 52 points more often than others with the same proxy value, which is hard to believe. With the weak proxy a gap of 8 points is enough, and the scenarios show that gaps twice that size can arise from one input. The limit of 0.2 covers the truth in 90% of repetitions or more, the failures being samples in the second scenario, where the gap is close to the limit. Reproduce with `credit-risk proxy-disparity`.
 
 ### Calibration of intersecting segments (synthetic data)
 

@@ -86,6 +86,7 @@ CASES: dict[str, str] = {
         "--n 1500 --models logistic --noise 0.05 --repeats 1 --refits 2 --n-eval 100"
     ),
     "fairness-mitigation": "--n 3000",
+    "proxy-disparity": "--n 1000 --repeats 2 --output-dir {tmp}/proxy_disparity",
     "followup": "",
     "policy-diff": "",
     "policy-qa": "",

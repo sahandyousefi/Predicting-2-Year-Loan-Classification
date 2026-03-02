@@ -860,6 +860,23 @@ Compare prompt versions on a task.
 | `--batch` | `20` | cases between looks |
 | `--alpha` | `0.05` | significance level |
 
+## proxy-disparity
+
+Approval disparity without the protected attribute.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `decisions` |  | CSV with one row per applicant; the study if absent |
+| `--approved` | `approved` | column of 0/1 decisions |
+| `--proxy` | `proxy` | column with the probability of membership |
+| `--max-gap` | `0.2` | largest approval gap assumed between the groups at equal proxy |
+| `--config` |  | YAML configuration; package defaults if absent |
+| `--n` | `20000` | applicants per sample |
+| `--repeats` | `100` | repetitions with new random draws |
+| `--n-boot` | `500` | bootstrap replicates |
+| `--seed` | `0` | random seed |
+| `--output-dir` |  | directory for the output files |
+
 ## rating-stability
 
 Grade migration across refits.

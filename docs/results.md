@@ -60,6 +60,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Retrieved sections against the full policy (illustrative policy)](#retrieved-sections-against-the-full-policy-illustrative-policy)
   - [Policy change summaries (scripted revision)](#policy-change-summaries-scripted-revision)
   - [Self-consistency of notices (red-team set, offline sampler)](#self-consistency-of-notices-red-team-set-offline-sampler)
+  - [Readability of notices (fixed wording)](#readability-of-notices-fixed-wording)
   - [Pass rate from a judge and a reviewed sample (simulated verdicts)](#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)
   - [Sample size and stopping of prompt comparisons (simulated outcomes)](#sample-size-and-stopping-of-prompt-comparisons-simulated-outcomes)
   - [Indirect prompt injection (planted text, obedient responder)](#indirect-prompt-injection-planted-text-obedient-responder)
@@ -869,6 +870,19 @@ Each of the 28 adversarial drafts is checked against $K$ notices sampled for the
 | 20 | 0.84 | 0.80 | 0.80 | 0.24 | 0.89, 1.00 |
 
 Reordered, omitted and duplicated codes are flagged at every $K$ through the code sequence. From $K = 5$ the check catches the extra reason in the summary that the lexical validator misses, and at $K = 20$ also one of the two proxy references the validator misses. It does not catch a fifth reason, because a sampler that is not told the four-reason limit repeats the violation; rules that every sample breaks stay with the validator. The price is false alarms on honest drafts whose wording lies outside what the samples say ("a single late payment ... was taken into account"); they grow with $K$ because the calibrated threshold rises as the support estimate becomes less noisy. On notices from the same sampler with an invented sentence added to 30% of them, detection rises from 0.70 at $K = 3$ to 0.98 at $K = 20$ with 2% to 10% false alarms. Word overlap is a weak measure of agreement; a natural language inference model in its place, as in SelfCheckGPT (Manakul et al., 2023), should reduce the paraphrase false alarms, and figures for a real provider require sampling it. The check is therefore a second signal next to the validator, not a replacement. Reproduce with `credit-risk self-consistency`.
+
+### Readability of notices (fixed wording)
+
+The notices built from the standard and from the plain wording of the reason codes, over all 98 combinations of one to four codes. The limits are a Flesch-Kincaid grade of at most 8 in English, a Szigriszt-Pazos index of at least 55 in Spanish, sentences of at most 25 words and no technical terms.
+
+| Language | Wording | Score, mean (range) | Longest sentence | Passes grounding | Keeps the limits |
+| --- | --- | --- | --- | --- | --- |
+| English, grade | Standard | 8.1 (7.1 to 8.8) | 17 words | 1.00 | 0.32 |
+| English, grade | Plain | 3.2 (1.9 to 4.2) | 13 words | 1.00 | 1.00 |
+| Spanish, index | Standard | 63 (58 to 67) | 19 words | 1.00 | 0.57 |
+| Spanish, index | Plain | 80 (71 to 86) | 11 words | 1.00 | 1.00 |
+
+The standard wording, the fallback for every rejected draft, misses the limits itself in two thirds of the English notices. Two things cause this: technical terms, "revolving" and "proportion" in the reason for high utilization, and long words in short statements. "Household obligations relative to income" reaches grade 14.7 on its own. In Spanish no notice misses the index, and all failures are technical terms. The plain wording says the same in words of one or two syllables ("Your card balances are too close to your credit limits"). A grade near 3 does not mean that a child would understand the notice, only that word and sentence length are no obstacle. The grade of drafts from a provider and the share that keeps the limits are to be filled from a run with `--provider` for prompt versions 1 and 2. Reproduce with `credit-risk readability`.
 
 ### Pass rate from a judge and a reviewed sample (simulated verdicts)
 

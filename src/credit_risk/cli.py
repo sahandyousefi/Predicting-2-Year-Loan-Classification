@@ -1627,6 +1627,42 @@ def _proxy_disparity(args: argparse.Namespace) -> int:
     return 0
 
 
+def _readability(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.prompt_report import echo_notice_responder
+    from credit_risk.llm.readability import (
+        ReadabilityLimits,
+        evaluate_drafts,
+        measure,
+        wording_table,
+    )
+
+    limits = ReadabilityLimits(args.max_grade, args.min_index, args.max_words)
+    if args.text:
+        result = measure(args.text, args.language)
+        name = "grade level" if args.language == "en" else "reading index"
+        print(
+            f"{name} {result.score:.1f}, {result.words} words, "
+            f"longest sentence {result.longest_sentence} words"
+        )
+        return 0
+    table = wording_table(limits)
+    print(to_markdown(table.round(2)))
+    if args.output:
+        table.to_csv(args.output, index=False)
+    client: LLMClient
+    if args.provider == "rules":
+        client = MockLLM(echo_notice_responder, model="echo")
+    else:
+        client = get_client(args.provider)
+    for version in args.versions:
+        result_by_name = evaluate_drafts(client, version, limits)
+        rates = ", ".join(f"{k} {v:.2f}" for k, v in result_by_name.items())
+        print(f"\nprompt v{version} ({client.model}): {rates}")
+    return 0
+
+
 def _text_fairness(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -3618,6 +3654,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--update", action="store_true", help="approve the current text of all sections"
     )
     p.set_defaults(func=_policy_manifest)
+    p = sub.add_parser("readability", help="reading level of adverse action notices")
+    p.add_argument("--text", default=None, help="measure this text only")
+    p.add_argument("--language", choices=["en", "es"], default="en", help="of the text")
+    p.add_argument(
+        "--max-grade", type=float, default=8.0, help="Flesch-Kincaid grade, English"
+    )
+    p.add_argument(
+        "--min-index", type=float, default=55.0, help="Szigriszt-Pazos index, Spanish"
+    )
+    p.add_argument("--max-words", type=int, default=25, help="words per sentence")
+    p.add_argument("--provider", default="rules")
+    p.add_argument("--versions", type=int, nargs="+", default=[1, 2])
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_readability)
+
     p = sub.add_parser(
         "text-fairness",
         help="effect of protected details in applications and complaints",

@@ -913,6 +913,21 @@ Grade migration across refits.
 | `--seed` | `0` | random seed |
 | `--output-dir` | `reports/rating_stability` | directory for the output files |
 
+## readability
+
+Reading level of adverse action notices.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--text` |  | measure this text only |
+| `--language` | `en` | of the text; one of `en`, `es` |
+| `--max-grade` | `8.0` | Flesch-Kincaid grade, English |
+| `--min-index` | `55.0` | Szigriszt-Pazos index, Spanish |
+| `--max-words` | `25` | words per sentence |
+| `--provider` | `rules` | 'rules' for the offline baseline, otherwise an LLM provider |
+| `--versions` | `1 2` | prompt versions to compare |
+| `--output` |  | output file |
+
 ## reason-stability
 
 Stability of reason codes to noise and refits.

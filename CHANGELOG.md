@@ -81,6 +81,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Approval disparity without the protected attribute (`credit-risk proxy-disparity`): threshold and weighted estimates from a proxy for group membership, sharp bounds that hold for any relation consistent with the data, narrower bounds under an assumed limit on the gap at equal proxy, and a study of estimates that agree while the true disparities differ.
 - Risk-based pricing (`credit-risk pricing`): take-up and the PD of takers fitted on a price test with random margins, profit-optimal margins by PD, cost-plus and single-margin policies, an optional limit on the margin, and a study of the profit lost when adverse selection is ignored.
 - Counterfactual fairness of the text pipeline (`credit-risk text-fairness`): names, sex, marital status, origin, religion and income source swapped in applications and complaints, with changes measured in the reply, the accepted fields, the decision and notice, and the complaint route, against a neutral swap.
+- Readability of adverse action notices (`credit-risk readability`): Flesch-Kincaid grade for English, Szigriszt-Pazos index for Spanish, limits on sentence length and technical terms next to the grounding checks, and fixed plain-language wording in both languages for drafts that miss them.
 
 ### Changed
 

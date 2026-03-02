@@ -343,6 +343,21 @@ The credit model never receives a name, a marital status or a place of origin. A
 
 The audit finds effects of the listed details in the listed sentences. Details that are implied, for example by dialect or by the name of a school, need their own sets, and a set should be written with the help of people who know how such details appear in applications. A finding of no effect is bounded by the number of texts: if none of $n$ independent texts changes, the upper 95% limit of the rate is about $3/n$.
 
+### 3.24 Readability of notices
+
+The checks of Section 3.3 decide whether a notice gives the right reasons, not whether the applicant can follow them. `llm.readability` adds limits on the wording. With $W$ words, $S$ sentences and $L$ syllables in the whole notice, the score is the Flesch-Kincaid grade in English (Kincaid et al., 1975) and the Szigriszt-Pazos index in Spanish (Szigriszt Pazos, 1993):
+
+$$
+G_{\text{en}} = 0.39\,\frac{W}{S} + 11.8\,\frac{L}{W} - 15.59, \qquad
+I_{\text{es}} = 206.835 - 62.3\,\frac{L}{W} - \frac{W}{S}.
+$$
+
+The English formula cannot be applied to Spanish, whose words have more syllables at the same difficulty. The default limits are a grade of at most 8 and an index of at least 55, the lower end of normal difficulty on the INFLESZ scale (Barrio-Cantalejo et al., 2008), together with at most 25 words per sentence and no term from a list of modeling and trade vocabulary such as "revolving" or "proportion". Syllables are counted by spelling rules. For the 5,000 most frequent English words that the CMU Pronouncing Dictionary contains, the count is right for 95.5%, and the total is off by 0.1%, so errors cancel in a text.
+
+With `limits` set, a draft must pass the grounding checks first and the limits second. A failure leads to one retry and then to fixed plain wording, which keeps the topic terms of each code and passes both sets of checks for all 98 combinations of one to four codes, in English and in Spanish. The limits are off by default. The plain wording is more direct than the standard one, which follows the phrasing of the sample forms of Regulation B, and needs compliance review before it is used.
+
+A readability formula must not be the target of an optimization. It sees only the lengths of words and sentences, so the notice "We said no. Ask us why." has an excellent grade. In the adversarial set of Section 3.3, 17 of the 23 drafts that must be rejected keep every readability limit, and two of the five correct drafts miss one. The two conditions are nearly unrelated, and only the order "true first, then simple" is safe. Whether applicants understand a notice can be established only by testing it with readers.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.
@@ -490,6 +505,7 @@ The "without view" column is the screen before this evaluation existed, with the
 | Invented reason in a notice | Code sequence must equal the model's reason codes; template fallback | None for codes; wording of a statement can still be imprecise |
 | Reference to a prohibited basis | Prohibited-term and proxy-term checks on all notice text; template fallback | Paraphrased proxies without a listed term (two of nine in the adversarial set) |
 | Invented or swapped reason under a valid code | Each statement must name the topic of its code; at most four reasons | An extra reason stated in the summary rather than in the reason list |
+| Notice that is correct but hard to follow | Limits on grade level, sentence length and technical terms; fixed plain wording as fallback | Formulas do not measure understanding; short words can still be vague |
 | Malformed output | Schema validation with paths, salvage of objects wrapped in prose, bounded repair loop with statistics per task and provider | Higher fallback rate for weaker models; repairs add calls and latency |
 | Unsupported policy claim in a summary | Citations restricted to retrieved identifiers | Uncited sentences are not verified against the excerpts |
 | Unsupported claim in a policy answer | Claims below a cut-off removed, with the expected share that passes bounded on labeled answers | Reversed rules keep a high score; the bound fails when they become more frequent than in the labeled sample |
@@ -522,7 +538,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - The policy corpus, the evaluation sets and the injection examples are small and written for this project.
 - Summary checks verify structure and grounding of identifiers, not the factual accuracy of every sentence. Policy answers are checked claim by claim, but the lexical check is a proxy for entailment and the judge is another model.
 - The prohibited-basis and topic checks are lexical. They are necessary controls, not sufficient ones, and do not replace compliance review of the prompt and template text. The adversarial set documents known misses.
-- No human evaluation of readability or tone has been carried out.
+- Readability is measured by formulas. No test with readers of wording or tone has been carried out.
 
 ## References
 
@@ -531,6 +547,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Angelopoulos, A. N., Bates, S., Fisch, A., Lei, L., and Schuster, T. (2024). Conformal risk control. *International Conference on Learning Representations*.
 - Angelopoulos, A. N., Duchi, J. C., and Zrnic, T. (2023). PPI++: Efficient prediction-powered inference. *arXiv:2311.01453*.
 - Armitage, P., McPherson, C. K., and Rowe, B. C. (1969). Repeated significance tests on accumulating data. *Journal of the Royal Statistical Society: Series A*, 132(2), 235-244.
+- Barrio-Cantalejo, I. M., Simón-Lorda, P., Melguizo, M., Escalona, I., Marijuán, M. I., and Hernando, P. (2008). Validación de la Escala INFLESZ para evaluar la legibilidad de los textos dirigidos a pacientes. *Anales del Sistema Sanitario de Navarra*, 31(2), 135-152.
 - Board of Governors of the Federal Reserve System (2011). *Supervisory Guidance on Model Risk Management*, SR Letter 11-7.
 - Clopper, C. J., and Pearson, E. S. (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. *Biometrika*, 26(4), 404-413.
 - Code of Federal Regulations, Title 12, Part 1002 (Regulation B, Equal Credit Opportunity Act), Section 1002.9, Notifications.
@@ -544,6 +561,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security*, 79-90.
 - Guo, C., Pleiss, G., Sun, Y., and Weinberger, K. Q. (2017). On calibration of modern neural networks. *Proceedings of the 34th International Conference on Machine Learning*, 1321-1330.
 - Johari, R., Koomen, P., Pekelis, L., and Walsh, D. (2022). Always valid inference: Continuous monitoring of A/B tests. *Operations Research*, 70(3), 1806-1821.
+- Kincaid, J. P., Fishburne, R. P., Rogers, R. L., and Chissom, B. S. (1975). *Derivation of New Readability Formulas (Automated Readability Index, Fog Count and Flesch Reading Ease Formula) for Navy Enlisted Personnel*. Research Branch Report 8-75, Naval Technical Training Command.
 - Kusner, M. J., Loftus, J., Russell, C., and Silva, R. (2017). Counterfactual fairness. *Advances in Neural Information Processing Systems*, 30.
 - Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Kuttler, H., Lewis, M., Yih, W., Rocktaschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems*, 33.
 - Liu, J., Shen, D., Zhang, Y., Dolan, B., Carin, L., and Chen, W. (2022). What makes good in-context examples for GPT-3? *Proceedings of Deep Learning Inside Out (DeeLIO 2022): The 3rd Workshop on Knowledge Extraction and Integration for Deep Learning Architectures*, 100-114.
@@ -558,6 +576,7 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Reimers, N., and Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP*, 3982-3992.
 - Robbins, H. (1970). Statistical methods related to the law of the iterated logarithm. *The Annals of Mathematical Statistics*, 41(5), 1397-1409.
 - Robertson, S., and Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval*, 3(4), 333-389.
+- Szigriszt Pazos, F. (1993). *Sistemas predictivos de legibilidad del mensaje escrito: fórmula de perspicuidad*. Doctoral thesis, Universidad Complutense de Madrid.
 - Tian, K., Mitchell, E., Zhou, A., Sharma, A., Rafailov, R., Yao, H., Finn, C., and Manning, C. D. (2023). Just ask for calibration: Strategies for eliciting calibrated confidence scores from language models fine-tuned with human feedback. *Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing*.
 - Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L., Liu, Q., Liu, T., and Sui, Z. (2024). Large language models are not fair evaluators. *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics*.
 - Wang, X., Wei, J., Schuurmans, D., Le, Q., Chi, E., Narang, S., Chowdhery, A., and Zhou, D. (2023). Self-consistency improves chain of thought reasoning in language models. *International Conference on Learning Representations*.

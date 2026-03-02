@@ -75,6 +75,8 @@ credit-risk text-fairness --responder unstable biased --rate 0.1
 credit-risk notice-attacks --show-misses
 credit-risk self-consistency --k 3 5 10 20 --repeats 5
 credit-risk notice-es --codes DELINQ UTIL   # --eval for the labeled Spanish set
+credit-risk readability --max-grade 8 --min-index 55
+credit-risk readability --text "Your income is too low for this amount of credit."
 credit-risk injection-mutations --show-misses
 credit-risk indirect-injection --show-misses
 credit-risk policy-manifest                   # --update approves the current text

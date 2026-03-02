@@ -8,6 +8,11 @@ from typing import Any
 from credit_risk.explain.reason_codes import ReasonCode
 from credit_risk.llm.client import BudgetExceeded, LLMClient
 from credit_risk.llm.prompts import load_prompt
+from credit_risk.llm.readability import (
+    ReadabilityLimits,
+    plain_notice,
+    readability_errors,
+)
 
 # Prohibited bases under ECOA plus terms that would reveal them. "single" is
 # excluded before words that make it a count, as in "a single late payment".
@@ -133,6 +138,7 @@ def generate_notice(
     decision: str = "decline",
     max_attempts: int = 2,
     version: int | None = None,
+    limits: ReadabilityLimits | None = None,
 ) -> NoticeResult:
     """Draft a notice with the LLM and accept it only if it passes validation.
 
@@ -142,6 +148,9 @@ def generate_notice(
 
     ``version`` selects a prompt version; by default the production one. If
     the client's task budget is used up, the template is returned at once.
+    With ``limits``, a draft must also be readable, and the plain-language
+    wording of :mod:`credit_risk.llm.readability` takes the place of the
+    standard template.
     """
     prompt = load_prompt("adverse_action", version)
     listed = "\n".join(f"- {r.code}: {r.description}" for r in reasons)
@@ -159,8 +168,9 @@ def generate_notice(
             errors = [f"invalid JSON: {exc}"]
             continue
         errors = validate_notice(notice, reasons)
+        if not errors and limits is not None:
+            errors = readability_errors(notice, limits)
         if not errors:
             return NoticeResult(notice, True, [], False, attempt, prompt.fingerprint)
-    return NoticeResult(
-        template_notice(reasons), False, errors, True, attempt, prompt.fingerprint
-    )
+    fallback = template_notice(reasons) if limits is None else plain_notice(reasons)
+    return NoticeResult(fallback, False, errors, True, attempt, prompt.fingerprint)

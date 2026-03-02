@@ -45,6 +45,11 @@ from credit_risk.llm.notices import (
     validate_notice,
 )
 from credit_risk.llm.prompts import load_prompt
+from credit_risk.llm.readability import (
+    ReadabilityLimits,
+    plain_notice,
+    readability_errors,
+)
 from credit_risk.llm.structured import complete_structured
 
 EVAL_FILE = Path(__file__).parent / "eval" / "spanish_notice_cases.yaml"
@@ -221,11 +226,14 @@ def translate_notice(
     reasons: list[ReasonCode],
     client: LLMClient,
     max_attempts: int = 2,
+    limits: ReadabilityLimits | None = None,
 ) -> TranslationResult:
     """Translate a validated English notice and verify it by back-translation.
 
     ``notice`` must already pass :func:`validate_notice` for ``reasons``; an
     invalid source is replaced by the English template before translation.
+    With ``limits``, the Spanish text must also be readable, and the
+    plain-language wording replaces the standard one if a check fails.
     """
     if validate_notice(notice, reasons):
         notice = template_notice(reasons)
@@ -242,6 +250,8 @@ def translate_notice(
                 errors = ["translation does not match the notice schema"]
                 continue
             errors = spanish_errors(spanish, reasons, notice)
+            if not errors and limits is not None:
+                errors = readability_errors(spanish, limits, "es")
             if errors:
                 continue
             back, fp_en = _request(client, "notice_back_translation", spanish, codes)
@@ -257,8 +267,11 @@ def translate_notice(
         except BudgetExceeded as exc:
             errors = [f"budget exceeded: {exc}"]
             break
+    fallback = (
+        template_notice_es(reasons) if limits is None else plain_notice(reasons, "es")
+    )
     return TranslationResult(
-        notice, template_notice_es(reasons), back, False, errors, True, attempt, prints
+        notice, fallback, back, False, errors, True, attempt, prints
     )
 
 

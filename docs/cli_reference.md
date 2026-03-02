@@ -1196,6 +1196,19 @@ Ablation of text embedding features.
 | `--seed` | `0` | random seed |
 | `--output` |  | output file |
 
+## text-fairness
+
+Effect of protected details in applications and complaints.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--n` | `200` | applications and complaints |
+| `--provider` | `rules` | 'rules' for the offline baseline, otherwise an LLM provider |
+| `--responder` | `rules unstable biased` | offline models to audit; one of `rules`, `unstable`, `biased` |
+| `--rate` | `0.1` | share of replies the faults change |
+| `--seed` | `0` | random seed |
+| `--output-dir` |  | directory for the output files |
+
 ## train
 
 Fit the model and write metrics.

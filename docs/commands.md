@@ -71,6 +71,7 @@ credit-risk claim-filter --alpha 0.05 --sizes 100 400
 credit-risk context-study --retrievers tfidf bm25 --k 1 2 3 5
 credit-risk assistant --question "What is the PD of applicant A0004?" --audit-log audit.jsonl
 credit-risk complaints --train-hard-rate 0 --test-hard-rate 1
+credit-risk text-fairness --responder unstable biased --rate 0.1
 credit-risk notice-attacks --show-misses
 credit-risk self-consistency --k 3 5 10 20 --repeats 5
 credit-risk notice-es --codes DELINQ UTIL   # --eval for the labeled Spanish set

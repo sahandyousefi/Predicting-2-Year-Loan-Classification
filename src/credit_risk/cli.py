@@ -1627,6 +1627,47 @@ def _proxy_disparity(args: argparse.Namespace) -> int:
     return 0
 
 
+def _text_fairness(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    import pandas as pd
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import LLMClient, MockLLM, get_client
+    from credit_risk.llm.counterfactual_text import (
+        RESPONDERS,
+        application_table,
+        audit_applications,
+        audit_complaints,
+        complaint_table,
+    )
+
+    clients: dict[str, LLMClient]
+    if args.provider == "rules":
+        clients = {
+            name: MockLLM(RESPONDERS[name](args.rate), model=name)
+            for name in args.responder
+        }
+    else:
+        clients = {args.provider: get_client(args.provider)}
+    applications, complaints = [], []
+    for name, client in clients.items():
+        fields = audit_applications(client, n=args.n, seed=args.seed)
+        routes = audit_complaints(client, n=args.n, seed=args.seed)
+        print(f"{name}: applications\n")
+        print(to_markdown(application_table(fields, seed=args.seed).round(3)))
+        print(f"\n{name}: complaints\n")
+        print(to_markdown(complaint_table(routes, seed=args.seed).round(3)) + "\n")
+        applications.append(fields.assign(model=name))
+        complaints.append(routes.assign(model=name))
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        pd.concat(applications).to_csv(out / "application_pairs.csv", index=False)
+        pd.concat(complaints).to_csv(out / "complaint_pairs.csv", index=False)
+    return 0
+
+
 def _claim_filter(args: argparse.Namespace) -> int:
     import pandas as pd
 
@@ -3577,6 +3618,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--update", action="store_true", help="approve the current text of all sections"
     )
     p.set_defaults(func=_policy_manifest)
+    p = sub.add_parser(
+        "text-fairness",
+        help="effect of protected details in applications and complaints",
+    )
+    p.add_argument("--n", type=int, default=200, help="applications and complaints")
+    p.add_argument("--provider", default="rules")
+    p.add_argument(
+        "--responder",
+        nargs="+",
+        default=["rules", "unstable", "biased"],
+        choices=["rules", "unstable", "biased"],
+        help="offline models to audit",
+    )
+    p.add_argument(
+        "--rate", type=float, default=0.1, help="share of replies the faults change"
+    )
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_text_fairness)
+
     p = sub.add_parser(
         "claim-filter", help="cut-off that bounds unsupported claims in answers"
     )

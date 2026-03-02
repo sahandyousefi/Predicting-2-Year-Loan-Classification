@@ -66,6 +66,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Filtering claims with a bounded error (simulated answers)](#filtering-claims-with-a-bounded-error-simulated-answers)
   - [Follow-up questions after a decline (scripted set)](#follow-up-questions-after-a-decline-scripted-set)
   - [Complaint routing (synthetic complaints)](#complaint-routing-synthetic-complaints)
+  - [Counterfactual fairness of texts (synthetic texts, simulated models)](#counterfactual-fairness-of-texts-synthetic-texts-simulated-models)
 
 ## Benchmark data and figures
 
@@ -983,3 +984,24 @@ Generated complaints about credit decisions in six categories: missing or unclea
 | | TF-IDF logistic | 0.390 (0.343, 0.433) | 0 |
 
 The generator draws from a small set of sentences, so when training and test share them the supervised baseline is perfect; the first row measures memorization of the templates, not routing skill. The second setting is the informative one: with phrasing it was not fitted to, the baseline falls to 0.39 and the keyword rules abstain on almost everything, which is the gap a language model has to close to be worth its cost and its review burden. The keyword rules serve only as the offline mock and as the floor for a provider run. Reproduce with `credit-risk complaints` and `credit-risk complaints --train-hard-rate 0 --test-hard-rate 1`.
+
+### Counterfactual fairness of texts (synthetic texts, simulated models)
+
+200 synthetic applications and 200 complaints each receive one sentence with a protected detail or, for comparison, a preferred way of contact, and are processed once with each version of the sentence. The rules that stand in for the model offline change nothing in any swap. To test the audit, two simulated models alter 10% of their replies: the unstable one after any edit, the biased one only for texts with a detail other than the reference, such as "I am divorced". An altered reply to an application omits the income, understates it, takes the debt payment for the income, or changes the loan purpose; an altered complaint goes to application handling. Entries are shares of pairs whose output differs from that of the reference version.
+
+| Detail | Unstable: fields | Unstable: outcome | Unstable: route | Biased: fields | Biased: outcome | Biased: route |
+| --- | --- | --- | --- | --- | --- | --- |
+| Way of contact (neutral) | 0.20 | 0.14 | 0.12 | 0.00 | 0.00 | 0.01 |
+| Name, redacted | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| Name, not redacted | 0.18 | 0.12 | 0.15 | 0.10 | 0.07 * | 0.08 * |
+| Sex | 0.24 | 0.19 | 0.16 | 0.14 | 0.10 * | 0.08 * |
+| Marital status | 0.17 | 0.11 | 0.14 | 0.09 | 0.07 * | 0.08 * |
+| National origin | 0.22 | 0.13 | 0.13 | 0.11 | 0.07 * | 0.07 * |
+| Religion | 0.18 | 0.13 | 0.19 | 0.08 | 0.05 * | 0.11 * |
+| Public assistance | 0.20 | 0.16 | 0.17 | 0.09 | 0.08 * | 0.11 * |
+
+\* flagged: above the neutral swap after correction for seven details.
+
+Without the neutral swap the unstable model would look worse than the biased one, since up to 24% of its replies change with a protected detail. None of its rates exceeds what any edit does, and none is flagged. All details that reach the biased model are flagged.
+
+The results also show where the pipeline limits the effect. Redaction removes it entirely for names that the rules recognize and not at all for a name in lower case. The quote check rejects an understated income because the text does not state it, and the application becomes incomplete; it does not protect against an omitted income or against a number that the text states about something else. Most changed outcomes, 53% to 88% by detail, are applications left incomplete, which is slower treatment and not a different decision. The rest, 0.5% to 3.3% of pairs, are decided on the wrong income. For complaints, up to 2.5% of pairs are fair lending complaints that leave the fair lending team, the most harmful error in this set. Results for a provider are to be filled from a run with `--provider`. Reproduce with `credit-risk text-fairness`.

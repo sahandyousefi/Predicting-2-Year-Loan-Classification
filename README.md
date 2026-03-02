@@ -55,6 +55,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | When can an extracted field be trusted? | Agreement between repeated extractions separates right from wrong values almost perfectly under simulated errors; confidence stated by the model is close in level but ranks errors poorly ([study](docs/results.md#verbalized-against-agreement-based-confidence-synthetic-applications)) |
 | Can an LLM judge replace reviewers? | Not alone: the 95% interval of a judge that misses 13% of bad notices contains the true pass rate in 10% of simulated samples. Corrected by 200 random reviews it does in 94%, with the precision of about 860 reviews ([study](docs/results.md#pass-rate-from-a-judge-and-a-reviewed-sample-simulated-verdicts)) |
 | When can a prompt comparison stop? | Not at the first p-value below 0.05: checked after every 20 cases, the test declares a difference between identical prompts in 22% of comparisons. A sequential test keeps this below 5% and halves the cases needed at a gain of five points ([study](docs/results.md#sample-size-and-stopping-of-prompt-comparisons-simulated-outcomes)) |
+| Does a name or marital status change how a text is processed? | It has to be measured against a neutral edit: a simulated unstable model changes 17% to 24% of its replies when such a detail is swapped, and 20% when only the preferred way of contact is. A simulated biased model is detected at 10% altered replies, and redaction removes the effect only for names it recognizes ([study](docs/results.md#counterfactual-fairness-of-texts-synthetic-texts-simulated-models)) |
 | What if an instruction is hidden in text the model reads? | Checks on the output stop 12 of 28 planted instructions when the model obeys all of them, since a sentence planted in a policy section supports its own citation. Fingerprints of approved sections and limits on lookups raise this to 24 ([study](docs/results.md#indirect-prompt-injection-planted-text-obedient-responder)) |
 
 ## What the project covers
@@ -69,7 +70,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | Portfolio risk | Master scale with grade tests, IRB capital, Monte Carlo loss distribution, stress scenarios, PIT and TTC PDs, IFRS 9 style staging and ECL, margin of conservatism, PD bounds for low-default grades |
 | Model risk | Leakage audit, adversarial validation, collinearity, multiplicity, rating stability, reproducibility check, validation checklist, model inventory record |
 | Serving and monitoring | FastAPI service with a versioned contract, signed model bundles with data lineage, staged registry and rollback, shadow scoring, request logs without personal data, PSI, CUSUM and EWMA monitoring, expected performance before outcomes mature, ONNX export |
-| LLM | Grounded adverse action notices in English and Spanish, field extraction, policy retrieval and question answering, complaint routing, analyst assistant, guardrails, evaluation and cost budgets |
+| LLM | Grounded adverse action notices in English and Spanish, field extraction, policy retrieval and question answering, complaint routing, analyst assistant, guardrails, counterfactual fairness audit, evaluation and cost budgets |
 
 [docs/components.md](docs/components.md) describes each part with its module and command.
 

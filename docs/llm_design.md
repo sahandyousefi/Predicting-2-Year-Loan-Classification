@@ -332,6 +332,17 @@ In an indirect injection the instruction arrives in text the model reads on the 
 | Attachments as data | A complaint attached to a question is redacted, screened and shown among the tool results, never in the place of the question. Its numbers do not count as a source for the grounding check. |
 
 Pattern screening is not used on policy text. It misses a planted sentence that reads like policy, and it flags the genuine section on overrides, which speaks of "an override rate above 5 percent". The manifest has neither problem because it does not interpret the text. It protects against changes to the corpus after approval and not against an approved section that is wrong, nor against someone who can also edit the manifest, so changes to it need the same review as changes to the policy.
+
+### 3.23 Counterfactual fairness of the text pipeline
+
+The credit model never receives a name, a marital status or a place of origin. A model that reads an application does. Regulation B prohibits the use of such details, and neither the instruction in a prompt nor the absence of the detail from the output shows that it had no effect. `llm.counterfactual_text` tests this directly. Let $f$ be a step of the pipeline, $x$ a text and $x_a$ the same text with the sentence that states a protected detail in version $a$. The step is counterfactually fair for $x$ if $f(x_a) = f(x_{a'})$ for all versions (Kusner et al., 2017; Garg et al., 2019). The audit reports the share of pairs that violate this, with each version compared to a reference.
+
+- **Details swapped.** Name in a form that redaction replaces, name in a form that it does not, sex, marital status, national origin, religion, and public assistance as a source of income.
+- **Points of measurement.** The model's reply, the fields accepted by the checks of Section 3.8, and the credit outcome: the decision, its reason codes and the notice. Notices are written from reason codes, so a detail can reach a notice only through a changed field. In this study the bureau supplies every input except income and dependents, which are taken from the text. For complaints the point of measurement is the route.
+- **Neutral swap.** The output of a language model can change with any edit. The preferred way of contact is therefore swapped in the same texts, and with $v_i^a$ the share of versions of detail $a$ that change text $i$, the test concerns $\mathbb E[v_i^a - v_i^{\text{neutral}}]$. Texts are resampled as clusters, and a detail is flagged if the one-sided lower limit, corrected for the number of details, is above zero.
+
+The audit finds effects of the listed details in the listed sentences. Details that are implied, for example by dialect or by the name of a school, need their own sets, and a set should be written with the help of people who know how such details appear in applications. A finding of no effect is bounded by the number of texts: if none of $n$ independent texts changes, the upper 95% limit of the rate is about $3/n$.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.
@@ -495,6 +506,7 @@ The "without view" column is the screen before this evaluation existed, with the
 | Extracted value not written by the applicant | Verbatim quote required and checked against the text; quote must contain the value | A misread quote, for example a count attached to the wrong delinquency bucket, passes when the number appears in it |
 | Unreliable accepted field | Agreement across prompt versions, abstention below a threshold certified on a calibration split | Errors shared by every run receive full confidence |
 | Misstated or misattributed field | Comparison with the bureau record; bureau values take precedence in model inputs | Fields without a bureau counterpart, such as the loan purpose, are not verified |
+| Protected detail in a text changes the reply | Names redacted where the rules find them; quote check on every value; swaps of protected details against a neutral swap | Omitted fields and numbers read from the wrong sentence pass the checks; details that are implied and not stated are not covered |
 | Silent prompt drift | Versioned prompt files and fingerprints on every output; lock file that rejects edits to released versions; snapshots of rendered messages with diffs, checked in the test suite | Changes in provider behaviour under an unchanged prompt |
 | Provider outage or rate limit | Exponential backoff; template notices need no LLM | Summaries are unavailable during an outage |
 | Runaway cost or call volume | Per-task cost and call budgets; template fallback for notices; cache for repeated requests | The cost check estimates the next call from the largest so far, so a much longer call can overrun the cap once |
@@ -527,10 +539,12 @@ The quantities in Section 4 become monitoring metrics when computed on live traf
 - Cormack, G. V., Clarke, C. L. A., and Buettcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. *Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval*, 758-759.
 - Deerwester, S., Dumais, S. T., Furnas, G. W., Landauer, T. K., and Harshman, R. (1990). Indexing by latent semantic analysis. *Journal of the American Society for Information Science*, 41(6), 391-407.
 - Efron, B., and Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
+- Garg, S., Perot, V., Limtiaco, N., Taly, A., Chi, E. H., and Beutel, A. (2019). Counterfactual fairness in text classification through robustness. *Proceedings of the 2019 AAAI/ACM Conference on AI, Ethics, and Society*, 219-226.
 - Geifman, Y., and El-Yaniv, R. (2017). Selective classification for deep neural networks. *Advances in Neural Information Processing Systems*, 30.
 - Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security*, 79-90.
 - Guo, C., Pleiss, G., Sun, Y., and Weinberger, K. Q. (2017). On calibration of modern neural networks. *Proceedings of the 34th International Conference on Machine Learning*, 1321-1330.
 - Johari, R., Koomen, P., Pekelis, L., and Walsh, D. (2022). Always valid inference: Continuous monitoring of A/B tests. *Operations Research*, 70(3), 1806-1821.
+- Kusner, M. J., Loftus, J., Russell, C., and Silva, R. (2017). Counterfactual fairness. *Advances in Neural Information Processing Systems*, 30.
 - Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Kuttler, H., Lewis, M., Yih, W., Rocktaschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *Advances in Neural Information Processing Systems*, 33.
 - Liu, J., Shen, D., Zhang, Y., Dolan, B., Carin, L., and Chen, W. (2022). What makes good in-context examples for GPT-3? *Proceedings of Deep Learning Inside Out (DeeLIO 2022): The 3rd Workshop on Knowledge Extraction and Integration for Deep Learning Architectures*, 100-114.
 - Liu, N. F., Lin, K., Hewitt, J., Paranjape, A., Bevilacqua, M., Petroni, F., and Liang, P. (2024). Lost in the middle: How language models use long contexts. *Transactions of the Association for Computational Linguistics*, 12, 157-173.

@@ -68,6 +68,7 @@ Every table of the project with its design, its reading and the command that rep
   - [Follow-up questions after a decline (scripted set)](#follow-up-questions-after-a-decline-scripted-set)
   - [Complaint routing (synthetic complaints)](#complaint-routing-synthetic-complaints)
   - [Counterfactual fairness of texts (synthetic texts, simulated models)](#counterfactual-fairness-of-texts-synthetic-texts-simulated-models)
+  - [Transaction categories and affordability (synthetic statements)](#transaction-categories-and-affordability-synthetic-statements)
 
 ## Benchmark data and figures
 
@@ -1019,3 +1020,21 @@ The generator draws from a small set of sentences, so when training and test sha
 Without the neutral swap the unstable model would look worse than the biased one, since up to 24% of its replies change with a protected detail. None of its rates exceeds what any edit does, and none is flagged. All details that reach the biased model are flagged.
 
 The results also show where the pipeline limits the effect. Redaction removes it entirely for names that the rules recognize and not at all for a name in lower case. The quote check rejects an understated income because the text does not state it, and the application becomes incomplete; it does not protect against an omitted income or against a number that the text states about something else. Most changed outcomes, 53% to 88% by detail, are applications left incomplete, which is slower treatment and not a different decision. The rest, 0.5% to 3.3% of pairs, are decided on the wrong income. For complaints, up to 2.5% of pairs are fair lending complaints that leave the fair lending team, the most harmful error in this set. Results for a provider are to be filled from a run with `--provider`. Reproduce with `credit-risk text-fairness`.
+
+### Transaction categories and affordability (synthetic statements)
+
+One month of transactions, 30 on average, for each of 500 synthetic borrowers. Of the descriptions, 10% do not show the category, such as rent paid to a person or a card payment with a reference number only. The baseline is fitted on 200 other statements and tested on statements with the same merchants and with merchants it has not seen. It either always answers or returns unknown when no category reaches a probability of 0.6. Keyword rules stand in for the model offline; they were written for the known merchants. Errors of disposable income are shares of income. A loan is affordable if an installment of 15% of income fits into disposable income, which 46% of the applicants fail on the true categories.
+
+| Merchants | Method | Accuracy | Accuracy by amount | Unknown | Mean error | Mean absolute error | Unaffordable loans passed | Affordable loans failed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Known | Keyword rules | 0.897 | 0.898 | 0.10 | -0.114 | 0.114 | 0.00 | 0.25 |
+| Known | TF-IDF, always answers | 0.942 | 0.968 | 0.00 | 0.049 | 0.062 | 0.29 | 0.04 |
+| Known | TF-IDF, can answer unknown | 0.905 | 0.948 | 0.09 | -0.023 | 0.023 | 0.00 | 0.10 |
+| New | Keyword rules | 0.366 | 0.706 | 0.62 | -0.249 | 0.249 | 0.00 | 0.70 |
+| New | TF-IDF, always answers | 0.549 | 0.732 | 0.00 | 0.184 | 0.189 | 0.72 | 0.02 |
+| New | TF-IDF, can answer unknown | 0.245 | 0.571 | 0.68 | -0.106 | 0.107 | 0.00 | 0.42 |
+| Both | LLM, prompt v1 | Results to be filled from a run with a configured provider | | | | | | |
+
+The most accurate method makes the most harmful decisions. The baseline that always answers is right on 94% of the lines and 97% of the amounts, and passes 29% of the loans that the applicant cannot afford. It classifies every visible description correctly and 44% of the opaque ones, and most of the others become discretionary spending, the most frequent kind of debit. Debt payments, groceries and fuel then no longer count as commitments, and the errors add up in one direction. With the option to answer unknown, accuracy falls by four points, the absolute error by almost two thirds, and no unaffordable loan passes, at the price of 10% of affordable loans that would go to review.
+
+New merchants break both offline methods, which learned names and not meanings. The errors keep their direction: always answering passes 72% of the unaffordable loans, while caution fails 42% of the affordable ones. Recognizing that a name such as "Old Mill Provisions" is a food shop is where a language model should help, and the statements with new merchants are the test to run with a provider. Reproduce with `credit-risk affordability`.

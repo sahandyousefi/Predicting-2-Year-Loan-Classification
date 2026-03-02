@@ -18,6 +18,7 @@ NAMES = [
     "model_card_section",
     "json_repair",
     "complaint_classification",
+    "transaction_categories",
     "notice_translation",
     "notice_back_translation",
 ]

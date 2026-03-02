@@ -148,6 +148,15 @@ TASK_SCHEMAS: dict[str, Schema] = {
             "evidence": {"type": ["string", "null"]},
         }
     ),
+    "transaction_categories": _strict(
+        {
+            "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": _strict({"id": _string(), "category": _string()}),
+            }
+        }
+    ),
     "application_extraction": _strict(
         {
             "fields": {

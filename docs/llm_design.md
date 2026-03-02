@@ -358,6 +358,22 @@ With `limits` set, a draft must pass the grounding checks first and the limits s
 
 A readability formula must not be the target of an optimization. It sees only the lengths of words and sentences, so the notice "We said no. Ask us why." has an excellent grade. In the adversarial set of Section 3.3, 17 of the 23 drafts that must be rejected keep every readability limit, and two of the five correct drafts miss one. The two conditions are nearly unrelated, and only the order "true first, then simple" is safe. Whether applicants understand a notice can be established only by testing it with readers.
 
+### 3.25 Transaction categories and affordability
+
+A bureau record shows debt and not living costs. With the applicant's consent, bank statements fill the gap, but their lines have to be classified first. `llm.transactions` assigns each line to one of ten categories with prompt `transaction_categories` v1, 25 lines per call. For applicant $i$ with signed amounts $x_{ij}$ and categories $c_{ij}$, disposable income is
+
+$$
+D_i = \sum_{j:\, c_{ij} \in \text{income}} x_{ij} \;-\; \sum_{j:\, c_{ij} \in \text{committed}} |x_{ij}|,
+$$
+
+where committed spending is housing, utilities, groceries, transport, insurance and debt payments. Discretionary spending and transfers between own accounts do not enter.
+
+**Checks.** The reply must conform to the schema and is then read line by line. A line is *unknown* if its id is missing or answered twice, if the category is not on the list, or if it contradicts the sign of the amount. The prompt also permits the answer. Unknown debits count as committed and unknown credits not as income, so that a line without an answer can only lower $D_i$. This is a choice in favour of not granting a loan that cannot be repaid. It has a cost for applicants whose statements are hard to read, so the share of unknown lines has to be monitored and a decline that rests on it needs a manual review.
+
+**Descriptions as input.** The payer of a transfer writes part of its description, so the text can come from a third party. Line breaks and quotation marks are removed, which keeps a description on its own line, and a reply can contain nothing but a category per id. An instruction in a description can still change categories. It cannot turn a debit into income.
+
+**Evaluation.** Accuracy counts every line equally, and rent is one line of thirty. The study therefore also reports accuracy weighted by amount, the error of $D_i$ as a share of income, and the share of wrong decisions for a loan whose installment must not exceed $D_i$. The baseline is a multinomial logistic regression on character n-grams of the description without its reference number.
+
 ## 4. Evaluation
 
 Evaluation runs offline on fixed case sets stored in `llm/eval/`, so the same numbers can be computed for any provider and compared across prompt versions.
@@ -515,6 +531,7 @@ The "without view" column is the screen before this evaluation existed, with the
 | Lost, changed or prohibited content in a Spanish notice | Translation only of a verified English notice; Spanish lexical checks; back-translation by a separate request with reason preservation by topic sets; fallback to reviewed Spanish texts | Reversed polarity under the same topic words; errors that the back-translation silently corrects |
 | Number misread in scanned or mistyped text | Quote grounding rejects values the text does not state; noise curves by kind and rate | A corrupted number is stated by the corrupted text and passes; needs a source-quality control before extraction |
 | Complaint routed to the wrong team | Category must be listed and supported by a verbatim quote; injection screen and redaction before the prompt; review on any failure; macro-F1 against a supervised baseline under a phrasing shift | A quote that is real but shows a topic mentioned in passing rather than the main issue passes the check |
+| Transaction in the wrong category | One answer per id, listed categories only, direction of the payment enforced, unknown lines treated with caution; evaluation by the error in disposable income | A committed payment classified as discretionary passes every check and overstates what the applicant can afford |
 | Misstated policy in an answer to staff | Atomic claims scored against the cited section text; optional judge; decline when not covered | Paraphrased reversals that pass both the lexical check and the judge |
 | Assistant changes a record or acts outside its role | Allowlist of read-only tools enforced by the runtime; argument schemas; step limit; hash-chained audit log of every call, including refusals | A wrong but grounded answer, such as a correct PD for the wrong applicant id, passes the number check |
 | Prompt injection through applicant text | Sanitization, pattern screen on the text and a de-obfuscated view, mutation-based evaluation, manual review | Paraphrased attacks; mitigated by the lack of write tools and decision access |

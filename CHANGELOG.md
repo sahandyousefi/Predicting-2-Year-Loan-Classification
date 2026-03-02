@@ -82,6 +82,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Risk-based pricing (`credit-risk pricing`): take-up and the PD of takers fitted on a price test with random margins, profit-optimal margins by PD, cost-plus and single-margin policies, an optional limit on the margin, and a study of the profit lost when adverse selection is ignored.
 - Counterfactual fairness of the text pipeline (`credit-risk text-fairness`): names, sex, marital status, origin, religion and income source swapped in applications and complaints, with changes measured in the reply, the accepted fields, the decision and notice, and the complaint route, against a neutral swap.
 - Readability of adverse action notices (`credit-risk readability`): Flesch-Kincaid grade for English, Szigriszt-Pazos index for Spanish, limits on sentence length and technical terms next to the grounding checks, and fixed plain-language wording in both languages for drafts that miss them.
+- Affordability from bank transactions (`credit-risk affordability`): synthetic statements, a prompt that assigns one of ten categories per transaction with line-by-line checks, a TF-IDF baseline that can answer unknown, and the effect of classification errors on disposable income and on the affordability decision.
 
 ### Changed
 

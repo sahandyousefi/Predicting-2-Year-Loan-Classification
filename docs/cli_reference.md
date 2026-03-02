@@ -17,6 +17,21 @@ Domain classifier test of sample shift.
 | `--weights-output` |  | importance weights per reference row |
 | `--fail-on-shift` | flag | exit with status 1 on a material shift |
 
+## affordability
+
+Disposable income from bank transaction categories.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--provider` | `rules` | 'rules' for the offline baseline, otherwise an LLM provider |
+| `--n-train` | `200` | statements for training |
+| `--n-test` | `500` | statements for testing |
+| `--opaque-rate` | `0.1` | share of descriptions that do not show the category |
+| `--min-proba` | `0.6` | probability below which the baseline answers unknown |
+| `--installment` | `0.15` | installment, share of income |
+| `--seed` | `0` | random seed |
+| `--output` |  | output file |
+
 ## api-contract
 
 Check API schema compatibility.

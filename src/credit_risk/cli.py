@@ -1663,6 +1663,26 @@ def _readability(args: argparse.Namespace) -> int:
     return 0
 
 
+def _affordability(args: argparse.Namespace) -> int:
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.llm.client import get_client
+    from credit_risk.llm.transactions import transaction_study
+
+    table = transaction_study(
+        None if args.provider == "rules" else get_client(args.provider),
+        n_train=args.n_train,
+        n_test=args.n_test,
+        opaque_rate=args.opaque_rate,
+        min_proba=args.min_proba,
+        installment=args.installment,
+        seed=args.seed,
+    )
+    print(to_markdown(table.round(3)))
+    if args.output:
+        table.to_csv(args.output, index=False)
+    return 0
+
+
 def _text_fairness(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -3654,6 +3674,31 @@ def build_parser() -> argparse.ArgumentParser:
         "--update", action="store_true", help="approve the current text of all sections"
     )
     p.set_defaults(func=_policy_manifest)
+    p = sub.add_parser(
+        "affordability", help="disposable income from bank transaction categories"
+    )
+    p.add_argument("--provider", default="rules")
+    p.add_argument("--n-train", type=int, default=200, help="statements for training")
+    p.add_argument("--n-test", type=int, default=500, help="statements for testing")
+    p.add_argument(
+        "--opaque-rate",
+        type=float,
+        default=0.1,
+        help="share of descriptions that do not show the category",
+    )
+    p.add_argument(
+        "--min-proba",
+        type=float,
+        default=0.6,
+        help="probability below which the baseline answers unknown",
+    )
+    p.add_argument(
+        "--installment", type=float, default=0.15, help="installment, share of income"
+    )
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=_affordability)
+
     p = sub.add_parser("readability", help="reading level of adverse action notices")
     p.add_argument("--text", default=None, help="measure this text only")
     p.add_argument("--language", choices=["en", "es"], default="en", help="of the text")

@@ -95,6 +95,7 @@ CASES: dict[str, str] = {
     "policy-qa": "",
     "claim-filter": "--alpha 0.1 --sizes 50 --n-test 100 --repeats 3",
     "context-study": "--k 3",
+    "affordability": "--n-train 20 --n-test 20 --output {tmp}/affordability.csv",
     "readability": "--output {tmp}/readability.csv",
     "text-fairness": "--n 4 --responder biased --output-dir {tmp}/text_fairness",
     "assistant": "--n-cases 10 --audit-log {tmp}/audit.jsonl",

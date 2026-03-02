@@ -147,6 +147,7 @@ def regression_inputs() -> dict[str, dict[str, str]]:
     Values are produced by the helpers the tasks use to format their inputs.
     """
     from credit_risk.explain.reason_codes import REASON_TEXT, ReasonCode
+    from credit_risk.llm import transactions
     from credit_risk.llm.commentary import render_tables
     from credit_risk.llm.complaints import category_list
     from credit_risk.llm.extraction import field_list
@@ -203,6 +204,17 @@ def regression_inputs() -> dict[str, dict[str, str]]:
             "text": (
                 "I applied for a personal loan last month. The denial notice "
                 "did not list any specific reason for the decision."
+            ),
+        },
+        "transaction_categories": {
+            "categories": transactions.category_list(),
+            "transactions": transactions.format_transactions(
+                [2100.0, -950.0, -64.2],
+                [
+                    "ACH CREDIT 4821 HARBOR CLINIC PAYROLL",
+                    "P2P TO R NOVAK 2231",
+                    "POS 7718 GREENLEAF MARKET",
+                ],
             ),
         },
         "claim_judge": {
@@ -268,6 +280,7 @@ def responders() -> dict[str, tuple[str, Responder]]:
     from credit_risk.llm.policy_diff import faithful_responder
     from credit_risk.llm.policy_qa import extractive_responder
     from credit_risk.llm.prompt_report import echo_notice_responder
+    from credit_risk.llm.transactions import keyword_responder as transaction_responder
     from credit_risk.llm.translation import glossary_responder
 
     judge = rule_judge_responder()
@@ -275,6 +288,7 @@ def responders() -> dict[str, tuple[str, Responder]]:
         "adverse_action": ("echo_notice", echo_notice_responder),
         "application_extraction": ("rule_based_extraction", rule_based_responder),
         "complaint_classification": ("keyword_rules", keyword_responder),
+        "transaction_categories": ("keyword_rules", transaction_responder),
         "followup_answer": ("grounded", grounded_responder),
         "notice_judge": ("rule_judge", judge),
         "notice_pairwise": ("rule_judge", judge),

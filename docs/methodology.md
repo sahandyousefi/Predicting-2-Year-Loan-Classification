@@ -130,6 +130,18 @@ and the prediction set at level $\alpha$ is $\Gamma^\alpha = \{c : \pi_c > \alph
 
 *Inductive Venn-Abers prediction* (Vovk and Petej, 2014) adds the test score $s$ to the calibration scores twice, once with label 0 and once with label 1, fits an isotonic regression to each extended sample and evaluates both at $s$. The result is an interval $[p_0, p_1]$ that contains a calibrated probability in the sense of Venn predictors. The single estimate $p = p_1 / (1 - p_0 + p_1)$ minimizes the worst-case log loss over the interval (Vovk et al., 2015). The interval is narrow where many calibration applicants have similar scores and wide in sparse regions, typically the extreme scores, which is where a fixed PD is least reliable. Isotonic regression depends only on the order of the scores, so each fit is cached on the position of $s$ among the calibration scores.
 
+**Pricing.** With the margin $m$ as a decision, the expected profit of an offer to an applicant with PD $p$ is
+
+$$
+\Pi(m, p) = a(m, p)\,\{m - (m + \mathrm{LGD})\,q(m, p)\},
+$$
+
+where $a(m, p)$ is the probability that the offer is taken and $q(m, p)$ the PD of the applicants who take it (Phillips, 2018). The cut-off rule above is the case of a fixed $m$ with $a$ constant and $q = p$. An applicant is approved if some permitted margin has a positive profit, and is offered the margin with the highest. If applicants who accept high prices are riskier than others with the same score, $q(m, p) > p$ and $q$ increases in $m$ (Stiglitz and Weiss, 1981); setting $q = p$ then overstates profit most where the margin is highest.
+
+Both functions are logistic regressions on $\operatorname{logit} p$ and $m$, the first on all offers and the second on the loans that were taken. They need offers in which the margin varies at random between applicants with the same score. In a portfolio priced by a formula, the margin is a function of $p$, and its effect cannot be separated from that of risk; the fit refuses such data. The coefficient of $m$ in $q$ is a joint effect: it includes any increase in default caused by the higher payment itself, which a price test alone cannot separate from selection (Karlan and Zinman, 2009) but which enters the profit in the same way.
+
+The model has one period, one loan size and no response of competitors. Margins that depend on the PD also depend on every input of the PD model, so they need the same fairness review as approvals, and state usury limits or internal caps enter through the largest permitted margin.
+
 ## 7. Explainability
 
 **Attributions.** For the logistic model and the scorecard, exact Shapley values of the log-odds have the closed form $\phi_j(x) = \beta_j\,(z_j(x) - \mathbb{E}_{\text{bg}}[z_j])$, with the expectation taken over a background sample from the training data. For tree ensembles, TreeSHAP computes Shapley values in polynomial time (Lundberg and Lee, 2017; Lundberg et al., 2020). In both cases $\sum_j \phi_j(x)$ equals the model's log-odds minus the base value, and the tests check this additivity.
@@ -783,6 +795,7 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 - Kallus, N., Mao, X., and Zhou, A. (2022). Assessing algorithmic fairness with unobserved protected class using data combination. *Management Science*, 68(3), 1959-1981.
 - Kamiran, F., and Calders, T. (2012). Data preprocessing techniques for classification without discrimination. *Knowledge and Information Systems*, 33(1), 1-33.
 - Kaplan, E. L., and Meier, P. (1958). Nonparametric estimation from incomplete observations. *Journal of the American Statistical Association*, 53(282), 457-481.
+- Karlan, D., and Zinman, J. (2009). Observing unobservables: Identifying information asymmetries with a consumer credit field experiment. *Econometrica*, 77(6), 1993-2008.
 - Kaufman, S., Rosset, S., Perlich, C., and Stitelman, O. (2012). Leakage in data mining: Formulation, detection, and avoidance. *ACM Transactions on Knowledge Discovery from Data*, 6(4), 15.
 - Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., and Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting decision tree. *Advances in Neural Information Processing Systems*, 30.
 - Kish, L. (1965). *Survey Sampling*. Wiley.
@@ -802,6 +815,7 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 - Papke, L. E., and Wooldridge, J. M. (1996). Econometric methods for fractional response variables with an application to 401(k) plan participation rates. *Journal of Applied Econometrics*, 11(6), 619-632.
 - Paul, P., Pennell, M. L., and Lemeshow, S. (2013). Standardizing the power of the Hosmer-Lemeshow goodness of fit test in large data sets. *Statistics in Medicine*, 32(1), 67-80.
 - Perlich, C., Provost, F., and Simonoff, J. S. (2003). Tree induction vs. logistic regression: A learning-curve analysis. *Journal of Machine Learning Research*, 4, 211-255.
+- Phillips, R. L. (2018). *Pricing Credit Products*. Stanford University Press.
 - Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. In *Advances in Large Margin Classifiers*, MIT Press, 61-74.
 - Pluto, K., and Tasche, D. (2006). Estimating probabilities of default for low default portfolios. In B. Engelmann and R. Rauhmeier (Eds.), *The Basel II Risk Parameters*. Springer.
 - Prentice, R. L., Kalbfleisch, J. D., Peterson, A. V., Flournoy, N., Farewell, V. T., and Breslow, N. E. (1978). The analysis of failure times in the presence of competing risks. *Biometrics*, 34(4), 541-554.
@@ -812,6 +826,7 @@ the audit flags $S$ when $|z_S| > c$, where $c$ is the upper 5% point of $\max_S
 - Shapley, L. S. (1953). A value for n-person games. In H. W. Kuhn and A. W. Tucker (Eds.), *Contributions to the Theory of Games II* (pp. 307-317). Princeton University Press.
 - Siddiqi, N. (2006). *Credit Risk Scorecards: Developing and Implementing Intelligent Credit Scoring*. Wiley.
 - Stepanova, M., and Thomas, L. (2002). Survival analysis methods for personal loan data. *Operations Research*, 50(2), 277-289.
+- Stiglitz, J. E., and Weiss, A. (1981). Credit rationing in markets with imperfect information. *American Economic Review*, 71(3), 393-410.
 - Sun, X., and Xu, W. (2014). Fast implementation of DeLong's algorithm for comparing the areas under correlated receiver operating characteristic curves. *IEEE Signal Processing Letters*, 21(11), 1389-1393.
 - Swaminathan, A., and Joachims, T. (2015). The self-normalized estimator for counterfactual learning. *Advances in Neural Information Processing Systems*, 28.
 - Tashman, L. J. (2000). Out-of-sample tests of forecasting accuracy: An analysis and review. *International Journal of Forecasting*, 16(4), 437-450.

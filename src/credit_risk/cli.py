@@ -1551,6 +1551,36 @@ def _fairness_mitigation(args: argparse.Namespace) -> int:
     return 0
 
 
+def _pricing(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from credit_risk.evaluation.compare import to_markdown
+    from credit_risk.portfolio.pricing import margins_by_risk, pricing_study
+
+    cost = load_config(args.config).cost
+    table = pricing_study(
+        cost,
+        selection=args.selection,
+        n_test=args.n_test,
+        n=args.n,
+        max_margin=args.max_margin,
+        repeats=args.repeats,
+        seed=args.seed,
+    )
+    by_risk = margins_by_risk(
+        cost, n=args.n, max_margin=args.max_margin, seed=args.seed
+    )
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        table.to_csv(out / "pricing_policies.csv", index=False)
+        by_risk.to_csv(out / "pricing_by_risk.csv", index=False)
+    print(to_markdown(table.round(4)))
+    print()
+    print(to_markdown(by_risk.round(4)))
+    return 0
+
+
 def _proxy_disparity(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -3458,6 +3488,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--output", default=None)
     p.set_defaults(func=_fairness_mitigation)
+
+    p = sub.add_parser("pricing", help="risk-based margins against a single margin")
+    p.add_argument(
+        "--selection",
+        type=float,
+        nargs="+",
+        default=[0.0, 1.0, 2.0],
+        help="effect of the hidden risk trait on take-up",
+    )
+    p.add_argument("--n-test", type=int, default=10000, help="offers of the price test")
+    p.add_argument("--n", type=int, default=10000, help="applicants that are priced")
+    p.add_argument(
+        "--max-margin", type=float, default=None, help="largest margin allowed"
+    )
+    p.add_argument("--config", default=None)
+    p.add_argument("--repeats", type=int, default=50)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--output-dir", default=None)
+    p.set_defaults(func=_pricing)
 
     p = sub.add_parser(
         "proxy-disparity", help="approval disparity without the protected attribute"

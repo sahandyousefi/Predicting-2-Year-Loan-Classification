@@ -84,6 +84,8 @@ What each part of the package does, where it lives and which command runs it. [m
 
 **Conformal sets and PD intervals.** On a calibration sample not used in training, label-conditional (Mondrian) conformal prediction gives each applicant a set of outcomes that cannot be excluded at level $\alpha$, with coverage of at least $1-\alpha$ within each class (Vovk et al., 2005). Applicants with the set $\{0\}$ are approved, $\{1\}$ declined, and the rest referred to an underwriter. Inductive Venn-Abers prediction (Vovk and Petej, 2014) returns an interval $[p_0, p_1]$ for the PD and a merged estimate $p_1/(1-p_0+p_1)$; the interval widens where calibration data are sparse.
 
+**Risk-based pricing.** The cut-off rule takes the margin as given. `portfolio/pricing.py` makes it part of the decision: the profit of an offer is the probability that the applicant takes it times the profit of the loan, at the PD of those who take it and not of those who apply. Both curves are fitted by logistic regression on a price test with random margins. The module compares a single margin with a cut-off, a cost-plus formula and the profit-optimal margin at each PD, with and without the effect of adverse selection, and accepts a limit on the margin.
+
 ## Explainability and fairness
 
 **Explainability.** Linear models are explained in closed form, $\phi_j = \beta_j (x_j - \mathbb{E}[x_j])$, and tree ensembles with TreeSHAP (Lundberg and Lee, 2017). In both cases the attributions add up to the model's log-odds. Attributions of engineered features are summed back to the borrower attribute they come from, and the largest positive groups become up to four reason codes, as Regulation B requires for adverse action notices.

@@ -821,6 +821,21 @@ Sample sizes for AUC and calibration tests.
 | `--power` | `0.8` | required power |
 | `--alpha` | `0.05` | significance level |
 
+## pricing
+
+Risk-based margins against a single margin.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `--selection` | `0.0 1.0 2.0` | effect of the hidden risk trait on take-up |
+| `--n-test` | `10000` | offers of the price test |
+| `--n` | `10000` | applicants that are priced |
+| `--max-margin` |  | largest margin allowed |
+| `--config` |  | YAML configuration; package defaults if absent |
+| `--repeats` | `50` | repetitions with new random draws |
+| `--seed` | `0` | random seed |
+| `--output-dir` |  | directory for the output files |
+
 ## prompt-power
 
 Sample size and stopping rules for prompt comparisons.

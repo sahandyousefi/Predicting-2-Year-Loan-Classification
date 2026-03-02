@@ -24,6 +24,7 @@ Every table of the project with its design, its reading and the command that rep
   - [H-measure under the lending costs (synthetic data)](#h-measure-under-the-lending-costs-synthetic-data)
   - [Cost-sensitive training (synthetic data)](#cost-sensitive-training-synthetic-data)
   - [Off-policy evaluation of a cut-off (synthetic data)](#off-policy-evaluation-of-a-cut-off-synthetic-data)
+  - [Risk-based pricing (synthetic data)](#risk-based-pricing-synthetic-data)
   - [Predictive multiplicity (synthetic data)](#predictive-multiplicity-synthetic-data)
 - [Explainability and fairness](#explainability-and-fairness)
   - [Reason code stability (synthetic data)](#reason-code-stability-synthetic-data)
@@ -317,6 +318,38 @@ A lender approves applicants with a PD below 0.08 and considers moving to the br
 The direct estimate, which is what a profit curve computed from model PDs shows, recommends the move in every repetition, with a narrow interval and the wrong sign. Nothing in the lender's own records contradicts it, because no outcome exists above the old cut-off. With random approvals the other three estimators are unbiased and their intervals hold at close to the nominal level. They differ little from each other: the outcome of a single loan is so variable that the PD model removes almost none of the variance, so the doubly robust estimate protects against a wrong model and does not add precision. Precision comes from the number of random approvals. With 20,000 applicants a 10% share still gives the wrong sign in one log out of seven, and 25% is needed for one in twenty. Random approvals are cheap when drawn only from applicants between the two cut-offs, at 0.21 per 1,000 for the 10% share, against 1.76 when every declined applicant is eligible, and the second design adds no information about this cut-off.
 
 If the earlier policy had used only information in the data (`--hidden-signal 0`), the true change is 4.42 and the direct estimate of 5.14 has the right sign, with an error of 0.72 that its interval never covers. Reproduce with `credit-risk off-policy`.
+
+### Risk-based pricing (synthetic data)
+
+10,000 synthetic applicants with a mean PD of 15% receive an offer or a decline. Half of those with a PD of 10% take a loan at a margin of 0.08, fewer at higher margins, and risky applicants accept more often because they have fewer alternatives. A hidden trait raises both the default risk and, with strength $s$, the willingness to accept. Each policy learns take-up and the PD of takers from a price test of 10,000 offers with margins drawn between 0.02 and 0.30, and its offers are valued with the true response. Profit is per 1,000 of requested lending at an LGD of 0.45; "planned" is the profit that the policy's own model predicts. Figures are means over 50 price tests.
+
+| Selection | Policy | Approved | Booked | Mean margin | PD by score | PD of takers | Planned profit | Profit | Share of best |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $s = 0$ | Single margin and cut-off | 0.78 | 0.23 | 0.106 | 0.099 | 0.099 | 11.9 | 11.8 | 0.86 |
+| $s = 0$ | Cost plus | 0.94 | 0.26 | 0.102 | 0.085 | 0.085 | 13.7 | 13.7 | 0.99 |
+| $s = 0$ | Risk-based | 0.95 | 0.26 | 0.106 | 0.092 | 0.092 | 13.9 | 13.8 | 1.00 |
+| $s = 1$ | Single margin and cut-off | 0.71 | 0.20 | 0.112 | 0.084 | 0.119 | 9.1 | 9.0 | 0.90 |
+| $s = 1$ | Cost plus | 0.93 | 0.22 | 0.120 | 0.085 | 0.126 | 9.9 | 9.8 | 0.98 |
+| $s = 1$ | Risk-based, selection ignored | 0.95 | 0.26 | 0.114 | 0.094 | 0.134 | 15.1 | 9.3 | 0.93 |
+| $s = 1$ | Risk-based | 0.85 | 0.22 | 0.114 | 0.079 | 0.116 | 10.1 | 10.0 | 1.00 |
+| $s = 2$ | Single margin and cut-off | 0.69 | 0.19 | 0.131 | 0.080 | 0.134 | 9.7 | 9.9 | 0.94 |
+| $s = 2$ | Cost plus | 0.93 | 0.20 | 0.147 | 0.087 | 0.156 | 9.8 | 10.0 | 0.94 |
+| $s = 2$ | Risk-based, selection ignored | 0.95 | 0.25 | 0.136 | 0.097 | 0.163 | 18.4 | 9.1 | 0.86 |
+| $s = 2$ | Risk-based | 0.78 | 0.20 | 0.133 | 0.076 | 0.132 | 10.4 | 10.5 | 1.00 |
+
+The same policies by PD fifth for $s = 1$, with margins set from the true response:
+
+| PD fifth | Mean PD | Single margin: approved, margin, profit | Risk-based: approved, margin, profit |
+| --- | --- | --- | --- |
+| 1 | 0.036 | 1.00, 0.110, 15.4 | 1.00, 0.086, 16.8 |
+| 2 | 0.063 | 1.00, 0.110, 15.8 | 1.00, 0.102, 16.0 |
+| 3 | 0.097 | 1.00, 0.110, 11.7 | 1.00, 0.122, 12.2 |
+| 4 | 0.153 | 0.51, 0.110, 2.2 | 1.00, 0.162, 5.0 |
+| 5 | 0.388 | 0.00 | 0.48, 0.280, 0.1 |
+
+Margins that follow risk earn 17% more than the best single margin without adverse selection and 11% more with moderate selection. They approve 85% of applicants and not 71%, but the share that ends up with a loan rises by only two points: most of the additional approvals are offers at margins that few accept. In the riskiest fifth, 48% are approved at a margin of 0.28, 0.7% take the loan, 35% of those default and the profit is close to zero. An approval rate is therefore a poor measure of access to credit once prices vary. The gain comes from the fourth fifth, half of which the single margin declines, and from the safest fifth, which it overcharges.
+
+Takers are riskier than their score says by three to seven points of PD, although the score is calibrated for applicants. A plan that ignores this predicts 1.6 to 2 times the profit it earns and, under strong selection, does worse than a single margin. Profit by price therefore has to be judged on the outcomes of takers. A test of 2,000 offers instead of 10,000 lowers the share of the best profit from 1.00 to 0.97. With margins limited to 0.15, the riskiest fifth is declined, as under the single margin, and the profit of the risk-based policy falls from 10.0 to 9.8. Reproduce with `credit-risk pricing`, and the last two figures with `--selection 1 --n-test 2000` and `--selection 1 --max-margin 0.15`.
 
 ### Predictive multiplicity (synthetic data)
 

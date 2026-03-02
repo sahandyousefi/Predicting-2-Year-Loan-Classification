@@ -43,6 +43,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | How should models be selected under drift? | Expanding-window folds pick the best candidate on future vintages in every draw; random folds give up 0.010 AUC ([study](docs/results.md#time-ordered-cross-validation-synthetic-data)) |
 | Can reject inference repair selection bias? | Not when past approvals used information missing from the data: the PD of rejects is understated by half, and corrections work only through an assumption that cannot be tested ([study](docs/results.md#reject-inference-synthetic-data)) |
 | Can past decisions show the profit of a looser cut-off? | Only with some random approvals: the estimate from model PDs alone recommends a loss-making cut-off in every simulated log, while inverse propensity weighting of random approvals removes the bias. Approving 25% of the applicants between the cut-offs, out of 20,000 in total, gives the right sign 95% of the time ([study](docs/results.md#off-policy-evaluation-of-a-cut-off-synthetic-data)) |
+| What does risk-based pricing add? | 11% of profit over the best single margin under moderate adverse selection, and approvals of 85% instead of 71%, although only two points more of the applicants take a loan. Takers are riskier than their score says, and a plan that ignores this predicts 1.6 times the profit it earns ([study](docs/results.md#risk-based-pricing-synthetic-data)) |
 | What does a year without defaults show? | Little on its own: pooled with the worse grades, the best grade of the example has a 90% upper PD bound of 0.3% if defaults are independent and 1.3% if they share a common factor. Bounds that ignore the factor hold in all grades in only 62% of simulated years ([study](docs/results.md#pd-bounds-for-low-default-grades-illustrative-portfolio)) |
 | Can prepaid loans be treated as censored? | Not for provisions or pricing: the PD then describes a portfolio without prepayment and overstates the share of loans that default by 17% to 46%, and by a factor of up to 2.5 for the safest fifth when good borrowers repay early. Modeling both exits removes the bias ([study](docs/results.md#default-and-prepayment-as-competing-risks-synthetic-data)) |
 | What does fairness cost? | Lifting every age band to a four-fifths floor costs about 5% of profit and equal approval rates about 16% ([study](docs/results.md#fairness-mitigation-synthetic-data)) |
@@ -63,7 +64,7 @@ Each study runs on synthetic borrowers or texts whose true parameters are known,
 | Data and features | Schema validation, synthetic generators with the benchmark schema, ratio and delinquency severity features, Weight of Evidence binning, text embeddings |
 | Models | L1 logistic regression, points-based scorecard, spline GAM, histogram boosting, XGBoost and LightGBM with optional monotonic constraints, PyTorch MLP, stacking, discrete-time hazard model with default and prepayment as competing risks, two-stage LGD |
 | Evaluation | AUC with DeLong tests, KS, Gini, Brier score, ECE, bootstrap intervals, nested cross-validation, out-of-time validation, expected maximum profit and H-measure under the lending costs, learning curves |
-| Decisions | Platt, isotonic and beta calibration, prior-shift correction, profit-based cut-offs, their sensitivity and off-policy evaluation, conformal sets with a referral zone |
+| Decisions | Platt, isotonic and beta calibration, prior-shift correction, profit-based cut-offs, their sensitivity and off-policy evaluation, risk-based pricing under adverse selection, conformal sets with a referral zone |
 | Explainability and fairness | SHAP, Regulation B reason codes, counterfactual recourse, PDP and ICE, H-statistics, disparate impact and equal opportunity by age band with the cost of each remedy, bounds on disparity from a proxy when the attribute is not recorded, calibration audit of intersecting segments |
 | Portfolio risk | Master scale with grade tests, IRB capital, Monte Carlo loss distribution, stress scenarios, PIT and TTC PDs, IFRS 9 style staging and ECL, margin of conservatism, PD bounds for low-default grades |
 | Model risk | Leakage audit, adversarial validation, collinearity, multiplicity, rating stability, reproducibility check, validation checklist, model inventory record |
@@ -102,7 +103,7 @@ flowchart LR
 │   ├── models/          pipelines, scorecard, GAM, MLP, stacking, survival, LGD, registry
 │   ├── evaluation/      metrics, calibration, tests, profit and robustness studies
 │   ├── explain/         SHAP, reason codes, counterfactuals, fairness
-│   ├── portfolio/       rating scale, capital, stress testing, ECL
+│   ├── portfolio/       rating scale, capital, stress testing, ECL, pricing
 │   ├── validation/      leakage, sample shift, checklist, inventory, config schemas
 │   ├── monitoring/      drift, monitoring job, control charts, attribution, tracking
 │   ├── serving/         API, batch scoring, contracts, request logs and limits
@@ -192,7 +193,7 @@ make lint typecheck test
 
 - The benchmark has no application dates. Out-of-time validation is implemented and tested on synthetic vintages, but its results on the benchmark would only reflect the vintage generator, not real temporal stability.
 - The default rate of the benchmark is far higher than in real portfolios. The prior-shift adjustment assumes that only the default rate differs; if the borrower mix also differs, PDs must be recalibrated on labeled data from the target portfolio.
-- LGD, EAD and margin in the configuration are illustrative.
+- LGD, EAD and margin in the configuration are illustrative, and so is the simulated response of applicants to prices. Real take-up has to be measured in a price test.
 - No protected attribute other than age is available, and the benchmark has no names or addresses from which to build a proxy. The bounds on disparity are therefore shown on synthetic applicants only.
 - The credit policy used for retrieval is illustrative and was written for this project.
 - Reject inference is studied on synthetic applicants only. The benchmark contains no rejected applicants, and on real data the choice of method and parceling factor cannot be validated without outcomes for some rejects.
